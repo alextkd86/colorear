@@ -1,0 +1,44 @@
+# Colorear
+
+App para colorear para iPhone y Android. Funciona sin internet una vez instalada y no necesita App Store.
+
+## Qué tiene
+
+- Dos perfiles (Hijo / Hija). Cada uno guarda sus propios dibujos coloreados.
+- Rellenar tocando, pincel (3 tamaños), goma, deshacer y borrar todo.
+- 📷 guarda el dibujo en Fotos (menú Compartir → Guardar imagen).
+- 30 dibujos originales incluidos: luchadores, princesas y más. Cada perfil ve primero su sección favorita (se cambia en la Zona de padres).
+- **Zona de padres** (botón abajo a la derecha, pide una multiplicación):
+  - Cambiar nombre y dibujito de cada perfil.
+  - **Importar lámina**: eliges una foto o imagen y la app la convierte en dibujo para colorear. Se puede asignar a un perfil o a los dos.
+  - Borrar láminas importadas.
+
+Las láminas importadas y lo coloreado se guardan **solo en cada teléfono**. No se suben a internet.
+
+## 1. Publicar la app (una vez, gratis)
+
+1. Entra en github.com con tu cuenta (o créala).
+2. Crea un repositorio nuevo, por ejemplo `colorear`. Tiene que ser **público** (GitHub Pages gratis solo funciona con repositorios públicos). Solo contendrá la app y los dibujos originales.
+3. En el repositorio: **Add file → Upload files** y arrastra **todo el contenido** de esta carpeta (index.html, sw.js, manifest.webmanifest y las carpetas css, js, icons, drawings). Pulsa **Commit changes**.
+4. **Settings → Pages** → en "Branch" elige `main` y carpeta `/ (root)` → **Save**.
+5. En 1-2 minutos la app estará en `https://TU-USUARIO.github.io/colorear/`.
+
+## 2. Instalar en cada iPhone
+
+1. Abre la dirección en **Safari**.
+2. Botón **Compartir** → **Añadir a pantalla de inicio** → Añadir.
+3. Abre la app desde el icono **una vez con internet**. A partir de ahí funciona sin conexión.
+
+Si el iPhone tiene limitadas las webs en Tiempo de uso, añade `TU-USUARIO.github.io` a los sitios permitidos.
+
+## 3. Instalar en Android
+
+Abre la dirección en **Chrome** → menú ⋮ → **Instalar aplicación** (o "Añadir a pantalla de inicio").
+
+## Cambios futuros
+
+Cuando se modifique cualquier archivo, hay que subir el número de `VERSION` en `sw.js` (por ejemplo `colorear-v2`) y volver a subir los archivos a GitHub. Los teléfonos cogen la versión nueva al abrir la app con internet (a veces hace falta cerrarla y abrirla dos veces).
+
+## Probar en el Mac
+
+En esta carpeta, en Terminal: `python3 -m http.server 8000` y abre `http://localhost:8000` en el navegador.

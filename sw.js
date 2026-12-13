@@ -1,0 +1,72 @@
+// Guarda la app en el teléfono para que funcione sin internet.
+// IMPORTANTE: al cambiar cualquier archivo, sube el número de VERSION.
+const VERSION = 'colorear-v2';
+const DRAWINGS = [
+  'luchador_punetazo',
+  'batalla_punos',
+  'luchadora_patada',
+  'luchador_poder',
+  'contra_robot',
+  'guerrero_dragon',
+  'ninja_salto',
+  'entrenamiento',
+  'maestro',
+  'amigos_luchadores',
+  'superheroe',
+  'princesa_jardin',
+  'princesa_baile',
+  'princesa_unicornio',
+  'princesa_sirena',
+  'princesa_hada',
+  'princesa_retrato',
+  'princesa_gatito',
+  'princesa_tarta',
+  'princesa_noche',
+  'princesas_amigas',
+  'princesa',
+  'castillo',
+  'unicornio',
+  'mariposa',
+  'dragon',
+  'cohete',
+  'robot',
+  'dinosaurio',
+  'coche',
+];
+const FILES = [
+  './',
+  'index.html',
+  'css/styles.css',
+  'js/app.js',
+  'js/db.js',
+  'js/editor.js',
+  'js/lineart.js',
+  'js/drawings.js',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/apple-touch-icon.png',
+  ...DRAWINGS.map((d) => `drawings/${d}.svg`),
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).catch(() => {
+      if (e.request.mode === 'navigate') return caches.match('index.html');
+      return Response.error();
+    })),
+  );
+});

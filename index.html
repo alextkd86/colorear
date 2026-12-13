@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Colorear">
+  <meta name="theme-color" content="#fff6e9">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+  <title>Colorear</title>
+</head>
+<body>
+  <main id="app">
+    <!-- Inicio: elegir perfil -->
+    <section id="screen-home" class="screen active">
+      <h1 class="logo"><span>¡A</span> <span>co</span><span>lo</span><span>re</span><span>ar!</span></h1>
+      <div id="profiles" class="profiles"></div>
+      <button id="btn-parents" class="parents-btn">👪 Padres</button>
+    </section>
+
+    <!-- Galería de dibujos -->
+    <section id="screen-gallery" class="screen">
+      <header class="bar">
+        <button class="icon-btn" data-go="home" aria-label="Volver">⬅️</button>
+        <h2 id="gallery-title"></h2>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="scroll">
+        <h3 id="mine-title" class="section-title" hidden>Mis láminas</h3>
+        <div id="grid-mine" class="grid"></div>
+        <div id="builtin-sections"></div>
+      </div>
+    </section>
+
+    <!-- Colorear -->
+    <section id="screen-editor" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="ed-back" aria-label="Volver">⬅️</button>
+        <span class="bar-spacer"></span>
+        <button class="icon-btn" id="ed-undo" aria-label="Deshacer">↩️</button>
+        <button class="icon-btn" id="ed-clear" aria-label="Borrar todo">🗑️</button>
+        <button class="icon-btn" id="ed-share" aria-label="Guardar foto">📷</button>
+      </header>
+      <div class="editor-body">
+        <div id="stage" class="stage">
+          <div id="paper" class="paper">
+            <canvas id="cv-color"></canvas>
+            <canvas id="cv-line"></canvas>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="tools">
+            <button class="tool active" data-tool="fill" aria-label="Rellenar">🪣</button>
+            <button class="tool" data-tool="brush" aria-label="Pincel">🖌️</button>
+            <button class="tool" data-tool="eraser" aria-label="Goma">🧽</button>
+            <div class="sizes" id="sizes" hidden>
+              <button class="size" data-size="0" aria-label="Fino"><i></i></button>
+              <button class="size active" data-size="1" aria-label="Medio"><i></i></button>
+              <button class="size" data-size="2" aria-label="Gordo"><i></i></button>
+            </div>
+          </div>
+          <div id="palette" class="palette"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Zona de padres -->
+    <section id="screen-parents" class="screen">
+      <header class="bar">
+        <button class="icon-btn" data-go="home" aria-label="Volver">⬅️</button>
+        <h2>Zona de padres</h2>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="scroll parents">
+        <div class="card">
+          <h3>Perfiles</h3>
+          <p class="hint">Toca el dibujito para cambiarlo y escribe el nombre.</p>
+          <div id="profile-edit"></div>
+        </div>
+
+        <div class="card">
+          <h3>Importar lámina</h3>
+          <p class="hint">Elige una foto o imagen de una lámina para colorear. Si es una foto, recórtala antes en Fotos para que no salga la mesa. Se guarda solo en este teléfono.</p>
+          <label class="big-btn">📷 Elegir imagen<input type="file" id="imp-file" accept="image/*" hidden></label>
+          <div id="imp-panel" hidden>
+            <canvas id="imp-preview" class="imp-preview"></canvas>
+            <label class="row">Detalle
+              <input type="range" id="imp-detail" min="1" max="10" value="5">
+            </label>
+            <label class="row check"><input type="checkbox" id="imp-thick" checked> Líneas más gruesas (para que el color no se salga)</label>
+            <label class="row">Nombre <input type="text" id="imp-name" maxlength="30"></label>
+            <label class="row">Para <select id="imp-owner"></select></label>
+            <button id="imp-save" class="big-btn primary">Guardar lámina</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Láminas importadas</h3>
+          <div id="sheet-list" class="sheet-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="dialog" class="dialog" hidden>
+    <div class="dialog-box">
+      <p id="dlg-text"></p>
+      <input id="dlg-input" type="text" inputmode="numeric" autocomplete="off" hidden>
+      <div id="dlg-buttons" class="dlg-buttons"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
