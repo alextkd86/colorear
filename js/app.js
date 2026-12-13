@@ -7,6 +7,12 @@ import { initPuzzle } from './puzzle.js';
 import { initBubbles } from './bubbles.js';
 import { initDots } from './dots.js';
 import { initDiff } from './diff.js';
+import { initCreator } from './creator.js';
+import { initShadows } from './shadows.js';
+import { initPiano } from './piano.js';
+import { initTracing } from './tracing.js';
+import { initMaze } from './maze.js';
+import { initWordsearch } from './wordsearch.js';
 import { lineFromSvgUrl, lineFromPhoto, loadImageFromBlob, canvasToBlob, canvasToBlobSync } from './lineart.js';
 
 const $ = (s) => document.querySelector(s);
@@ -232,7 +238,7 @@ function shareImage() {
 }
 
 // ---------- zona de padres ----------
-async function parentsGate() {
+async function askAdult() {
   const a = 3 + Math.floor(Math.random() * 7);
   const b = 3 + Math.floor(Math.random() * 7);
   const r = await dialog({
@@ -240,10 +246,74 @@ async function parentsGate() {
     input: true,
     buttons: [{ label: 'Cancelar', value: false }, { label: 'Entrar', value: true, primary: true }],
   });
-  if (r.value && parseInt(r.input, 10) === a * b) {
+  return Boolean(r.value && parseInt(r.input, 10) === a * b);
+}
+
+async function parentsGate() {
+  if (await askAdult()) {
     show('parents');
     renderParents();
   }
+}
+
+// ---------- tiempo de juego ----------
+const timer = { limit: 0, day: '', used: 0, free: '' };
+let lastTick = Date.now();
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+
+async function initTimer() {
+  Object.assign(timer, (await db.get('kv', 'timer')) || {});
+  if (timer.day !== today()) { timer.day = today(); timer.used = 0; }
+  $('#timer-limit').value = String(timer.limit || 0);
+  $('#timer-limit').onchange = () => {
+    timer.limit = Number($('#timer-limit').value);
+    storeTimer();
+    renderTimerInfo();
+  };
+  $('#rest-parents').onclick = async () => {
+    if (!(await askAdult())) return;
+    const r = await dialog({
+      text: '¿Cuánto tiempo más?',
+      buttons: [{ label: '+15 minutos', value: 'mas', primary: true }, { label: 'Sin límite hoy', value: 'hoy' }],
+    });
+    if (r.value === 'mas') timer.used = Math.max(0, timer.limit * 60000 - 15 * 60000);
+    if (r.value === 'hoy') timer.free = today();
+    storeTimer();
+    checkTimer();
+  };
+  setInterval(tick, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lastTick = Date.now(); });
+  checkTimer();
+}
+
+function storeTimer() {
+  db.put('kv', { ...timer }, 'timer');
+}
+
+function tick() {
+  const now = Date.now();
+  if (!document.hidden) {
+    if (timer.day !== today()) { timer.day = today(); timer.used = 0; }
+    timer.used += Math.min(now - lastTick, 15000);
+    storeTimer();
+    checkTimer();
+  }
+  lastTick = now;
+}
+
+function checkTimer() {
+  const over = timer.limit > 0 && timer.free !== today() && timer.used >= timer.limit * 60000;
+  const rest = $('#rest');
+  if (over && rest.hidden) {
+    saveNow();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+  }
+  rest.hidden = !over;
+}
+
+function renderTimerInfo() {
+  const mins = Math.floor(timer.used / 60000);
+  $('#timer-used').textContent = `Hoy llevan ${mins} ${mins === 1 ? 'minuto' : 'minutos'} jugando.`;
 }
 
 function renderParents() {
@@ -272,6 +342,7 @@ function renderParents() {
   }));
   renderOwnerSelect();
   renderSheetList();
+  renderTimerInfo();
 }
 
 function renderOwnerSelect() {
@@ -413,6 +484,13 @@ async function start() {
   initBubbles();
   initDots();
   initDiff();
+  initCreator();
+  initShadows();
+  initPiano();
+  initTracing();
+  initMaze();
+  initWordsearch();
+  await initTimer();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

@@ -38,6 +38,12 @@
         <button class="menu-card" id="go-bubbles" style="--c:#29b6f6"><span class="menu-emoji">🫧</span><b>Burbujas</b></button>
         <button class="menu-card" id="go-dots" style="--c:#ec407a"><span class="menu-emoji">✏️</span><b>Unir puntos</b></button>
         <button class="menu-card" id="go-diff" style="--c:#66bb6a"><span class="menu-emoji">🔍</span><b>Diferencias</b></button>
+        <button class="menu-card" id="go-creator" style="--c:#f06292"><span class="menu-emoji">🪄</span><b>Personaje</b></button>
+        <button class="menu-card" id="go-shadows" style="--c:#8d6e63"><span class="menu-emoji">👤</span><b>Sombras</b></button>
+        <button class="menu-card" id="go-piano" style="--c:#5c6bc0"><span class="menu-emoji">🎹</span><b>Piano</b></button>
+        <button class="menu-card" id="go-tracing" style="--c:#ffa726"><span class="menu-emoji">✍️</span><b>Letras</b></button>
+        <button class="menu-card" id="go-maze" style="--c:#26a69a"><span class="menu-emoji">🌀</span><b>Laberintos</b></button>
+        <button class="menu-card" id="go-words" style="--c:#ab47bc"><span class="menu-emoji">🔠</span><b>Sopa de letras</b></button>
       </div>
     </section>
 
@@ -82,6 +88,26 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- Crea tu personaje -->
+    <section id="screen-creator" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="cr-back" aria-label="Volver">⬅️</button>
+        <h2 id="cr-title"></h2>
+        <span class="bar-spacer"></span>
+        <button class="icon-btn" id="cr-random" aria-label="Sorpresa">🎲</button>
+        <button class="icon-btn" id="cr-save" aria-label="Guardar">💾</button>
+      </header>
+      <div class="cr-body">
+        <div class="cr-stage"><div id="cr-preview" class="cr-preview"></div></div>
+        <div class="cr-controls">
+          <div id="cr-tabs" class="cr-tabs"></div>
+          <div id="cr-options" class="cr-options"></div>
+          <div id="cr-colors" class="cr-colors"></div>
+        </div>
+      </div>
+      <div id="cr-toast" class="cr-toast" hidden>💾 ¡Guardado! Está en Colorear → Mis láminas y en el Puzzle</div>
     </section>
 
     <!-- Juegos: elegir nivel -->
@@ -166,6 +192,23 @@
         </div>
 
         <div class="card">
+          <h3>Tiempo de juego al día</h3>
+          <p class="hint" id="timer-used"></p>
+          <label class="row">Límite
+            <select id="timer-limit">
+              <option value="0">Sin límite</option>
+              <option value="15">15 minutos</option>
+              <option value="30">30 minutos</option>
+              <option value="45">45 minutos</option>
+              <option value="60">1 hora</option>
+              <option value="90">1 hora y media</option>
+              <option value="120">2 horas</option>
+            </select>
+          </label>
+          <p class="hint">Al llegar al límite aparece "¡Hora de descansar!" y solo un adulto puede dar más tiempo.</p>
+        </div>
+
+        <div class="card">
           <h3>Importar lámina</h3>
           <p class="hint">Elige una foto o imagen de una lámina para colorear. Si es una foto, recórtala antes en Fotos para que no salga la mesa. Se guarda solo en este teléfono.</p>
           <label class="big-btn">📷 Elegir imagen<input type="file" id="imp-file" accept="image/*" hidden></label>
@@ -200,6 +243,15 @@
         <button id="gw-next" class="big-btn primary">⬆️ Siguiente</button>
         <button id="gw-menu" class="big-btn">🏠 Elegir nivel</button>
       </div>
+    </div>
+  </div>
+
+  <div id="rest" class="rest" hidden>
+    <div class="rest-box">
+      <div class="rest-emoji">😴</div>
+      <h2>¡Hora de descansar!</h2>
+      <p>Hoy ya habéis jugado mucho. ¡Mañana más!</p>
+      <button id="rest-parents" class="big-btn">👪 Padres</button>
     </div>
   </div>
 

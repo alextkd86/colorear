@@ -11,6 +11,13 @@ App para colorear para iPhone y Android. Funciona sin internet una vez instalada
 - **Burbujas**: 8 fases (burbujas, animales, frutas, globos, mar, estrellas, números y colores). Cada burbuja suena; en números y colores dice la palabra en voz alta. Nunca se pierde.
 - **Unir puntos**: de 5 puntos (3 años) a 50 (10 años). Al terminar se colorea la figura y dice qué es.
 - **Diferencias**: de 2 diferencias (3 años) a 7 (10 años), cada vez con imágenes distintas. Botón 💡 de pista.
+- **Personaje**: crea una princesa o un luchador eligiendo pelo, ropa, postura, colores y fondo (🎲 sorpresa). Con 💾 se guarda en Colorear → Mis láminas y en el Puzzle.
+- **Sombras** (2-6 años): arrastrar cada dibujo a su sombra; 3 rondas por partida y dice el nombre de cada cosa.
+- **Piano**: modo libre, modo animales (dice "¡guau!", "¡miau!"...) y 3 canciones guiadas (Do re mi, Estrellita, Martinillo) con la tecla siguiente iluminada.
+- **Letras**: trazar números, vocales, mayúsculas, minúsculas y palabras con el dedo; dice en voz alta cada una al completarla.
+- **Laberintos** (3-10 años): arrastrar el personaje hasta la meta.
+- **Sopa de letras** (6-10 años): 5 temas; en los niveles altos hay palabras en diagonal y al revés.
+- **Tiempo de juego al día** (Zona de padres): al llegar al límite sale "¡Hora de descansar!" y solo un adulto puede dar 15 minutos más o quitar el límite ese día.
 - Pincel (3 tamaños) que no se sale de la zona donde empieza a pintar, goma, deshacer y borrar todo. Lo de no salirse se puede quitar por perfil en la Zona de padres.
 - 📷 guarda el dibujo en Fotos (menú Compartir → Guardar imagen).
 - 30 dibujos originales incluidos: luchadores, princesas y más. Cada perfil ve primero su sección favorita (se cambia en la Zona de padres).
