@@ -84,7 +84,8 @@ function renderHome() {
   $('#profiles').replaceChildren(...state.profiles.map((p, i) => {
     const b = el('button', { className: 'profile-card' },
       el('span', { className: 'profile-emoji', textContent: p.emoji }),
-      el('span', { className: 'profile-name', textContent: p.name }));
+      el('span', { className: 'profile-name', textContent: p.name }),
+      el('span', { className: 'profile-games', textContent: '🎨 🃏' }));
     b.style.setProperty('--c', PROFILE_COLORS[i % PROFILE_COLORS.length]);
     b.onclick = () => openMenu(p);
     return b;
