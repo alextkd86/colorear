@@ -17,6 +17,9 @@ App para colorear para iPhone y Android. Funciona sin internet una vez instalada
 - **Letras**: trazar números, vocales, mayúsculas, minúsculas y palabras con el dedo; dice en voz alta cada una al completarla.
 - **Laberintos** (3-10 años): arrastrar el personaje hasta la meta.
 - **Sopa de letras** (6-10 años): 5 temas; en los niveles altos hay palabras en diagonal y al revés.
+- **Karts** 🏎️: carreras retro en 3D estilo consolas de 16 bits. 4 circuitos (Pradera, Playa, Montaña nevada, Castillo de lava), 5 rivales, 3 vueltas. Monedas (más velocidad), cristales (turbos 🔥) y flechas de aceleración en el suelo.
+- **Turbo Neón** 🚀: naves que flotan a toda velocidad entre barreras de energía. 4 circuitos (Ciudad Neón, Desierto, Estación espacial, Volcán). Barra de energía que baja al chocar, zona azul para recargar y turbo desde la segunda vuelta.
+- En las dos carreras: dificultad Fácil (el volante ayuda), Normal o Difícil; música y sonidos propios; botones ◀ ▶ para girar y 🔥 para el turbo (en el Mac también flechas y barra espaciadora). Mejor con el iPhone en horizontal.
 - **Tiempo de juego al día** (Zona de padres): al llegar al límite sale "¡Hora de descansar!" y solo un adulto puede dar 15 minutos más o quitar el límite ese día.
 - Pincel (3 tamaños) que no se sale de la zona donde empieza a pintar, goma, deshacer y borrar todo. Lo de no salirse se puede quitar por perfil en la Zona de padres.
 - 📷 guarda el dibujo en Fotos (menú Compartir → Guardar imagen).

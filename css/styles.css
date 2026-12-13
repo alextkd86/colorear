@@ -549,3 +549,20 @@ button {
 .rest-box h2 { margin: 10px 0 6px; font-size: 1.8rem; }
 .rest-box p { color: var(--muted); margin: 0 0 18px; }
 .tile.active { outline: 5px solid var(--accent); }
+
+/* ---------- carreras ---------- */
+.play-body.rc { background: #000; }
+.rc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+.rc-hud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+.rc-hud span { color: #fff; font-weight: 900; font-size: 1.05rem; background: rgba(0, 0, 0, 0.4); padding: 4px 10px; border-radius: 12px; text-shadow: 0 2px 0 #000; }
+.rc-hud .rc-energy { width: 120px; height: 16px; padding: 0; border: 2px solid #fff; overflow: hidden; display: inline-block; }
+.rc-energy i { display: block; height: 100%; background: linear-gradient(90deg, #ff1744, #ffea00, #00e676); }
+.rc-count { position: absolute; top: 26%; left: 0; right: 0; text-align: center; font-size: 5.5rem; font-weight: 900; color: #fff; -webkit-text-stroke: 3px #2b2340; text-shadow: 0 6px 0 rgba(0, 0, 0, 0.45); pointer-events: none; }
+.rc-count.small { font-size: 2.4rem; }
+.rc-count.pop { animation: pop-in 0.35s cubic-bezier(0.3, 1.6, 0.6, 1); }
+.rc-btn { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); width: 88px; height: 88px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); border: 3px solid rgba(255, 255, 255, 0.75); color: #fff; font-size: 2.2rem; touch-action: none; display: grid; place-items: center; }
+.rc-left { left: 16px; }
+.rc-right { right: 16px; }
+.rc-turbo { right: 22px; bottom: calc(118px + env(safe-area-inset-bottom)); width: 72px; height: 72px; font-size: 1.9rem; background: rgba(255, 109, 0, 0.55); }
+.rc-turbo.off { opacity: 0.35; }
+.rc-btn.on { background: rgba(255, 255, 255, 0.55); transform: scale(0.94); }

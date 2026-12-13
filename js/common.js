@@ -67,6 +67,11 @@ function audio() {
   if (ac.state === 'suspended') ac.resume();
   return ac;
 }
+// Contexto de audio para sonidos largos (motor, música). null si el sonido está quitado.
+export function audioCtx() {
+  if (!sound) return null;
+  try { return audio(); } catch (_) { return null; }
+}
 export function tone(freq, dur, type = 'sine', when = 0, vol = 0.12, slideTo = 0) {
   if (!sound) return;
   try {
