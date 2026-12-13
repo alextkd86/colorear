@@ -5,7 +5,7 @@ App para colorear para iPhone y Android. Funciona sin internet una vez instalada
 ## Qué tiene
 
 - Dos perfiles (Hijo / Hija). Cada uno guarda sus propios dibujos coloreados.
-- Rellenar tocando, pincel (3 tamaños), goma, deshacer y borrar todo.
+- Pincel (3 tamaños) que no se sale de la zona donde empieza a pintar, goma, deshacer y borrar todo. Lo de no salirse se puede quitar por perfil en la Zona de padres.
 - 📷 guarda el dibujo en Fotos (menú Compartir → Guardar imagen).
 - 30 dibujos originales incluidos: luchadores, princesas y más. Cada perfil ve primero su sección favorita (se cambia en la Zona de padres).
 - **Zona de padres** (botón abajo a la derecha, pide una multiplicación):

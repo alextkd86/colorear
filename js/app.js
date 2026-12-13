@@ -15,8 +15,8 @@ const COLORS = [
 const EMOJIS = ['🐉', '👑', '⭐', '🌸', '🦄', '🚀', '🦖', '🦋', '⚽', '🐱', '🐶', '🌈', '🤖', '🏰'];
 const PROFILE_COLORS = ['#4f8cff', '#ff6fae'];
 const DEFAULT_PROFILES = [
-  { id: 'p1', name: 'Hijo', emoji: '🐉', fav: 'luchadores' },
-  { id: 'p2', name: 'Hija', emoji: '👑', fav: 'princesas' },
+  { id: 'p1', name: 'Hijo', emoji: '🐉', fav: 'luchadores', confine: true },
+  { id: 'p2', name: 'Hija', emoji: '👑', fav: 'princesas', confine: true },
 ];
 
 const state = { profiles: [], profile: null, sheet: null };
@@ -69,7 +69,10 @@ function dialog({ text, input = false, buttons }) {
 async function loadProfiles() {
   const saved = await db.get('kv', 'profiles');
   state.profiles = saved || DEFAULT_PROFILES.map((p) => ({ ...p }));
-  state.profiles.forEach((p, i) => { if (!p.fav) p.fav = DEFAULT_PROFILES[i]?.fav || 'luchadores'; });
+  state.profiles.forEach((p, i) => {
+    if (!p.fav) p.fav = DEFAULT_PROFILES[i]?.fav || 'luchadores';
+    if (p.confine === undefined) p.confine = true;
+  });
 }
 
 function saveProfiles() {
@@ -163,7 +166,8 @@ async function getLine(sheet) {
 
 async function openEditor(sheet) {
   state.sheet = sheet;
-  setTool('fill');
+  setTool('brush');
+  editor.confine = state.profile.confine !== false;
   const paper = $('#paper');
   paper.style.visibility = 'hidden';
   show('editor');
@@ -186,7 +190,7 @@ function buildPalette() {
     b.style.setProperty('--c', c);
     b.onclick = () => {
       editor.color = c;
-      if (editor.tool === 'eraser') setTool('fill');
+      if (editor.tool === 'eraser') setTool('brush');
       $$('.swatch').forEach((s) => s.classList.toggle('active', s === b));
     };
     return b;
@@ -197,7 +201,6 @@ function buildPalette() {
 function setTool(tool) {
   editor.tool = tool;
   $$('.tool').forEach((t) => t.classList.toggle('active', t.dataset.tool === tool));
-  $('#sizes').hidden = tool === 'fill';
 }
 
 function shareImage() {
@@ -248,7 +251,10 @@ function renderParents() {
       ...CATEGORIES.map((c) => el('option', { value: c.id, textContent: `Primero: ${c.name}` })));
     fav.value = p.fav;
     fav.onchange = () => { p.fav = fav.value; saveProfiles(); };
-    return el('div', { className: 'profile-block' }, el('div', { className: 'profile-row' }, emojiBtn, name), fav);
+    const confine = el('input', { type: 'checkbox', checked: p.confine !== false });
+    confine.onchange = () => { p.confine = confine.checked; saveProfiles(); };
+    const confineRow = el('label', { className: 'row check' }, confine, ' Pincel que no se sale de la zona');
+    return el('div', { className: 'profile-block' }, el('div', { className: 'profile-row' }, emojiBtn, name), fav, confineRow);
   }));
   renderOwnerSelect();
   renderSheetList();

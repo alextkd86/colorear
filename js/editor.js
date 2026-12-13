@@ -17,14 +17,21 @@ export class Editor {
     this.colorCtx = colorCanvas.getContext('2d', { willReadFrequently: true });
     this.lineCtx = lineCanvas.getContext('2d', { willReadFrequently: true });
     this.onChange = onChange || (() => {});
-    this.tool = 'fill';
+    this.tool = 'brush';
     this.color = '#e53935';
     this.size = 1;
+    this.confine = true; // el pincel no se sale de la zona donde empieza
     this.undoStack = [];
     this.pointer = null;
     this.dirty = false;
     this.W = 0;
     this.H = 0;
+    // Lienzos auxiliares para el pincel que no se sale.
+    this.clipCanvas = document.createElement('canvas');
+    this.scratchCanvas = document.createElement('canvas');
+    this.clipCtx = this.clipCanvas.getContext('2d');
+    this.scratchCtx = this.scratchCanvas.getContext('2d');
+    this.clipActive = false;
     this.bindEvents();
     new ResizeObserver(() => this.fit()).observe(stage);
   }
@@ -34,7 +41,7 @@ export class Editor {
     const H = lineSource.height;
     this.W = W;
     this.H = H;
-    for (const c of [this.colorCanvas, this.lineCanvas]) {
+    for (const c of [this.colorCanvas, this.lineCanvas, this.clipCanvas, this.scratchCanvas]) {
       c.width = W;
       c.height = H;
     }
@@ -48,6 +55,7 @@ export class Editor {
     this.undoStack = [];
     this.dirty = false;
     this.pointer = null;
+    this.clipActive = false;
     this.fit();
   }
 
@@ -78,6 +86,8 @@ export class Editor {
         this.fill(pt);
         return;
       }
+      if (this.confine && !this.prepareClip(pt)) return;
+      this.clipActive = this.confine;
       this.pointer = e.pointerId;
       try { p.setPointerCapture(e.pointerId); } catch (_) { /* nada */ }
       this.pushUndo();
@@ -97,18 +107,82 @@ export class Editor {
     const end = (e) => {
       if (e.pointerId !== this.pointer) return;
       this.pointer = null;
+      this.clipActive = false;
       this.changed();
     };
     p.addEventListener('pointerup', end);
     p.addEventListener('pointercancel', end);
   }
 
+  // Calcula la zona del dibujo donde empieza el trazo y la guarda como máscara.
+  prepareClip(pt) {
+    const r = this.region(pt);
+    if (!r) return false;
+    const { seen, minX, maxX, minY, maxY } = r;
+    const w = maxX - minX + 1;
+    const h = maxY - minY + 1;
+    const img = this.clipCtx.createImageData(w, h);
+    const d = img.data;
+    for (let y = 0; y < h; y++) {
+      const row = (y + minY) * this.W + minX;
+      for (let x = 0; x < w; x++) {
+        if (seen[row + x]) d[(y * w + x) * 4 + 3] = 255;
+      }
+    }
+    this.clipCtx.clearRect(0, 0, this.W, this.H);
+    this.clipCtx.putImageData(img, minX, minY);
+    return true;
+  }
+
   stroke(a, b) {
+    const lw = (BRUSH_SIZES[this.size] * Math.max(this.W, this.H)) / 1024;
+    const eraser = this.tool === 'eraser';
+    if (!this.clipActive) {
+      this.drawSegment(this.colorCtx, a, b, lw, eraser ? 'destination-out' : 'source-over');
+      return;
+    }
+    // Trazo en un lienzo aparte, recortado con la máscara de la zona, y luego al dibujo.
+    const pad = lw / 2 + 2;
+    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x) - pad));
+    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y) - pad));
+    const x1 = Math.min(this.W, Math.ceil(Math.max(a.x, b.x) + pad));
+    const y1 = Math.min(this.H, Math.ceil(Math.max(a.y, b.y) + pad));
+    const w = x1 - x0;
+    const h = y1 - y0;
+    if (w <= 0 || h <= 0) return;
+    const sc = this.scratchCtx;
+    sc.save();
+    sc.globalCompositeOperation = 'source-over';
+    sc.clearRect(x0, y0, w, h);
+    sc.restore();
+    this.drawSegment(sc, a, b, lw, 'source-over', '#000');
+    sc.save();
+    sc.globalCompositeOperation = 'destination-in';
+    sc.drawImage(this.clipCanvas, x0, y0, w, h, x0, y0, w, h);
+    sc.restore();
     const ctx = this.colorCtx;
     ctx.save();
-    ctx.globalCompositeOperation = this.tool === 'eraser' ? 'destination-out' : 'source-over';
-    ctx.strokeStyle = this.color;
-    ctx.lineWidth = (BRUSH_SIZES[this.size] * Math.max(this.W, this.H)) / 1024;
+    if (eraser) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.drawImage(this.scratchCanvas, x0, y0, w, h, x0, y0, w, h);
+    } else {
+      // Teñir el trazo recortado con el color elegido.
+      sc.save();
+      sc.globalCompositeOperation = 'source-in';
+      sc.fillStyle = this.color;
+      sc.fillRect(x0, y0, w, h);
+      sc.restore();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(this.scratchCanvas, x0, y0, w, h, x0, y0, w, h);
+    }
+    ctx.restore();
+  }
+
+  drawSegment(ctx, a, b, lw, op, color) {
+    ctx.save();
+    ctx.globalCompositeOperation = op;
+    ctx.strokeStyle = color || this.color;
+    ctx.lineWidth = lw;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -158,22 +232,18 @@ export class Editor {
     return -1;
   }
 
-  // Relleno por zonas: la zona se calcula siempre con las líneas, no con el color,
-  // así una zona ya pintada se puede volver a pintar de otro color.
-  fill(pt) {
+  // Zona cerrada por las líneas que contiene el punto, ampliada un poco por debajo
+  // de las líneas para que no queden bordes blancos.
+  region(pt) {
     const { W, H, mask } = this;
     const x = Math.floor(pt.x);
     const y = Math.floor(pt.y);
-    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    if (x < 0 || y < 0 || x >= W || y >= H) return null;
     let start = y * W + x;
     if (mask[start]) {
       start = this.nearestFree(x, y, Math.round(W / 100));
-      if (start < 0) return;
+      if (start < 0) return null;
     }
-    const img = this.colorCtx.getImageData(0, 0, W, H);
-    const d = img.data;
-    const [r, g, b] = hexToRgb(this.color);
-
     const seen = new Uint8Array(W * H);
     const stack = new Int32Array(W * H);
     let sp = 0;
@@ -193,21 +263,7 @@ export class Editor {
       if (cy > 0 && !seen[i - W] && !mask[i - W]) { seen[i - W] = 1; stack[sp++] = i - W; }
       if (cy < H - 1 && !seen[i + W] && !mask[i + W]) { seen[i + W] = 1; stack[sp++] = i + W; }
     }
-
-    // ¿Ya está toda la zona de ese color? Entonces no hacemos nada.
-    let same = true;
-    for (let yy = minY; yy <= maxY && same; yy++) {
-      for (let xx = minX; xx <= maxX; xx++) {
-        const i = yy * W + xx;
-        if (!seen[i]) continue;
-        const p = i * 4;
-        if (d[p] !== r || d[p + 1] !== g || d[p + 2] !== b || d[p + 3] !== 255) { same = false; break; }
-      }
-    }
-    if (same) return;
-    this.pushUndo(img);
-
-    // Meter el color 2 píxeles por debajo de las líneas para que no queden bordes blancos.
+    const core = { minX, maxX, minY, maxY };
     const grow = Math.max(2, Math.round(W / 400));
     for (let pass = 0; pass < grow; pass++) {
       const mark = 2 + pass;
@@ -225,13 +281,39 @@ export class Editor {
         }
       }
     }
+    return { seen, minX, maxX, minY, maxY, core };
+  }
+
+  // Relleno por zonas: la zona se calcula siempre con las líneas, no con el color,
+  // así una zona ya pintada se puede volver a pintar de otro color.
+  fill(pt) {
+    const r = this.region(pt);
+    if (!r) return;
+    const { W } = this;
+    const { seen, minX, maxX, minY, maxY, core } = r;
+    const img = this.colorCtx.getImageData(0, 0, W, this.H);
+    const d = img.data;
+    const [cr, cg, cb] = hexToRgb(this.color);
+
+    // ¿Ya está toda la zona de ese color? Entonces no hacemos nada.
+    let same = true;
+    for (let yy = core.minY; yy <= core.maxY && same; yy++) {
+      for (let xx = core.minX; xx <= core.maxX; xx++) {
+        const i = yy * W + xx;
+        if (seen[i] !== 1) continue;
+        const p = i * 4;
+        if (d[p] !== cr || d[p + 1] !== cg || d[p + 2] !== cb || d[p + 3] !== 255) { same = false; break; }
+      }
+    }
+    if (same) return;
+    this.pushUndo(img);
 
     for (let yy = minY; yy <= maxY; yy++) {
       for (let xx = minX; xx <= maxX; xx++) {
         const i = yy * W + xx;
         if (!seen[i]) continue;
         const p = i * 4;
-        d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255;
+        d[p] = cr; d[p + 1] = cg; d[p + 2] = cb; d[p + 3] = 255;
       }
     }
     this.colorCtx.putImageData(img, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
