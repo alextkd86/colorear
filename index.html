@@ -47,6 +47,7 @@
         <button class="menu-card" id="go-karts" style="--c:#e53935"><span class="menu-emoji">🏎️</span><b>Karts</b></button>
         <button class="menu-card" id="go-turbo" style="--c:#311b92"><span class="menu-emoji">🚀</span><b>Turbo Neón</b></button>
         <button class="menu-card" id="go-moto" style="--c:#ff6f00"><span class="menu-emoji">🏍️</span><b>Motos</b></button>
+        <button class="menu-card" id="go-life" style="--c:#66bb6a"><span class="menu-emoji">🏡</span><b>Mi Vida</b></button>
       </div>
     </section>
 
@@ -111,6 +112,50 @@
         </div>
       </div>
       <div id="cr-toast" class="cr-toast" hidden>💾 ¡Guardado! Está en Colorear → Mis láminas y en el Puzzle</div>
+    </section>
+
+    <!-- Mi Vida: crear personaje -->
+    <section id="screen-life-create" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="lc-back" aria-label="Volver">⬅️</button>
+        <h2 id="lc-title">Tu personaje</h2>
+        <span class="bar-spacer"></span>
+        <button class="icon-btn" id="lc-random" aria-label="Sorpresa">🎲</button>
+        <button class="big-btn primary lc-go" id="lc-go">🏡 ¡A vivir!</button>
+      </header>
+      <div class="cr-body">
+        <div class="cr-stage"><div class="cr-preview lc-preview"><canvas id="lc-canvas" width="480" height="480"></canvas></div></div>
+        <div class="cr-controls">
+          <div id="lc-tabs" class="cr-tabs"></div>
+          <div id="lc-options" class="cr-options"></div>
+          <div id="lc-colors" class="cr-colors"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mi Vida: la casa -->
+    <section id="screen-life" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="life-back" aria-label="Volver">⬅️</button>
+        <div class="hud"><span class="hud-chip" id="life-clock"></span><span class="hud-chip" id="life-money"></span></div>
+        <button class="icon-btn sound-btn" aria-label="Sonido">🔊</button>
+      </header>
+      <div id="life-body" class="life-body">
+        <div id="life-stage" class="life-stage">
+          <canvas id="life-canvas"></canvas>
+          <div id="life-menu" class="life-menu" hidden></div>
+          <div id="life-toast" class="life-toast" hidden></div>
+        </div>
+        <div class="life-panel">
+          <div class="life-doing"><span id="life-doing-text"></span><button id="life-stop" class="life-stop" hidden>✋ Parar</button></div>
+          <div id="life-needs" class="life-needs"></div>
+          <div class="life-tools">
+            <button class="life-tool" id="life-speed">⏩ Rápido</button>
+            <button class="life-tool" id="life-auto">🤖 Piensa solo</button>
+            <button class="life-tool" id="life-phone">📱 Teléfono</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Juegos: elegir nivel -->
