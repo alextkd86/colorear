@@ -1,6 +1,7 @@
 import { db } from './db.js';
 import { BUILTIN, CATEGORIES } from './drawings.js';
 import { Editor } from './editor.js';
+import { initMemory } from './memory.js';
 import { lineFromSvgUrl, lineFromPhoto, loadImageFromBlob, canvasToBlob, canvasToBlobSync } from './lineart.js';
 
 const $ = (s) => document.querySelector(s);
@@ -85,9 +86,16 @@ function renderHome() {
       el('span', { className: 'profile-emoji', textContent: p.emoji }),
       el('span', { className: 'profile-name', textContent: p.name }));
     b.style.setProperty('--c', PROFILE_COLORS[i % PROFILE_COLORS.length]);
-    b.onclick = () => openGallery(p);
+    b.onclick = () => openMenu(p);
     return b;
   }));
+}
+
+// ---------- menú ----------
+function openMenu(profile) {
+  state.profile = profile;
+  $('#menu-title').textContent = `${profile.emoji} ${profile.name}`;
+  show('menu');
 }
 
 // ---------- galería ----------
@@ -358,6 +366,8 @@ async function renderSheetList() {
 // ---------- arranque ----------
 function bind() {
   $$('[data-go="home"]').forEach((b) => { b.onclick = () => { renderHome(); show('home'); }; });
+  $$('[data-go="menu"]').forEach((b) => { b.onclick = () => show('menu'); });
+  $('#go-color').onclick = () => openGallery(state.profile);
   $('#btn-parents').onclick = parentsGate;
   $('#ed-back').onclick = closeEditor;
   $('#ed-undo').onclick = () => editor.undo();
@@ -391,6 +401,7 @@ async function start() {
   buildPalette();
   await loadProfiles();
   renderHome();
+  await initMemory({ show, getProfile: () => state.profile });
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

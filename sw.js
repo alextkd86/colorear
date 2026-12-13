@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // IMPORTANTE: al cambiar cualquier archivo, sube el número de VERSION.
-const VERSION = 'colorear-v3';
+const VERSION = 'colorear-v4';
 const DRAWINGS = [
   'luchador_punetazo',
   'batalla_punos',
@@ -42,6 +42,7 @@ const FILES = [
   'js/editor.js',
   'js/lineart.js',
   'js/drawings.js',
+  'js/memory.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',

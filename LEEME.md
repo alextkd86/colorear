@@ -5,6 +5,8 @@ App para colorear para iPhone y Android. Funciona sin internet una vez instalada
 ## Qué tiene
 
 - Dos perfiles (Hijo / Hija). Cada uno guarda sus propios dibujos coloreados.
+- Al elegir perfil hay dos juegos: **Colorear** y **Memoria**.
+- Memoria: 7 barajas (Luchadores, Princesas, Animales, Espacio, El mar, Frutas y chuches, Mis dibujos) y 9 niveles de 2 a 10 años (de 4 a 36 cartas). Los niveles pequeños enseñan las cartas al empezar. Guarda las estrellas conseguidas por perfil. Botón 🔊 para quitar el sonido.
 - Pincel (3 tamaños) que no se sale de la zona donde empieza a pintar, goma, deshacer y borrar todo. Lo de no salirse se puede quitar por perfil en la Zona de padres.
 - 📷 guarda el dibujo en Fotos (menú Compartir → Guardar imagen).
 - 30 dibujos originales incluidos: luchadores, princesas y más. Cada perfil ve primero su sección favorita (se cambia en la Zona de padres).

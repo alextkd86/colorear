@@ -23,10 +23,66 @@
       <button id="btn-parents" class="parents-btn">👪 Padres</button>
     </section>
 
+    <!-- Menú: colorear o memoria -->
+    <section id="screen-menu" class="screen">
+      <header class="bar">
+        <button class="icon-btn" data-go="home" aria-label="Volver">⬅️</button>
+        <h2 id="menu-title"></h2>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="menu-body">
+        <button class="menu-card" id="go-color" style="--c:#ff7a59"><span class="menu-emoji">🎨</span><b>Colorear</b></button>
+        <button class="menu-card" id="go-memory" style="--c:#26a69a"><span class="menu-emoji">🃏</span><b>Memoria</b></button>
+      </div>
+    </section>
+
+    <!-- Memoria: elegir cartas y edad -->
+    <section id="screen-memory" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="mem-setup-back" aria-label="Volver">⬅️</button>
+        <h2 id="mem-title">Memoria</h2>
+        <span class="bar-spacer"></span>
+        <button class="icon-btn" id="mem-sound" aria-label="Sonido">🔊</button>
+      </header>
+      <div class="scroll">
+        <h3 class="section-title">Cartas</h3>
+        <div id="mem-decks" class="decks"></div>
+        <h3 class="section-title">¿Cuántos años tienes?</h3>
+        <div id="mem-levels" class="levels"></div>
+      </div>
+    </section>
+
+    <!-- Memoria: partida -->
+    <section id="screen-memory-game" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="mem-game-back" aria-label="Volver">⬅️</button>
+        <div class="hud">
+          <span id="mem-level" class="hud-chip"></span>
+          <span id="mem-pairs" class="hud-chip"></span>
+          <span id="mem-moves" class="hud-chip"></span>
+        </div>
+      </header>
+      <div id="mem-hint" class="mem-hint"></div>
+      <div class="mem-wrap"><div id="mem-board" class="mem-board"></div></div>
+      <div id="mem-win" class="mem-win" hidden>
+        <canvas id="confetti" class="confetti"></canvas>
+        <div class="win-box">
+          <h2 id="win-title">¡Muy bien!</h2>
+          <div id="win-stars" class="win-stars"></div>
+          <p id="win-text"></p>
+          <div class="win-buttons">
+            <button id="win-again" class="big-btn">🔁 Otra vez</button>
+            <button id="win-next" class="big-btn primary">⬆️ Más difícil</button>
+            <button id="win-menu" class="big-btn">🃏 Elegir</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Galería de dibujos -->
     <section id="screen-gallery" class="screen">
       <header class="bar">
-        <button class="icon-btn" data-go="home" aria-label="Volver">⬅️</button>
+        <button class="icon-btn" data-go="menu" aria-label="Volver">⬅️</button>
         <h2 id="gallery-title"></h2>
         <span class="bar-spacer"></span>
       </header>
