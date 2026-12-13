@@ -24,6 +24,14 @@ const KART_TRACKS = [
     pts: [[0.15, 0.15], [0.5, 0.1], [0.86, 0.14], [0.88, 0.36], [0.56, 0.38], [0.56, 0.62], [0.88, 0.64], [0.86, 0.88], [0.5, 0.9], [0.14, 0.86], [0.1, 0.5]],
     road: '#6d4c41', road2: '#634439', off: ['#d84315', '#ef6c00'], curb: ['#ffb300', '#212121'],
     sky: ['#3e2723', '#bf360c'], hill: ['#212121', '#4e342e'], scenery: 'torch', boosts: [0.2, 0.6], gems: [0.1, 0.48, 0.78], coins: [0.04, 0.3, 0.55, 0.9] },
+  { id: 'setas', name: 'Bosque de setas', emoji: '🍄', roadW: 84,
+    pts: [[0.12, 0.18], [0.42, 0.12], [0.52, 0.32], [0.72, 0.12], [0.9, 0.24], [0.88, 0.48], [0.6, 0.52], [0.86, 0.78], [0.6, 0.9], [0.32, 0.82], [0.4, 0.6], [0.12, 0.56]],
+    road: '#8d7b6a', road2: '#837160', off: ['#7cb342', '#689f38'], curb: ['#e53935', '#fff59d'],
+    sky: ['#81d4fa', '#f1f8e9'], hill: ['#33691e', '#558b2f'], scenery: 'mushroom', boosts: [0.35, 0.8], gems: [0.2, 0.62], coins: [0.08, 0.28, 0.5, 0.72, 0.92] },
+  { id: 'dunas', name: 'Desierto', emoji: '🌵', roadW: 86,
+    pts: [[0.15, 0.12], [0.85, 0.12], [0.88, 0.3], [0.52, 0.32], [0.4, 0.45], [0.52, 0.58], [0.86, 0.6], [0.88, 0.88], [0.5, 0.88], [0.12, 0.88], [0.1, 0.5]],
+    road: '#9e8070', road2: '#947666', off: ['#e8b96a', '#deae5e'], curb: ['#6d4c41', '#ffffff'],
+    sky: ['#ffb74d', '#fff3e0'], hill: ['#bf6a2e', '#d9874a'], scenery: 'cactus', boosts: [0.15, 0.5, 0.85], gems: [0.3, 0.7], coins: [0.05, 0.25, 0.45, 0.65, 0.9] },
 ];
 const HOVER_TRACKS = [
   { id: 'neon', name: 'Ciudad Neón', emoji: '🌃', roadW: 110,
@@ -42,6 +50,14 @@ const HOVER_TRACKS = [
     pts: [[0.12, 0.12], [0.4, 0.2], [0.6, 0.1], [0.88, 0.18], [0.72, 0.42], [0.9, 0.62], [0.75, 0.88], [0.42, 0.88], [0.32, 0.62], [0.1, 0.7], [0.1, 0.4]],
     road: '#424242', road2: '#3a3a3a', off: ['#b71c1c', '#e65100'], curb: ['#ff9100', '#ffff00'],
     sky: ['#1a0000', '#ff3d00'], hill: ['#000000', '#5d1a00'], scenery: 'pylon', boosts: [0.1, 0.4, 0.65], pit: [0.92, 0.995] },
+  { id: 'cristal', name: 'Cristales', emoji: '💎', roadW: 100,
+    pts: [[0.1, 0.1], [0.9, 0.1], [0.9, 0.3], [0.3, 0.32], [0.3, 0.5], [0.9, 0.52], [0.9, 0.9], [0.1, 0.9]],
+    road: '#4a3f7a', road2: '#40366b', off: ['#0a1a3a', '#12306b'], curb: ['#e040fb', '#80d8ff'],
+    sky: ['#001233', '#00b0ff'], hill: ['#00052a', '#536dfe'], scenery: 'pylon', boosts: [0.08, 0.36, 0.62, 0.85], pit: [0.93, 0.995] },
+  { id: 'tormenta', name: 'Tormenta', emoji: '⛈️', roadW: 100,
+    pts: [[0.15, 0.15], [0.5, 0.25], [0.85, 0.12], [0.9, 0.42], [0.62, 0.5], [0.86, 0.68], [0.84, 0.9], [0.5, 0.78], [0.12, 0.88], [0.25, 0.5]],
+    road: '#37474f', road2: '#30404a', off: ['#102027', '#1c313a'], curb: ['#ffff00', '#ffffff'],
+    sky: ['#0f1a20', '#546e7a'], hill: ['#0b1216', '#263238'], scenery: 'pylon', boosts: [0.2, 0.5, 0.75], pit: [0.92, 0.995] },
 ];
 
 const MODES = {
@@ -58,6 +74,7 @@ const DIFFS = [
   { id: 'facil', name: 'Fácil', emoji: '🐢', ai: 0.8, assist: 0.9, rubber: 0.8, wall: 2 },
   { id: 'normal', name: 'Normal', emoji: '🐇', ai: 0.9, assist: 0.4, rubber: 0.9, wall: 5 },
   { id: 'dificil', name: 'Difícil', emoji: '🐆', ai: 0.98, assist: 0, rubber: 0.94, wall: 8 },
+  { id: 'experto', name: 'Experto', emoji: '🔥', ai: 1.05, assist: 0, rubber: 1, wall: 10 },
 ];
 const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#ff7043', '#00bcd4', '#f06292'];
 const COLOR_NAMES = ['Rojo', 'Azul', 'Verde', 'Amarillo', 'Morado', 'Naranja', 'Turquesa', 'Rosa'];
@@ -314,6 +331,17 @@ function makeScenery(kind) {
     g.fillStyle = '#212121'; g.fillRect(8, 3, 8, 5); g.fillRect(6, 7, 12, 2);
     g.fillStyle = '#ff7043'; g.fillRect(12, 13, 4, 2);
     g.fillStyle = '#e53935'; g.fillRect(8, 17, 9, 2);
+  } else if (kind === 'mushroom') {
+    g.fillStyle = '#fff3e0'; g.fillRect(9, 18, 6, 14);
+    g.fillStyle = '#e53935';
+    g.beginPath(); g.ellipse(12, 16, 12, 9, 0, Math.PI, 0); g.fill();
+    g.fillRect(0, 15, 24, 3);
+    g.fillStyle = '#ffffff';
+    g.fillRect(5, 9, 3, 3); g.fillRect(14, 7, 4, 3); g.fillRect(18, 12, 3, 2);
+  } else if (kind === 'cactus') {
+    g.fillStyle = '#2e7d32';
+    g.fillRect(9, 4, 6, 28); g.fillRect(3, 12, 4, 10); g.fillRect(3, 19, 7, 3); g.fillRect(17, 9, 4, 10); g.fillRect(14, 16, 7, 3);
+    g.fillStyle = '#66bb6a'; g.fillRect(10, 6, 2, 24);
   } else if (kind === 'torch') {
     g.fillStyle = '#5d4037'; g.fillRect(10, 12, 4, 20);
     g.fillStyle = '#ff6d00';

@@ -10,6 +10,8 @@ const ITEMS = [
 ];
 const LEVELS = [
   { age: 2, n: 2 }, { age: 3, n: 3 }, { age: 4, n: 4 }, { age: 5, n: 5 }, { age: 6, n: 6 },
+  { age: 7, n: 8 }, { age: 8, n: 10, similar: true, label: '⭐ Parecidas' },
+  { age: 9, n: 10, similar: true, rotate: true, label: '⭐⭐ Giradas' }, { age: 10, n: 12, similar: true, rotate: true, label: '👑 Maestro' },
 ];
 const ROUNDS = 3;
 const st = { level: null, round: 0, items: [], done: 0, errors: 0, body: null, ro: null };
@@ -25,8 +27,8 @@ function openPicker() {
       title: '¿Cuántos años tienes?',
       kind: 'levels',
       items: LEVELS.map((l, i) => ({
-        label: `${l.age} años`,
-        sub: `${l.n} sombras`,
+        label: l.label || `${l.age} años`,
+        sub: `${l.n} sombras${l.rotate ? ' giradas' : ''}`,
         stars: getStars('sombras', l.age),
         hue: levelHue(i, LEVELS.length),
         onClick: () => start(l),
@@ -39,7 +41,7 @@ function start(level) {
   st.level = level;
   st.round = 0;
   st.errors = 0;
-  st.body = openPlay({ hud: [`${level.age} años`, `Ronda 1 / ${ROUNDS}`], onBack: openPicker });
+  st.body = openPlay({ hud: [level.label || `${level.age} años`, `Ronda 1 / ${ROUNDS}`], onBack: openPicker });
   st.body.classList.add('sh');
   newRound();
   if (st.ro) st.ro.disconnect();
@@ -51,10 +53,14 @@ function newRound() {
   const n = st.level.n;
   st.done = 0;
   setHud(1, `Ronda ${st.round + 1} / ${ROUNDS}`);
-  const chosen = shuffle([...ITEMS]).slice(0, n);
+  // En los niveles difíciles todas las cosas son del mismo tipo (todo animales o todo objetos).
+  const pool = st.level.similar ? (Math.random() < 0.5 ? ITEMS.slice(0, 14) : ITEMS.slice(14)) : ITEMS;
+  const chosen = shuffle([...pool]).slice(0, n);
   st.body.replaceChildren();
   st.items = chosen.map(([emoji, name], i) => {
-    const slot = el('div', { className: 'sh-slot' }, el('span', { className: 'sh-shadow', textContent: emoji }));
+    const shadow = el('span', { className: 'sh-shadow', textContent: emoji });
+    if (st.level.rotate) shadow.style.transform = `rotate(${[90, 180, 270][Math.floor(Math.random() * 3)]}deg)`;
+    const slot = el('div', { className: 'sh-slot' }, shadow);
     const item = el('div', { className: 'sh-item', textContent: emoji });
     st.body.append(slot, item);
     const it = { emoji, name, slot, item, placed: false, x: 0, y: 0, hx: 0, hy: 0, si: 0, ii: i };

@@ -2,19 +2,23 @@
 import { $, el, sfx, say, profile, showPicker, openPlay, setHud, showWin, getStars, setStars, levelHue } from './common.js';
 
 const THEMES = [
-  { id: 'princesas', name: 'Princesas', emoji: '👑', words: ['HADA', 'REINA', 'CORONA', 'CASTILLO', 'VESTIDO', 'ANILLO', 'BAILE', 'ROSA', 'TIARA', 'PALACIO', 'PRINCESA', 'JOYA'] },
-  { id: 'animales', name: 'Animales', emoji: '🐶', words: ['GATO', 'PERRO', 'LEON', 'OSO', 'PATO', 'VACA', 'CABALLO', 'CONEJO', 'TIGRE', 'MONO', 'JIRAFA', 'RANA'] },
-  { id: 'luchadores', name: 'Luchadores', emoji: '🥋', words: ['KARATE', 'PUÑO', 'PATADA', 'NINJA', 'DRAGON', 'FUERZA', 'CINTURON', 'ROBOT', 'RAYO', 'CAMPEON', 'GUERRERO', 'SALTO'] },
-  { id: 'frutas', name: 'Frutas', emoji: '🍓', words: ['PERA', 'UVA', 'MANZANA', 'FRESA', 'PIÑA', 'MELON', 'KIWI', 'LIMON', 'CEREZA', 'PLATANO', 'MANGO', 'SANDIA'] },
-  { id: 'colores', name: 'Colores', emoji: '🌈', words: ['ROJO', 'AZUL', 'VERDE', 'ROSA', 'NEGRO', 'BLANCO', 'AMARILLO', 'MORADO', 'GRIS', 'NARANJA', 'MARRON', 'LILA'] },
+  { id: 'princesas', name: 'Princesas', emoji: '👑', words: ['HADA', 'REINA', 'CORONA', 'CASTILLO', 'VESTIDO', 'ANILLO', 'BAILE', 'ROSA', 'TIARA', 'PALACIO', 'PRINCESA', 'JOYA', 'ESPEJO', 'CARROZA', 'SIRENA', 'UNICORNIO', 'JARDIN', 'DIADEMA'] },
+  { id: 'animales', name: 'Animales', emoji: '🐶', words: ['GATO', 'PERRO', 'LEON', 'OSO', 'PATO', 'VACA', 'CABALLO', 'CONEJO', 'TIGRE', 'MONO', 'JIRAFA', 'RANA', 'ELEFANTE', 'TORTUGA', 'DELFIN', 'BALLENA', 'ARDILLA', 'PINGUINO'] },
+  { id: 'luchadores', name: 'Luchadores', emoji: '🥋', words: ['KARATE', 'PUÑO', 'PATADA', 'NINJA', 'DRAGON', 'FUERZA', 'CINTURON', 'ROBOT', 'RAYO', 'CAMPEON', 'GUERRERO', 'SALTO', 'ENERGIA', 'ESCUDO', 'ESPADA', 'ARMADURA', 'TORNEO', 'VICTORIA'] },
+  { id: 'frutas', name: 'Frutas', emoji: '🍓', words: ['PERA', 'UVA', 'MANZANA', 'FRESA', 'PIÑA', 'MELON', 'KIWI', 'LIMON', 'CEREZA', 'PLATANO', 'MANGO', 'SANDIA', 'NARANJA', 'MELOCOTON', 'FRAMBUESA', 'COCO', 'HIGO', 'PAPAYA'] },
+  { id: 'colores', name: 'Colores', emoji: '🌈', words: ['ROJO', 'AZUL', 'VERDE', 'ROSA', 'NEGRO', 'BLANCO', 'AMARILLO', 'MORADO', 'GRIS', 'NARANJA', 'MARRON', 'LILA', 'CELESTE', 'DORADO', 'PLATEADO', 'TURQUESA', 'VIOLETA', 'BEIGE'] },
 ];
 const R = [1, 0]; const D = [0, 1]; const DR = [1, 1]; const UR = [1, -1];
+const ALL = [R, D, DR, UR, [-1, 0], [0, -1], [-1, -1], [-1, 1]];
 const LEVELS = [
   { age: 6, size: 6, n: 3, dirs: [R, D] },
   { age: 7, size: 7, n: 4, dirs: [R, D] },
   { age: 8, size: 8, n: 5, dirs: [R, D, DR] },
   { age: 9, size: 10, n: 6, dirs: [R, D, DR, UR] },
-  { age: 10, size: 12, n: 8, dirs: [R, D, DR, UR, [-1, 0], [0, -1], [-1, -1], [-1, 1]] },
+  { age: 10, size: 12, n: 8, dirs: ALL },
+  { age: 11, size: 13, n: 10, dirs: ALL, label: '⭐ Experto' },
+  { age: 12, size: 14, n: 12, dirs: ALL, label: '⭐⭐ Experto' },
+  { age: 13, size: 15, n: 14, dirs: ALL, label: '👑 Maestro' },
 ];
 const LETTERS = 'ABCDEFGHIJLMNÑOPRSTUVZ';
 const FOUND_COLORS = ['#ffcdd2', '#ffe0b2', '#fff59d', '#c8e6c9', '#b3e5fc', '#d1c4e9', '#f8bbd0', '#b2dfdb'];
@@ -40,7 +44,7 @@ function openPicker() {
         title: '¿Cuántos años tienes?',
         kind: 'levels',
         items: LEVELS.map((l, i) => ({
-          label: `${l.age} años`,
+          label: l.label || `${l.age} años`,
           sub: `${l.n} palabras`,
           stars: getStars('sopa', l.age),
           hue: levelHue(i, LEVELS.length),
@@ -98,7 +102,7 @@ function start(level) {
   st.words = res.words;
   st.found = 0;
   st.t0 = performance.now();
-  const body = openPlay({ hud: [`${level.age} años`, `🔠 0 / ${st.words.length}`], onBack: openPicker });
+  const body = openPlay({ hud: [level.label || `${level.age} años`, `🔠 0 / ${st.words.length}`], onBack: openPicker });
   body.classList.add('ws');
   const N = level.size;
   const gridEl = el('div', { className: 'ws-grid' });

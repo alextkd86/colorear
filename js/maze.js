@@ -4,6 +4,8 @@ import { $, el, sfx, profile, showPicker, openPlay, setHud, showWin, getStars, s
 const LEVELS = [
   { age: 3, c: 3, r: 4 }, { age: 4, c: 4, r: 5 }, { age: 5, c: 5, r: 6 }, { age: 6, c: 6, r: 8 },
   { age: 7, c: 7, r: 9 }, { age: 8, c: 8, r: 11 }, { age: 9, c: 10, r: 13 }, { age: 10, c: 12, r: 16 },
+  { age: 11, c: 12, r: 16, key: true, label: '⭐ Con llave' }, { age: 12, c: 14, r: 19, key: true, label: '⭐⭐ Con llave' },
+  { age: 13, c: 17, r: 23, key: true, label: '👑 Maestro' },
 ];
 const st = { level: null, walls: null, path: [], cols: 0, rows: 0, canvas: null, ro: null, steps: 0, best: 0, done: false };
 
@@ -18,8 +20,8 @@ function openPicker() {
       title: '¿Cuántos años tienes?',
       kind: 'levels',
       items: LEVELS.map((l, i) => ({
-        label: `${l.age} años`,
-        sub: `${l.c} × ${l.r}`,
+        label: l.label || `${l.age} años`,
+        sub: `${l.c} × ${l.r}${l.key ? ' 🔑' : ''}`,
         stars: getStars('laberinto', l.age),
         hue: levelHue(i, LEVELS.length),
         onClick: () => start(l),
@@ -55,10 +57,10 @@ function generate(cols, rows) {
   return walls;
 }
 
-function shortest(cols, rows, walls) {
+function distances(cols, rows, walls, from) {
   const dist = new Int32Array(cols * rows).fill(-1);
-  dist[0] = 0;
-  const q = [0];
+  dist[from] = 0;
+  const q = [from];
   const D = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   while (q.length) {
     const c = q.shift();
@@ -70,12 +72,12 @@ function shortest(cols, rows, walls) {
       if (dist[n] < 0) { dist[n] = dist[c] + 1; q.push(n); }
     });
   }
-  return dist[cols * rows - 1];
+  return dist;
 }
 
 function start(level) {
   st.level = level;
-  const body = openPlay({ hud: [`${level.age} años`, '🚶 0'], onBack: openPicker });
+  const body = openPlay({ hud: [level.label || `${level.age} años`, '🚶 0'], onBack: openPicker });
   body.classList.add('mz');
   st.canvas = el('canvas', { className: 'mz-canvas' });
   body.append(st.canvas);
@@ -85,7 +87,20 @@ function start(level) {
   st.cols = landscape ? level.r : level.c;
   st.rows = landscape ? level.c : level.r;
   st.walls = generate(st.cols, st.rows);
-  st.best = shortest(st.cols, st.rows, st.walls);
+  const fromStart = distances(st.cols, st.rows, st.walls, 0);
+  st.best = fromStart[st.cols * st.rows - 1];
+  st.key = -1;
+  st.hasKey = !level.key;
+  if (level.key) {
+    // La llave va en el sitio más lejos de la salida y de la meta a la vez.
+    const fromGoal = distances(st.cols, st.rows, st.walls, st.cols * st.rows - 1);
+    let best = -1;
+    for (let i = 1; i < st.cols * st.rows - 1; i++) {
+      const score = Math.min(fromStart[i], fromGoal[i]);
+      if (score > best) { best = score; st.key = i; }
+    }
+    st.best = fromStart[st.key] + fromGoal[st.key];
+  }
   st.path = [0];
   st.steps = 0;
   st.done = false;
@@ -161,7 +176,11 @@ function draw() {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = `${cell * 0.7}px system-ui, "Apple Color Emoji", sans-serif`;
-  g.fillText(st.goal, gx, gy + cell * 0.04);
+  g.fillText(st.hasKey ? st.goal : '🔒', gx, gy + cell * 0.04);
+  if (st.key >= 0 && !st.hasKey) {
+    const [kx, ky] = center(st.key);
+    g.fillText('🔑', kx, ky + cell * 0.04);
+  }
   const [hx, hy] = center(st.path[st.path.length - 1]);
   g.font = `${cell * 0.78}px system-ui, "Apple Color Emoji", sans-serif`;
   g.fillText(st.hero, hx, hy + cell * 0.04);
@@ -200,9 +219,13 @@ function bind() {
       st.steps++;
       sfx.click();
     } else return;
-    setHud(1, `🚶 ${st.steps}`);
+    if (target === st.key && !st.hasKey) { st.hasKey = true; sfx.good(); }
+    setHud(1, `🚶 ${st.steps}${st.key >= 0 ? (st.hasKey ? ' · 🔑' : ' · busca la 🔑') : ''}`);
     draw();
-    if (target === st.cols * st.rows - 1) finish();
+    if (target === st.cols * st.rows - 1) {
+      if (st.hasKey) finish();
+      else if (!st.warned) { st.warned = true; sfx.wrong(); setTimeout(() => { st.warned = false; }, 1500); }
+    }
   };
   c.addEventListener('pointerdown', (e) => {
     e.preventDefault();

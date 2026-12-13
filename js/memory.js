@@ -20,17 +20,17 @@ function shuffle(a) {
 
 export const DECKS = [
   { id: 'lucha', name: 'Luchadores', icon: '🥋', color: '#4f8cff',
-    items: ['🥋', '🐉', '⚡', '🥊', '🏆', '💥', '🔥', '🥷', '🛡️', '🌪️', '⭐', '🏯', '🎯', '💪', '🦸', '🐯', '🌋', '🗡️'] },
+    items: ['🥋', '🐉', '⚡', '🥊', '🏆', '💥', '🔥', '🥷', '🛡️', '🌪️', '⭐', '🏯', '🎯', '💪', '🦸', '🐯', '🌋', '🗡️', '🏅', '🎖️', '🦅', '🐺', '🦁', '🌟', '☄️', '🏹', '⚔️', '🚀', '👊', '🐲'] },
   { id: 'princesas', name: 'Princesas', icon: '👑', color: '#ff6fae',
-    items: ['👑', '💎', '🦄', '🏰', '🌸', '🦋', '💖', '🎀', '🧚', '🪄', '🌈', '🍰', '🎠', '🐚', '🧜‍♀️', '👸', '💐', '🌟'] },
+    items: ['👑', '💎', '🦄', '🏰', '🌸', '🦋', '💖', '🎀', '🧚', '🪄', '🌈', '🍰', '🎠', '🐚', '🧜‍♀️', '👸', '💐', '🌟', '🦢', '🍭', '🧁', '🌷', '🌺', '🫖', '🪞', '💍', '🎁', '🌙', '🐰', '🍓'] },
   { id: 'animales', name: 'Animales', icon: '🐶', color: '#7cb342',
-    items: ['🐶', '🐱', '🦁', '🐯', '🐸', '🐵', '🐼', '🐨', '🐷', '🐮', '🐰', '🦊', '🐻', '🐔', '🐧', '🐘', '🦒', '🐢'] },
+    items: ['🐶', '🐱', '🦁', '🐯', '🐸', '🐵', '🐼', '🐨', '🐷', '🐮', '🐰', '🦊', '🐻', '🐔', '🐧', '🐘', '🦒', '🐢', '🐴', '🦓', '🐊', '🦉', '🐝', '🐞', '🦔', '🐿️', '🦘', '🐪', '🦩', '🦜'] },
   { id: 'espacio', name: 'Espacio', icon: '🚀', color: '#283593',
-    items: ['🚀', '🪐', '🌙', '⭐', '☀️', '🌍', '👽', '🛸', '☄️', '🔭', '🛰️', '🧑‍🚀', '🌟', '🌌', '🌠', '🤖', '👾', '🌕'] },
+    items: ['🚀', '🪐', '🌙', '⭐', '☀️', '🌍', '👽', '🛸', '☄️', '🔭', '🛰️', '🧑‍🚀', '🌟', '🌌', '🌠', '🤖', '👾', '🌕', '🌏', '🌑', '🌓', '🌞', '📡', '💫', '✨', '🌝', '🧲', '🔋', '🎆', '🧪'] },
   { id: 'mar', name: 'El mar', icon: '🐳', color: '#26a69a',
-    items: ['🐳', '🐬', '🐙', '🦀', '🐠', '🐡', '🦈', '🦑', '🐚', '🦞', '🐋', '🦭', '🐊', '🌊', '⚓', '🏝️', '🐟', '🦐'] },
+    items: ['🐳', '🐬', '🐙', '🦀', '🐠', '🐡', '🦈', '🦑', '🐚', '🦞', '🐋', '🦭', '🐊', '🌊', '⚓', '🏝️', '🐟', '🦐', '🐧', '🪸', '🐢', '🦦', '⛵', '🚤', '🛟', '🏖️', '🌴', '🦢', '🧜‍♀️', '🎣'] },
   { id: 'comida', name: 'Frutas y chuches', icon: '🍓', color: '#fb8c00',
-    items: ['🍎', '🍌', '🍓', '🍉', '🍇', '🍒', '🍕', '🍩', '🧁', '🍦', '🍪', '🥕', '🌽', '🍋', '🍑', '🥝', '🍍', '🍭'] },
+    items: ['🍎', '🍌', '🍓', '🍉', '🍇', '🍒', '🍕', '🍩', '🧁', '🍦', '🍪', '🥕', '🌽', '🍋', '🍑', '🥝', '🍍', '🍭', '🍐', '🍊', '🥥', '🥑', '🍆', '🥦', '🍔', '🌭', '🍿', '🍰', '🍫', '🥨'] },
   { id: 'dibujos', name: 'Mis dibujos', icon: '🎨', color: '#8e24aa', items: null },
 ];
 
@@ -45,6 +45,9 @@ export const LEVELS = [
   { age: 8, pairs: 12, peek: 0, back: 850 },
   { age: 9, pairs: 15, peek: 0, back: 800 },
   { age: 10, pairs: 18, peek: 0, back: 750 },
+  { age: 11, pairs: 20, peek: 0, back: 700, label: '⭐ Experto' },
+  { age: 12, pairs: 24, peek: 0, back: 650, label: '⭐⭐ Experto' },
+  { age: 13, pairs: 28, peek: 0, back: 600, label: '👑 Maestro' },
 ];
 
 let app = null;
@@ -127,10 +130,10 @@ function renderLevels() {
   $('#mem-levels').replaceChildren(...LEVELS.map((l) => {
     const s = stars[l.age] || 0;
     const b = el('button', { className: 'level' },
-      el('span', { className: 'level-age', textContent: `${l.age} años` }),
+      el('span', { className: 'level-age', textContent: l.label || `${l.age} años` }),
       el('span', { className: 'level-cards', textContent: `${l.pairs * 2} cartas` }),
       el('span', { className: 'level-stars', textContent: '★'.repeat(s) + '☆'.repeat(3 - s) }));
-    b.style.setProperty('--h', `${200 - (l.age - 2) * 22}`);
+    b.style.setProperty('--h', `${Math.round(200 - (LEVELS.indexOf(l) * 200) / (LEVELS.length - 1))}`);
     b.onclick = () => startGame(l);
     return b;
   }));
@@ -197,7 +200,7 @@ async function startGame(level) {
   mem.moves = 0;
   mem.found = 0;
   mem.lock = false;
-  $('#mem-level').textContent = `${level.age} años`;
+  $('#mem-level').textContent = level.label || `${level.age} años`;
   updateHud();
   app.show('memory-game');
   layoutBoard();

@@ -13,6 +13,15 @@ const SONGS = [
   { id: 'escala', name: 'Do, re, mi', emoji: '🎼', notes: [0, 1, 2, 3, 4, 5, 6, 7, 7, 6, 5, 4, 3, 2, 1, 0] },
   { id: 'estrellita', name: 'Estrellita', emoji: '⭐', notes: [0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0, 4, 4, 3, 3, 2, 2, 1, 4, 4, 3, 3, 2, 2, 1, 0, 0, 4, 4, 5, 5, 4, 3, 3, 2, 2, 1, 1, 0] },
   { id: 'martinillo', name: 'Martinillo', emoji: '🔔', notes: [0, 1, 2, 0, 0, 1, 2, 0, 2, 3, 4, 2, 3, 4, 4, 5, 4, 3, 2, 0, 4, 5, 4, 3, 2, 0] },
+  { id: 'corderito', name: 'Un corderito', emoji: '🐑', notes: [2, 1, 0, 1, 2, 2, 2, 1, 1, 1, 2, 4, 4, 2, 1, 0, 1, 2, 2, 2, 2, 1, 1, 2, 1, 0] },
+  { id: 'puente', name: 'El puente de Londres', emoji: '🌉', notes: [4, 5, 4, 3, 2, 3, 4, 1, 2, 3, 2, 3, 4, 4, 5, 4, 3, 2, 3, 4, 1, 4, 2, 0] },
+  { id: 'alegria', name: 'Himno de la alegría', emoji: '🎻', notes: [2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 2, 1, 1, 2, 2, 3, 4, 4, 3, 2, 1, 0, 0, 1, 2, 1, 0, 0] },
+  { id: 'jingle', name: 'Jingle Bells', emoji: '🎄', notes: [2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 2, 1, 1, 2, 1, 4, 2, 2, 2, 2, 2, 2, 2, 4, 0, 1, 2, 3, 3, 3, 3, 3, 2, 2, 2, 4, 4, 3, 1, 0] },
+];
+const SIMON = [
+  { id: 'simon5', label: 'Repite 5 notas', emoji: '🧠', target: 5 },
+  { id: 'simon8', label: '⭐ Repite 8 notas', emoji: '🧠', target: 8 },
+  { id: 'simon12', label: '👑 Repite 12 notas', emoji: '🧠', target: 12 },
 ];
 
 const st = { mode: 'piano', song: null, pos: 0, keys: [], stage: null };
@@ -38,6 +47,11 @@ function openPicker() {
         kind: 'tiles',
         items: SONGS.map((s) => ({ emoji: s.emoji, label: s.name, color: '#fff3e0', stars: getStars('piano', s.id), onClick: () => start('cancion', s) })),
       },
+      {
+        title: 'Repite la melodía',
+        kind: 'tiles',
+        items: SIMON.map((s) => ({ emoji: s.emoji, label: s.label, color: '#ede7f6', stars: getStars('piano', s.id), onClick: () => start('simon', s) })),
+      },
     ],
   });
 }
@@ -52,7 +66,8 @@ function start(mode, song = null) {
   st.mode = mode;
   st.song = song;
   st.pos = 0;
-  const hud = mode === 'cancion' ? [song.name, `🎵 0 / ${song.notes.length}`] : [mode === 'piano' ? '🎹 Piano' : '🐶 Animales'];
+  const hud = mode === 'cancion' ? [song.name, `🎵 0 / ${song.notes.length}`]
+    : mode === 'simon' ? ['🧠 Repite', `0 / ${song.target}`] : [mode === 'piano' ? '🎹 Piano' : '🐶 Animales'];
   const body = openPlay({ hud, onBack: openPicker });
   body.classList.add('pn');
   st.stage = el('div', { className: 'pn-stage' });
@@ -67,10 +82,45 @@ function start(mode, song = null) {
   });
   body.append(st.stage, keys);
   if (mode === 'cancion') hint();
-  else st.stage.append(el('div', { className: 'pn-hello', textContent: mode === 'piano' ? '🎶' : '🐾' }));
+  else if (mode === 'simon') {
+    st.seq = [];
+    st.mistakes = 0;
+    st.msg = el('div', { className: 'pn-hello pn-msg', textContent: '👂 ¡Escucha!' });
+    st.stage.append(st.msg);
+    setTimeout(nextRound, 900);
+  } else st.stage.append(el('div', { className: 'pn-hello', textContent: mode === 'piano' ? '🎶' : '🐾' }));
+}
+
+function light(i) {
+  const k = st.keys[i];
+  k.classList.remove('hit');
+  void k.offsetWidth;
+  k.classList.add('hit', 'next');
+  play(i);
+  setTimeout(() => k.classList.remove('next'), 380);
+}
+
+function nextRound() {
+  if (!st.stage?.isConnected) return;
+  st.seq.push(Math.floor(Math.random() * 8));
+  playSeq();
+}
+
+function playSeq() {
+  st.listening = false;
+  st.msg.textContent = '👂 ¡Escucha!';
+  const gap = st.seq.length > 8 ? 450 : 560;
+  st.seq.forEach((n, i) => setTimeout(() => { if (st.stage?.isConnected) light(n); }, i * gap));
+  setTimeout(() => {
+    if (!st.stage?.isConnected) return;
+    st.listening = true;
+    st.pos = 0;
+    st.msg.textContent = '🎹 ¡Te toca!';
+  }, st.seq.length * gap + 200);
 }
 
 function press(i) {
+  if (st.mode === 'simon' && !st.listening) return;
   const k = st.keys[i];
   k.classList.remove('hit');
   void k.offsetWidth;
@@ -87,6 +137,37 @@ function press(i) {
   }
   st.stage.append(fx);
   setTimeout(() => fx.remove(), 1200);
+  if (st.mode === 'simon') {
+    if (i === st.seq[st.pos]) {
+      st.pos++;
+      if (st.pos === st.seq.length) {
+        st.listening = false;
+        setHud(1, `${st.seq.length} / ${st.song.target}`);
+        if (st.seq.length >= st.song.target) {
+          const s = st.song;
+          const stars = st.mistakes === 0 ? 3 : st.mistakes <= 2 ? 2 : 1;
+          setStars('piano', s.id, stars);
+          setTimeout(() => showWin({
+            title: '¡Qué memoria!', stars, text: `Has repetido ${s.target} notas`,
+            nextLabel: '⬆️ Más notas',
+            onAgain: () => start('simon', s),
+            onNext: () => start('simon', SIMON[Math.min(SIMON.indexOf(s) + 1, SIMON.length - 1)]),
+            onMenu: openPicker,
+          }), 500);
+        } else {
+          st.msg.textContent = '⭐ ¡Muy bien!';
+          setTimeout(nextRound, 900);
+        }
+      }
+    } else {
+      st.listening = false;
+      st.mistakes++;
+      st.msg.textContent = '🙈 ¡Casi! Otra vez';
+      tone(180, 0.25, 'square', 0, 0.06);
+      setTimeout(playSeq, 1100);
+    }
+    return;
+  }
   if (st.mode === 'cancion' && i === st.song.notes[st.pos]) {
     st.pos++;
     setHud(1, `🎵 ${st.pos} / ${st.song.notes.length}`);

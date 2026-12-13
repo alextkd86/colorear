@@ -14,6 +14,9 @@ const LEVELS = [
   { age: 8, n: 5, sticker: 48, minA: 1100, base: 5 },
   { age: 9, n: 6, sticker: 42, minA: 800, base: 5 },
   { age: 10, n: 7, sticker: 38, minA: 600, base: 6 },
+  { age: 11, n: 8, sticker: 34, minA: 500, base: 7, label: '⭐ Experto' },
+  { age: 12, n: 9, sticker: 31, minA: 400, base: 8, label: '⭐⭐ Experto' },
+  { age: 13, n: 10, sticker: 28, minA: 300, base: 9, label: '👑 Maestro' },
 ];
 const STICKERS = ['⭐', '🐞', '🌸', '🍄', '🦋', '🍎', '⚽', '🎈', '🐱', '🐶', '🌈', '💎', '🍓', '🐥', '🎀', '🚗', '🐟', '🌙', '🍩', '🐸'];
 
@@ -31,7 +34,7 @@ function openPicker() {
       title: '¿Cuántos años tienes?',
       kind: 'levels',
       items: LEVELS.map((l, i) => ({
-        label: `${l.age} años`,
+        label: l.label || `${l.age} años`,
         sub: `${l.n} diferencias`,
         stars: getStars('diferencias', l.age),
         hue: levelHue(i, LEVELS.length),
@@ -67,7 +70,7 @@ async function generate(level) {
   const { line, info, colors } = await coloredBuiltin(item);
   const colorsB = colors.slice();
   const s = level.sticker;
-  const sep = Math.max(80, s * 1.3);
+  const sep = Math.max(level.n > 7 ? 64 : 80, s * 1.3);
   const centers = [];
   const far = (x, y) => centers.every((c) => Math.hypot(c[0] - x, c[1] - y) >= sep);
   const bigRegions = info.regions.filter((r) => r.area > (s * 1.5) ** 2);
@@ -100,7 +103,7 @@ async function generate(level) {
   const usedRegion = new Set();
   const types = ['color', 'added', 'missing', 'color', 'changed', 'added', 'color', 'missing'];
   let attempts = 0;
-  while (diffs.length < level.n && attempts++ < 60) {
+  while (diffs.length < level.n && attempts++ < 160) {
     const type = types[(diffs.length + attempts) % types.length];
     if (type === 'color') {
       const opts = cand.filter((r) => !usedRegion.has(r.id) && far((r.minX + r.maxX) / 2, (r.minY + r.maxY) / 2));
@@ -160,7 +163,7 @@ async function start(level) {
   st.misses = 0;
   st.hints = 0;
   const body = openPlay({
-    hud: [`${level.age} años`, `🔍 0 / ${st.diffs.length}`],
+    hud: [level.label || `${level.age} años`, `🔍 0 / ${st.diffs.length}`],
     extra: { label: '💡', onClick: hint },
     onBack: openPicker,
   });

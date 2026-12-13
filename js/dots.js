@@ -5,6 +5,8 @@ const NS = 'http://www.w3.org/2000/svg';
 const LEVELS = [
   { age: 3, n: 5 }, { age: 4, n: 8 }, { age: 5, n: 10 }, { age: 6, n: 15 },
   { age: 7, n: 20 }, { age: 8, n: 30 }, { age: 9, n: 40 }, { age: 10, n: 50 },
+  { age: 11, n: 25, step: 2, label: '⭐ De 2 en 2' }, { age: 12, n: 25, step: 5, label: '⭐ De 5 en 5' },
+  { age: 13, n: 30, step: 10, label: '⭐⭐ De 10 en 10' }, { age: 14, n: 60, label: '👑 60 puntos' }, { age: 15, n: 40, reverse: true, label: '👑 Cuenta atrás' },
 ];
 
 function starPts(cx, cy, R, r, n) {
@@ -71,8 +73,8 @@ function openPicker() {
       title: '¿Cuántos años tienes?',
       kind: 'levels',
       items: LEVELS.map((l, i) => ({
-        label: `${l.age} años`,
-        sub: `${l.n} puntos`,
+        label: l.label || `${l.age} años`,
+        sub: l.step ? `hasta el ${l.n * l.step}` : l.reverse ? `del ${l.n} al 1` : `${l.n} puntos`,
         stars: getStars('puntos', l.age),
         hue: levelHue(i, LEVELS.length),
         onClick: () => start(l),
@@ -135,7 +137,7 @@ function minGap(pts) {
 // Elige una figura que quepa con esos puntos sin que los números se amontonen.
 function pickShape(N) {
   const ok = SHAPES.map((s, i) => [s, i]).filter(([s, i]) => (s.poly ? s.poly.length <= N : N >= 15) && i !== st.lastShape);
-  const need = N <= 10 ? 70 : N <= 20 ? 40 : N <= 30 ? 32 : 28;
+  const need = N <= 10 ? 70 : N <= 20 ? 40 : N <= 30 ? 34 : N <= 50 ? 28 : 22;
   const order = ok.sort(() => Math.random() - 0.5);
   let best = null;
   for (const [s, i] of order) {
@@ -163,12 +165,12 @@ function start(level) {
   st.pts = picked.pts;
   st.next = 0;
   st.mistakes = 0;
-  const body = openPlay({ hud: [`${level.age} años`, `✏️ 0 / ${st.pts.length}`], onBack: openPicker });
+  const body = openPlay({ hud: [level.label || `${level.age} años`, `✏️ 0 / ${st.pts.length}`], onBack: openPicker });
   body.classList.add('dots');
 
   const n = st.pts.length;
-  const r = n <= 8 ? 22 : n <= 10 ? 18 : n <= 20 ? 14 : n <= 30 ? 11 : 9;
-  const fs = n <= 8 ? 38 : n <= 10 ? 32 : n <= 20 ? 26 : n <= 30 ? 22 : 18;
+  const r = n <= 8 ? 22 : n <= 10 ? 18 : n <= 20 ? 14 : n <= 30 ? 11 : n <= 50 ? 9 : n <= 60 ? 8 : 7;
+  const fs = (n <= 8 ? 38 : n <= 10 ? 32 : n <= 20 ? 26 : n <= 30 ? 22 : n <= 50 ? 18 : n <= 60 ? 16 : 14) * (level.step === 10 ? 0.85 : 1);
   st.r = r;
   const svg = svgEl('svg', { viewBox: '-20 -20 640 640', class: 'dots-svg' });
   const shapeD = shape.path || `M${shape.poly.map((p) => p.join(' ')).join(' L')} Z`;
@@ -188,7 +190,7 @@ function start(level) {
     dx /= len; dy /= len;
     const off = r * 1.5 + fs * 0.7;
     const t = svgEl('text', { x: p[0] + dx * off, y: p[1] + dy * off, 'font-size': fs });
-    t.textContent = i + 1;
+    t.textContent = level.reverse ? n - i : (i + 1) * (level.step || 1);
     gEl.append(c, t);
     dotsG.append(gEl);
     return gEl;

@@ -24,6 +24,7 @@ const DIFFS = [
   { id: 'facil', name: 'Fácil', emoji: '🐢', ai: 0.62, assist: 0.85, crash: false },
   { id: 'normal', name: 'Normal', emoji: '🐇', ai: 0.78, assist: 0.35, crash: true },
   { id: 'dificil', name: 'Difícil', emoji: '🐆', ai: 0.9, assist: 0, crash: true },
+  { id: 'experto', name: 'Experto', emoji: '🔥', ai: 0.98, assist: 0, crash: true },
 ];
 const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#ff7043', '#00bcd4', '#f06292', '#ffffff'];
 const COLOR_NAMES = ['Roja', 'Azul', 'Verde', 'Amarilla', 'Morada', 'Naranja'];
@@ -63,6 +64,22 @@ const TRACKS = [
     scenery: ['cactus', 'rock', 'cactus', 'sign', 'rock'],
     plan: [['s', L.S], ['h', L.M, 60], ['c', L.M, L.M, L.M, 5, -60], ['c', L.M, L.S, L.M, -6, 30], ['h', L.S, -30], ['c', L.LG, L.M, L.LG, 4, 40],
       ['c', L.M, L.M, L.M, -4, -40], ['s', L.S], ['c', L.S, L.M, L.S, 6, 20], ['c', L.S, L.M, L.S, -6, -20], ['s', L.M]],
+  },
+  {
+    id: 'selva', name: 'Selva', emoji: '🌴',
+    sky: ['#26a69a', '#e0f2f1'], far: '#2e7d32', near: '#1b5e20', sun: '#fff59d',
+    grass: ['#388e3c', '#2e7d32'], road: ['#795548', '#6d4c41'], rumble: ['#ffeb3b', '#43a047'], lane: '#fff59d', fog: '#a5d6a7',
+    scenery: ['palm', 'bush', 'tree', 'palm', 'bush', 'sign'],
+    plan: [['s', L.S], ['c', L.S, L.M, L.S, 5, 10], ['c', L.S, L.M, L.S, -5, -10], ['c', L.S, L.M, L.S, 5, 20], ['c', L.S, L.M, L.S, -5, -20],
+      ['h', L.S, 30], ['c', L.M, L.S, L.M, 6, -30], ['s', L.S], ['c', L.M, L.M, L.M, -6, 10], ['c', L.S, L.S, L.S, 4, -10], ['s', L.M]],
+  },
+  {
+    id: 'montana', name: 'Puerto de montaña', emoji: '⛰️',
+    sky: ['#5c6bc0', '#e8eaf6'], far: '#eceff1', near: '#78909c', sun: '#ffffff',
+    grass: ['#689f38', '#558b2f'], road: ['#616161', '#5a5a5a'], rumble: ['#ffffff', '#e53935'], lane: '#ffffff', fog: '#cfd8dc',
+    scenery: ['tree', 'rock', 'tree', 'sign', 'rock', 'tree'],
+    plan: [['s', L.S], ['h', L.M, 60], ['c', L.M, L.M, L.M, -5, 40], ['c', L.M, L.M, L.M, 5, 40], ['c', L.S, L.S, L.S, -6, -20],
+      ['h', L.M, -80], ['c', L.LG, L.M, L.M, 4, 30], ['c', L.M, L.S, L.M, -6, -40], ['h', L.S, 40], ['c', L.M, L.M, L.M, 6, -30], ['s', L.M]],
   },
 ];
 

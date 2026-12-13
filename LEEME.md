@@ -59,3 +59,18 @@ Cuando se modifique cualquier archivo, hay que subir el número de `VERSION` en 
 ## Probar en el Mac
 
 En esta carpeta, en Terminal: `python3 -m http.server 8000` y abre `http://localhost:8000` en el navegador.
+
+## Niveles para mayores (⭐ Experto / 👑 Maestro)
+
+- Memoria: hasta 56 cartas (28 parejas); cada baraja tiene 30 dibujos.
+- Puzzle: 36 piezas giradas (toca una pieza para girarla), 49 y 64 piezas.
+- Burbujas: 8 retos: solo un color, números en orden, letras en orden, sumas, restas, tablas, súper rápido y mini burbujas.
+- Unir puntos: de 2 en 2, de 5 en 5, de 10 en 10, 60 puntos y cuenta atrás.
+- Diferencias: 8, 9 y 10 diferencias.
+- Sombras: 8 sombras, parecidas, giradas y 12 sombras.
+- Piano: 8 canciones y "Repite la melodía" (5, 8 y 12 notas).
+- Letras: números del 10 al 20, nombres de los niños y palabras largas.
+- Laberintos: con llave (hay que cogerla antes de ir a la meta), hasta 17×23.
+- Sopa de letras: hasta 15×15 con 14 palabras.
+- Carreras: 6 circuitos en cada juego y dificultad Experto.
+

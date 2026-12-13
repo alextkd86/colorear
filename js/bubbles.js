@@ -1,10 +1,12 @@
-// Explota burbujas: 8 fases, cada burbuja suena y nunca se pierde.
+// Explota burbujas: 16 fases. Las primeras son libres (nunca se pierde); las de reto piden
+// explotar solo un color, números o letras en orden, o el resultado de sumas, restas y tablas.
 import { $, el, sfx, say, showPicker, openPlay, setHud, showWin, getStars, setStars } from './common.js';
 
 const COLORS = [
-  ['rojo', '#e53935'], ['azul', '#1e88e5'], ['verde', '#43a047'], ['amarillo', '#fdd835'],
-  ['naranja', '#fb8c00'], ['morado', '#8e24aa'], ['rosa', '#f06292'],
+  ['rojo', '#e53935', 'rojas'], ['azul', '#1e88e5', 'azules'], ['verde', '#43a047', 'verdes'], ['amarillo', '#fdd835', 'amarillas'],
+  ['naranja', '#fb8c00', 'naranjas'], ['morado', '#8e24aa', 'moradas'], ['rosa', '#f06292', 'rosas'],
 ];
+const LETTERS = 'ABCDEFGHIJKL'.split('');
 const PHASES = [
   { name: 'Burbujas', emoji: '🫧', goal: 10, max: 4, speed: 45, size: 1.25, kind: 'bubble', bg: ['#e3f6ff', '#fff6e9'] },
   { name: 'Animales', emoji: '🐶', goal: 12, max: 5, speed: 50, size: 1.2, kind: 'bubble', bg: ['#e8f5e9', '#fffde7'],
@@ -17,6 +19,15 @@ const PHASES = [
   { name: 'Estrellas', emoji: '⭐', goal: 18, max: 7, speed: 62, size: 1.0, kind: 'star', bg: ['#1a237e', '#4a148c'], tile: '#d1c4e9' },
   { name: 'Números', emoji: '🔢', goal: 15, max: 6, speed: 50, size: 1.15, kind: 'number', bg: ['#f3e5f5', '#e3f2fd'] },
   { name: 'Colores', emoji: '🌈', goal: 16, max: 6, speed: 52, size: 1.15, kind: 'color', bg: ['#fffde7', '#e0f7fa'] },
+  // ---- fases de reto ----
+  { name: 'Solo un color', emoji: '🎯', goal: 15, max: 7, speed: 55, size: 1.05, kind: 'color', rule: 'target', bg: ['#e8f5e9', '#e3f2fd'], tile: '#fff9c4' },
+  { name: 'Números en orden', emoji: '1️⃣', goal: 12, max: 6, speed: 42, size: 1.05, kind: 'text', rule: 'order', seq: Array.from({ length: 12 }, (_, i) => String(i + 1)), bg: ['#f3e5f5', '#fff8e1'], tile: '#fff9c4' },
+  { name: 'Letras en orden', emoji: '🔤', goal: 12, max: 6, speed: 42, size: 1.05, kind: 'text', rule: 'order', seq: LETTERS, bg: ['#e0f7fa', '#fce4ec'], tile: '#fff9c4' },
+  { name: 'Sumas', emoji: '➕', goal: 10, max: 6, speed: 38, size: 1.1, kind: 'text', rule: 'math', op: '+', bg: ['#fff3e0', '#e8f5e9'], tile: '#fff9c4' },
+  { name: 'Restas', emoji: '➖', goal: 10, max: 6, speed: 38, size: 1.1, kind: 'text', rule: 'math', op: '-', bg: ['#e3f2fd', '#fff3e0'], tile: '#fff9c4' },
+  { name: 'Tablas', emoji: '✖️', goal: 10, max: 6, speed: 36, size: 1.1, kind: 'text', rule: 'math', op: '×', bg: ['#ede7f6', '#e0f2f1'], tile: '#fff9c4' },
+  { name: 'Súper rápido', emoji: '⚡', goal: 30, max: 9, speed: 105, size: 0.85, kind: 'bubble', bg: ['#fff8e1', '#ffe0b2'], tile: '#fff9c4' },
+  { name: 'Mini burbujas', emoji: '🔬', goal: 30, max: 10, speed: 70, size: 0.6, kind: 'bubble', bg: ['#e0f2f1', '#e8eaf6'], tile: '#fff9c4' },
 ];
 
 const g = { raf: 0, phase: 0, popped: 0, bubbles: [], parts: [], floaters: [], last: 0, spawnT: 0, done: false };
@@ -27,19 +38,19 @@ export function initBubbles() {
 
 function openPicker() {
   stop();
+  const tile = (p, i) => ({
+    emoji: p.emoji,
+    label: `${i + 1}. ${p.name}`,
+    stars: getStars('burbujas', i),
+    color: p.tile || p.bg[0],
+    onClick: () => start(i),
+  });
   showPicker({
     title: '🫧 Explota burbujas',
-    sections: [{
-      title: 'Elige una fase',
-      kind: 'tiles',
-      items: PHASES.map((p, i) => ({
-        emoji: p.emoji,
-        label: `${i + 1}. ${p.name}`,
-        stars: getStars('burbujas', i),
-        color: p.tile || p.bg[0],
-        onClick: () => start(i),
-      })),
-    }],
+    sections: [
+      { title: 'Para jugar', kind: 'tiles', items: PHASES.slice(0, 8).map(tile) },
+      { title: 'Retos ⭐', kind: 'tiles', items: PHASES.slice(8).map((p, k) => tile(p, k + 8)) },
+    ],
   });
 }
 
@@ -58,7 +69,11 @@ function start(i) {
   g.floaters = [];
   g.done = false;
   g.spawnT = 0;
+  g.step = 0;
+  g.hits = 0;
   const ph = PHASES[i];
+  g.target = Math.floor(Math.random() * COLORS.length);
+  if (ph.rule === 'math') newProblem();
   const body = openPlay({ hud: [`Fase ${i + 1}`, `${ph.emoji} 0 / ${ph.goal}`], onBack: openPicker });
   g.canvas = el('canvas', { className: 'bb-canvas' });
   body.append(g.canvas);
@@ -67,14 +82,41 @@ function start(i) {
   g.ro = new ResizeObserver(resize);
   g.ro.observe(body);
   g.canvas.addEventListener('pointerdown', onTap);
-  // Empezamos con burbujas ya en pantalla.
   for (let k = 0; k < ph.max; k++) {
     spawn();
     const b = g.bubbles[g.bubbles.length - 1];
     b.y = g.H * (0.35 + Math.random() * 0.6);
   }
+  sayInstruction();
   g.last = performance.now();
   g.raf = requestAnimationFrame(loop);
+}
+
+function sayInstruction() {
+  const ph = PHASES[g.phase];
+  if (ph.rule === 'target') say(`¡Solo las ${COLORS[g.target][2]}!`);
+  if (ph.rule === 'order') say(g.step === 0 ? `¡Busca ${ph.seq === LETTERS ? 'la' : 'el'} ${ph.seq[0]}!` : ph.seq[g.step]);
+  if (ph.rule === 'math') say(g.problem.spoken);
+}
+
+function newProblem() {
+  const op = PHASES[g.phase].op;
+  let a; let b; let ans; let word;
+  if (op === '+') { a = 1 + rnd(9); b = 1 + rnd(9); ans = a + b; word = 'más'; }
+  else if (op === '-') { a = 5 + rnd(14); b = 1 + rnd(a); ans = a - b; word = 'menos'; }
+  else { a = [2, 3, 4, 5, 10][rnd(5)]; b = 1 + rnd(10); ans = a * b; word = 'por'; }
+  g.problem = { text: `${a} ${op} ${b} = ?`, ans: String(ans), spoken: `${a} ${word} ${b}` };
+}
+
+function rnd(n) {
+  return Math.floor(Math.random() * n);
+}
+
+function needed() {
+  const ph = PHASES[g.phase];
+  if (ph.rule === 'order') return ph.seq[g.step];
+  if (ph.rule === 'math') return g.problem.ans;
+  return null;
 }
 
 function resize() {
@@ -96,11 +138,30 @@ function spawn() {
     y: g.H + r,
     vy: -ph.speed * (0.8 + Math.random() * 0.5) * g.scale,
     w: Math.random() * Math.PI * 2,
-    color: COLORS[Math.floor(Math.random() * COLORS.length)],
-    note: Math.floor(Math.random() * 8),
+    ci: rnd(COLORS.length),
+    note: rnd(8),
+    shake: 0,
   };
-  if (ph.items) b.emoji = ph.items[Math.floor(Math.random() * ph.items.length)];
-  if (ph.kind === 'number') b.num = 1 + Math.floor(Math.random() * 9);
+  if (ph.rule === 'target' && Math.random() < 0.45) b.ci = g.target;
+  b.color = COLORS[b.ci];
+  if (ph.items) b.emoji = ph.items[rnd(ph.items.length)];
+  if (ph.kind === 'number') b.text = String(1 + rnd(9));
+  if (ph.rule === 'order') {
+    const need = needed();
+    const onScreen = g.bubbles.some((x) => x.text === need);
+    if (!onScreen || Math.random() < 0.25) b.text = need;
+    else b.text = ph.seq[Math.min(ph.seq.length - 1, g.step + 1 + rnd(4))];
+  }
+  if (ph.rule === 'math') {
+    const need = needed();
+    const onScreen = g.bubbles.some((x) => x.text === need);
+    if (!onScreen || Math.random() < 0.2) b.text = need;
+    else {
+      let v;
+      do { v = Math.max(0, Number(need) + rnd(11) - 5); } while (String(v) === need);
+      b.text = String(v);
+    }
+  }
   g.bubbles.push(b);
 }
 
@@ -112,12 +173,13 @@ function loop(t) {
   g.spawnT -= dt;
   if (!g.done && g.bubbles.length < ph.max && g.spawnT <= 0) {
     spawn();
-    g.spawnT = 0.5 + Math.random() * 0.6;
+    g.spawnT = (0.5 + Math.random() * 0.6) * (ph.speed > 90 ? 0.5 : 1);
   }
   for (const b of g.bubbles) {
     b.y += b.vy * dt;
     b.w += dt * 2;
     b.x += Math.sin(b.w) * 0.5 * g.scale;
+    if (b.shake > 0) b.shake -= dt;
   }
   g.bubbles = g.bubbles.filter((b) => b.y > -b.r * 1.5);
   for (const p of g.parts) {
@@ -141,11 +203,7 @@ function draw() {
   c.fillRect(0, 0, g.W, g.H);
   if (ph.kind === 'star') {
     c.fillStyle = 'rgba(255,255,255,0.6)';
-    for (let i = 0; i < 40; i++) {
-      const x = (i * 97.3) % g.W;
-      const y = (i * 53.7 + i * i) % g.H;
-      c.fillRect(x, y, 2, 2);
-    }
+    for (let i = 0; i < 40; i++) c.fillRect((i * 97.3) % g.W, (i * 53.7 + i * i) % g.H, 2, 2);
   }
   for (const b of g.bubbles) drawBubble(c, b, ph);
   for (const p of g.parts) {
@@ -158,17 +216,47 @@ function draw() {
   c.globalAlpha = 1;
   for (const f of g.floaters) {
     c.globalAlpha = Math.max(0, Math.min(1, f.life));
-    c.font = `${f.size}px system-ui, "Apple Color Emoji", sans-serif`;
+    c.font = `900 ${f.size}px ui-rounded, system-ui, "Apple Color Emoji", sans-serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = f.color || '#2b2340';
     c.fillText(f.text, f.x, f.y);
   }
   c.globalAlpha = 1;
+  drawInstruction(c, ph);
+}
+
+function drawInstruction(c, ph) {
+  if (!ph.rule || g.done) return;
+  let text = '';
+  if (ph.rule === 'target') text = `Solo las ${COLORS[g.target][2]}`;
+  if (ph.rule === 'order') text = `Busca ${ph.seq === LETTERS ? 'la' : 'el'} ${needed()}`;
+  if (ph.rule === 'math') text = g.problem.text;
+  c.font = `900 ${Math.round(28 * Math.min(1.3, g.scale))}px ui-rounded, system-ui, sans-serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const w = c.measureText(text).width + (ph.rule === 'target' ? 60 : 36);
+  const x = g.W / 2;
+  const y = 36;
+  c.fillStyle = 'rgba(255,255,255,0.92)';
+  c.beginPath();
+  if (c.roundRect) c.roundRect(x - w / 2, y - 24, w, 48, 24); else c.rect(x - w / 2, y - 24, w, 48);
+  c.fill();
+  c.fillStyle = '#2b2340';
+  if (ph.rule === 'target') {
+    c.fillText(text, x + 14, y + 1);
+    c.fillStyle = COLORS[g.target][1];
+    c.beginPath();
+    c.arc(x - w / 2 + 26, y, 13, 0, Math.PI * 2);
+    c.fill();
+  } else {
+    c.fillText(text, x, y + 1);
+  }
 }
 
 function drawBubble(c, b, ph) {
-  const { x, y, r } = b;
+  const { y, r } = b;
+  const x = b.x + (b.shake > 0 ? Math.sin(b.shake * 60) * 6 : 0);
   const col = b.color[1];
   c.textAlign = 'center';
   c.textBaseline = 'middle';
@@ -228,7 +316,6 @@ function drawBubble(c, b, ph) {
     c.lineWidth = 3;
     c.stroke();
   }
-  // brillo
   c.strokeStyle = 'rgba(255,255,255,0.85)';
   c.lineWidth = Math.max(3, r * 0.1);
   c.lineCap = 'round';
@@ -238,13 +325,14 @@ function drawBubble(c, b, ph) {
   if (b.emoji) {
     c.font = `${r * 0.95}px system-ui, "Apple Color Emoji", sans-serif`;
     c.fillText(b.emoji, x, y + r * 0.05);
-  } else if (b.num) {
-    c.font = `900 ${r * 1.1}px ui-rounded, system-ui, sans-serif`;
+  } else if (b.text) {
+    const size = b.text.length > 2 ? r * 0.75 : b.text.length > 1 ? r * 0.9 : r * 1.1;
+    c.font = `900 ${size}px ui-rounded, system-ui, sans-serif`;
     c.lineWidth = r * 0.12;
     c.strokeStyle = '#fff';
-    c.strokeText(String(b.num), x, y + r * 0.05);
+    c.strokeText(b.text, x, y + r * 0.05);
     c.fillStyle = col;
-    c.fillText(String(b.num), x, y + r * 0.05);
+    c.fillText(b.text, x, y + r * 0.05);
   }
 }
 
@@ -258,16 +346,26 @@ function onTap(e) {
   const r = g.canvas.getBoundingClientRect();
   const x = e.clientX - r.left;
   const y = e.clientY - r.top;
+  const ph = PHASES[g.phase];
   for (let i = g.bubbles.length - 1; i >= 0; i--) {
     const b = g.bubbles[i];
     if (Math.hypot(x - b.x, y - b.y) < b.r * 1.2) {
+      if (ph.rule && !g.done && !valid(b, ph)) {
+        b.shake = 0.35;
+        sfx.wrong();
+        return;
+      }
       g.bubbles.splice(i, 1);
       pop(b);
       return;
     }
   }
-  // Tocar el fondo también hace chispitas (sin castigo).
   for (let k = 0; k < 6; k++) burstPart(x, y, '#ffffff', 120);
+}
+
+function valid(b, ph) {
+  if (ph.rule === 'target') return b.ci === g.target;
+  return b.text === needed();
 }
 
 function burstPart(x, y, color, speed) {
@@ -282,22 +380,39 @@ function pop(b) {
   for (let k = 0; k < 14; k++) burstPart(b.x, b.y, color, 220 * g.scale);
   sfx.pop(b.note);
   if (b.emoji) g.floaters.push({ text: b.emoji, x: b.x, y: b.y, size: b.r * 1.1, life: 1.2 });
-  if (ph.kind === 'number') {
-    g.floaters.push({ text: String(b.num), x: b.x, y: b.y, size: b.r * 1.2, life: 1, color: b.color[1] });
-    say(String(b.num));
+  if (b.text) g.floaters.push({ text: b.text, x: b.x, y: b.y, size: b.r * 1.1, life: 1, color: b.color[1] });
+  if (g.done) return;
+  if (ph.kind === 'number') say(b.text);
+  if (ph.kind === 'color' && !ph.rule) say(b.color[0]);
+  if (ph.rule === 'target') {
+    g.hits++;
+    if (g.hits % 5 === 0) {
+      let t;
+      do { t = rnd(COLORS.length); } while (t === g.target);
+      g.target = t;
+      sayInstruction();
+    }
   }
-  if (ph.kind === 'color') say(b.color[0]);
+  if (ph.rule === 'order') {
+    g.step++;
+    if (g.step < ph.seq.length) say(ph.seq[g.step]);
+  }
+  if (ph.rule === 'math') {
+    sfx.good();
+    newProblem();
+    setTimeout(sayInstruction, 350);
+  }
   g.popped++;
   setHud(1, `${ph.emoji} ${Math.min(g.popped, ph.goal)} / ${ph.goal}`);
-  if (g.popped === ph.goal && !g.done) {
+  if (g.popped === ph.goal) {
     g.done = true;
     setStars('burbujas', g.phase, 3);
     setTimeout(() => {
-      if (!$('#screen-play').classList.contains('active')) return;
+      if (!$('#screen-play').classList.contains('active') || !g.canvas.isConnected) return;
       showWin({
         title: '¡Fase superada!',
         stars: 3,
-        text: `Has explotado ${ph.goal}`,
+        text: ph.rule ? '¡Reto conseguido!' : `Has explotado ${ph.goal}`,
         nextLabel: g.phase < PHASES.length - 1 ? '➡️ Siguiente fase' : '🔁 Volver a la fase 1',
         onAgain: () => start(g.phase),
         onNext: () => start((g.phase + 1) % PHASES.length),

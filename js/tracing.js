@@ -1,5 +1,6 @@
 // Trazar letras y números con el dedo. Se completa al cubrir la mayor parte de la letra.
-import { $, el, sfx, say, showPicker, openPlay, setHud, showWin, getStars, setStars } from './common.js';
+import { $, el, sfx, say, profile, showPicker, openPlay, setHud, showWin, getStars, setStars } from './common.js';
+import { db } from './db.js';
 
 const SETS = [
   { id: 'numeros', name: 'Números', emoji: '🔢', age: '3+', items: '0123456789'.split(''), need: 0.6, color: '#e3f2fd' },
@@ -7,6 +8,9 @@ const SETS = [
   { id: 'mayusculas', name: 'Mayúsculas', emoji: '🔤', age: '5+', items: 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split(''), need: 0.65, color: '#fff3e0' },
   { id: 'minusculas', name: 'Minúsculas', emoji: '🔡', age: '6+', items: 'abcdefghijklmnñopqrstuvwxyz'.split(''), need: 0.65, color: '#e8f5e9' },
   { id: 'palabras', name: 'Palabras', emoji: '✍️', age: '7+', items: ['SOL', 'LUNA', 'MAMÁ', 'PAPÁ', 'CASA', 'GATO', 'FLOR', 'OSO', 'HADA', 'RAYO'], need: 0.6, color: '#ede7f6' },
+  { id: 'numeros2', name: 'Números del 10 al 20', emoji: '🔟', age: '6+', items: Array.from({ length: 11 }, (_, i) => String(10 + i)), need: 0.6, color: '#e1f5fe' },
+  { id: 'nombres', name: 'Nuestros nombres', emoji: '👧', age: '5+', items: [], need: 0.6, color: '#fff9c4' },
+  { id: 'largas', name: 'Palabras largas', emoji: '📜', age: '8+', items: ['PRINCESA', 'DRAGÓN', 'MARIPOSA', 'CASTILLO', 'ESTRELLA', 'GUERRERO', 'UNICORNIO', 'CHOCOLATE'], need: 0.6, color: '#fce4ec' },
 ];
 const NUM_WORDS = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
 const INKS = ['#e53935', '#fb8c00', '#43a047', '#1e88e5', '#8e24aa', '#f06292'];
@@ -17,15 +21,18 @@ export function initTracing() {
   $('#go-tracing').onclick = openPicker;
 }
 
-function openPicker() {
+async function openPicker() {
+  const profiles = (await db.get('kv', 'profiles')) || [{ name: 'Hijo' }, { name: 'Hija' }];
+  if (profile() && !profiles.some((p) => p.name === profile().name)) profiles.push(profile());
+  SETS.find((s) => s.id === 'nombres').items = profiles.map((p) => p.name.toUpperCase()).filter(Boolean);
   showPicker({
     title: '✍️ Letras y números',
     sections: [{
       title: '¿Qué quieres escribir?',
       kind: 'tiles',
-      items: SETS.map((s) => ({
+      items: SETS.filter((s) => s.items.length).map((s) => ({
         emoji: s.emoji,
-        label: `${s.name} (${s.age})`,
+        label: s.id === 'nombres' ? `${s.name}` : `${s.name} (${s.age})`,
         color: s.color,
         stars: getStars('letras', s.id),
         onClick: () => start(s),
@@ -74,7 +81,7 @@ function setup() {
   st.dpr = dpr;
   st.done = false;
   const text = st.set.items[st.idx];
-  setHud(1, `${st.set.id === 'palabras' ? '' : `${text} · `}${st.idx + 1} / ${st.set.items.length}`);
+  setHud(1, `${['palabras', 'largas', 'nombres'].includes(st.set.id) ? '' : `${text} · `}${st.idx + 1} / ${st.set.items.length}`);
   const W = st.guide.width;
   const H = st.guide.height;
   const g = st.guide.getContext('2d');
@@ -206,7 +213,7 @@ function success() {
   g.fillText(text, W / 2, H * 0.47);
   st.canvas.getContext('2d').clearRect(0, 0, st.canvas.width, st.canvas.height);
   sfx.good();
-  say(st.set.id === 'numeros' ? NUM_WORDS[Number(text)] : text.toLowerCase());
+  say(st.set.id === 'numeros' ? NUM_WORDS[Number(text)] : st.set.id === 'numeros2' ? text : text.toLowerCase());
   const last = st.idx === st.set.items.length - 1;
   setTimeout(() => {
     if (!st.canvas.isConnected) return;
@@ -214,7 +221,7 @@ function success() {
     setStars('letras', st.set.id, 3);
     showWin({
       stars: 3,
-      text: st.set.id === 'numeros' ? '¡Has escrito todos los números!' : `¡Has escrito todas las ${st.set.name.toLowerCase()}!`,
+      text: st.set.id.startsWith('numeros') ? '¡Has escrito todos los números!' : st.set.id === 'nombres' ? '¡Has escrito vuestros nombres!' : `¡Has escrito todas las ${st.set.name.toLowerCase()}!`,
       nextLabel: '➡️ Siguiente grupo',
       onAgain: () => start(st.set),
       onNext: () => start(SETS[(SETS.indexOf(st.set) + 1) % SETS.length]),

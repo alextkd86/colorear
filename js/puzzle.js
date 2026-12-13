@@ -13,6 +13,9 @@ const LEVELS = [
   { age: 8, c: 5, r: 5, ghost: 0.08, tol: 0.3 },
   { age: 9, c: 6, r: 5, ghost: 0, tol: 0.28 },
   { age: 10, c: 6, r: 6, ghost: 0, tol: 0.26 },
+  { age: 11, c: 6, r: 6, ghost: 0, tol: 0.26, rotate: true, label: '⭐ Experto' },
+  { age: 12, c: 7, r: 7, ghost: 0, tol: 0.24, label: '⭐⭐ Experto' },
+  { age: 13, c: 8, r: 8, ghost: 0, tol: 0.22, rotate: true, label: '👑 Maestro' },
 ];
 
 const st = { pics: [], pic: 0, level: null, url: null, pieces: [], placed: 0, t0: 0, z: 10, ro: null, geo: null, body: null };
@@ -34,8 +37,8 @@ async function openPicker() {
         title: '¿Cuántos años tienes?',
         kind: 'levels',
         items: LEVELS.map((l, i) => ({
-          label: `${l.age} años`,
-          sub: `${l.c * l.r} piezas`,
+          label: l.label || `${l.age} años`,
+          sub: `${l.c * l.r} piezas${l.rotate ? ' giradas' : ''}`,
           stars: getStars('puzzle', l.age),
           hue: levelHue(i, LEVELS.length),
           onClick: () => start(l),
@@ -62,7 +65,8 @@ async function start(level) {
   if (st.url) URL.revokeObjectURL(st.url);
   st.url = URL.createObjectURL(await canvasToBlob(canvas, 'image/jpeg', 0.9));
   const n = level.c * level.r;
-  const body = openPlay({ hud: [`${level.age} años`, `🧩 0 / ${n}`], onBack: openPicker });
+  const body = openPlay({ hud: [level.label || `${level.age} años`, `🧩 0 / ${n}`], onBack: openPicker });
+  if (level.rotate) setTimeout(() => { if (st.body?.isConnected) { const tip = el('div', { className: 'pz-tip', textContent: 'Toca una pieza para girarla 🔄' }); st.body.append(tip); setTimeout(() => tip.remove(), 3500); } }, 300);
   body.classList.add('pz');
   st.body = body;
   st.ghost = el('div', { className: 'pz-ghost' });
@@ -71,7 +75,7 @@ async function start(level) {
   st.pieces = [];
   for (let row = 0; row < level.r; row++) {
     for (let col = 0; col < level.c; col++) {
-      const p = { col, row, placed: false, x: 0, y: 0, drag: null, el: el('div', { className: 'pz-piece' }) };
+      const p = { col, row, placed: false, x: 0, y: 0, drag: null, rot: level.rotate ? Math.floor(Math.random() * 4) : 0, el: el('div', { className: 'pz-piece' }) };
       p.el.style.backgroundImage = `url(${st.url})`;
       bindPiece(p);
       st.pieces.push(p);
@@ -135,6 +139,7 @@ function layout() {
 function move(p) {
   p.el.style.left = `${p.x}px`;
   p.el.style.top = `${p.y}px`;
+  p.el.style.transform = `rotate(${p.rot * 90}deg) scale(${p.drag !== null && p.drag !== undefined ? 1.08 : 1})`;
 }
 
 function bindPiece(p) {
@@ -146,6 +151,10 @@ function bindPiece(p) {
     p.drag = e.pointerId;
     p.dx = e.clientX - p.x;
     p.dy = e.clientY - p.y;
+    p.downX = e.clientX;
+    p.downY = e.clientY;
+    p.downT = performance.now();
+    move(p);
     st.z++;
     e0.style.zIndex = st.z;
     e0.classList.add('dragging');
@@ -163,10 +172,18 @@ function bindPiece(p) {
     if (p.drag !== e.pointerId) return;
     p.drag = null;
     e0.classList.remove('dragging');
+    // Toque corto sin arrastrar: girar la pieza.
+    if (st.level.rotate && Math.hypot(e.clientX - p.downX, e.clientY - p.downY) < 8 && performance.now() - p.downT < 350) {
+      p.rot = (p.rot + 1) % 4;
+      move(p);
+      sfx.click();
+      return;
+    }
+    move(p);
     const { bx, by, pw, ph } = st.geo;
     const tx = bx + p.col * pw;
     const ty = by + p.row * ph;
-    if (Math.hypot(p.x - tx, p.y - ty) < st.level.tol * Math.min(pw, ph)) {
+    if (p.rot === 0 && Math.hypot(p.x - tx, p.y - ty) < st.level.tol * Math.min(pw, ph)) {
       p.placed = true;
       p.x = tx;
       p.y = ty;
