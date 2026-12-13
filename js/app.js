@@ -14,6 +14,7 @@ import { initTracing } from './tracing.js';
 import { initMaze } from './maze.js';
 import { initWordsearch } from './wordsearch.js';
 import { initRacers } from './racer.js';
+import { initMoto } from './moto.js';
 import { lineFromSvgUrl, lineFromPhoto, loadImageFromBlob, canvasToBlob, canvasToBlobSync } from './lineart.js';
 
 const $ = (s) => document.querySelector(s);
@@ -492,6 +493,7 @@ async function start() {
   initMaze();
   initWordsearch();
   initRacers();
+  initMoto();
   await initTimer();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -3,7 +3,7 @@
 import { $, el, tone, audioCtx, soundOn, showPicker, openPlay, setHud, showWin, getStars, setStars } from './common.js';
 
 const TS = 1024; // tamaño del mapa del circuito
-const LAPS = 3;
+export const LAP_OPTIONS = [3, 5, 10];
 const RIVALS = 5;
 
 // ---------------------------------------------------------------- circuitos
@@ -410,6 +410,11 @@ const SONGS = {
     bass: [48, 48, 55, 55, 57, 57, 53, 55],
     lead: [72, 0, 76, 79, 76, 0, 74, 72, 74, 0, 77, 81, 79, 77, 76, 74, 72, 0, 76, 79, 84, 0, 83, 81, 79, 77, 76, 74, 72, 0, 0, 0],
   },
+  moto: {
+    bpm: 172,
+    bass: [40, 40, 43, 43, 45, 45, 47, 43],
+    lead: [64, 67, 69, 0, 71, 69, 67, 64, 62, 64, 67, 0, 64, 0, 62, 59, 64, 67, 69, 71, 74, 0, 71, 69, 67, 69, 71, 67, 64, 0, 0, 0],
+  },
   hover: {
     bpm: 164,
     bass: [45, 45, 45, 45, 41, 41, 43, 43],
@@ -418,7 +423,7 @@ const SONGS = {
 };
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 
-class RaceAudio {
+export class RaceAudio {
   constructor(kind) {
     this.kind = kind;
     this.ac = audioCtx();
@@ -449,8 +454,9 @@ class RaceAudio {
   engine(speedFrac, boosting) {
     if (!this.ac) return;
     const t = this.ac.currentTime;
-    const base = this.kind === 'kart' ? 55 : 90;
-    this.eng.frequency.setTargetAtTime(base + speedFrac * (this.kind === 'kart' ? 110 : 220) + (boosting ? 40 : 0), t, 0.05);
+    const base = this.kind === 'kart' ? 55 : this.kind === 'moto' ? 75 : 90;
+    const span = this.kind === 'kart' ? 110 : this.kind === 'moto' ? 300 : 220;
+    this.eng.frequency.setTargetAtTime(base + speedFrac * span + (boosting ? 40 : 0), t, 0.05);
     this.eng2.frequency.setTargetAtTime((base + speedFrac * 100) * 0.5, t, 0.05);
     this.engGain.gain.setTargetAtTime(0.025 + speedFrac * 0.03, t, 0.1);
   }
@@ -510,6 +516,8 @@ class RaceAudio {
     if (name === 'bump') { this.noise(t, 0.12, 0.15); this.note(90, 0.15, 'square', 0.1, t); }
     if (name === 'lap') [523, 659, 784, 1047].forEach((f, i) => this.note(f, 0.15, 'square', 0.06, t + i * 0.09));
     if (name === 'pit') this.note(1200 + Math.random() * 200, 0.05, 'sine', 0.03, t);
+    if (name === 'skid') { this.noise(t, 0.18, 0.05); }
+    if (name === 'crash') { this.noise(t, 0.9, 0.2); this.note(70, 0.6, 'square', 0.1, t); this.note(50, 0.8, 'sawtooth', 0.08, t + 0.1); }
     if (name === 'win') [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.note(f, 0.18, 'square', 0.07, t + i * 0.12));
   }
   stop() {
@@ -525,7 +533,7 @@ class RaceAudio {
 
 // ---------------------------------------------------------------- juego
 let R = null; // carrera actual
-const pick = { karts: { track: 0, diff: 0, color: 0 }, turbo: { track: 0, diff: 0, color: 1 } };
+const pick = { karts: { track: 0, diff: 0, color: 0, laps: 3 }, turbo: { track: 0, diff: 0, color: 1, laps: 3 } };
 
 export function initRacers() {
   $('#go-karts').onclick = () => openPicker('karts');
@@ -551,7 +559,7 @@ function openPicker(modeId) {
       {
         title: '¡A correr!',
         kind: 'levels',
-        items: [{ label: '🏁 ¡Empezar!', sub: `${LAPS} vueltas`, stars: getStars(M.game, M.tracks[p.track].id), hue: 140, onClick: () => startRace(modeId) }],
+        items: [{ label: '🏁 ¡Empezar!', sub: '¡A por la copa!', stars: getStars(M.game, M.tracks[p.track].id), hue: 140, onClick: () => startRace(modeId) }],
       },
       {
         title: 'Elige circuito',
@@ -567,6 +575,11 @@ function openPicker(modeId) {
         items: COLORS.slice(0, 6).map((c, i) => ({
           emoji: M.kind === 'kart' ? '🏎️' : '🚀', label: COLOR_NAMES[i], color: c, active: i === p.color, onClick: () => { p.color = i; },
         })),
+      },
+      {
+        title: 'Vueltas',
+        kind: 'tiles',
+        items: LAP_OPTIONS.map((n) => ({ emoji: n === 3 ? '3️⃣' : n === 5 ? '5️⃣' : '🔟', label: `${n} vueltas`, color: '#fff', active: n === p.laps, onClick: () => { p.laps = n; } })),
       },
       {
         title: 'Dificultad',
@@ -592,7 +605,8 @@ function startRace(modeId) {
   const track = M.tracks[p.track];
   const diff = DIFFS[p.diff];
   const T = buildTrack(track, M.kind);
-  const body = openPlay({ hud: [`Vuelta 1/${LAPS}`, '—', '0.0 s'], onBack: () => openPicker(modeId) });
+  const laps = p.laps || 3;
+  const body = openPlay({ hud: [`Vuelta 1/${laps}`, '—', '0.0 s'], onBack: () => openPicker(modeId) });
   body.classList.add('rc');
   const cv = el('canvas', { className: 'rc-canvas' });
   const hud = el('div', { className: 'rc-hud' });
@@ -665,7 +679,7 @@ function startRace(modeId) {
   }
 
   R = {
-    M, track, diff, T, body, canvas: cv, hud, count, racers, player, items, scenery,
+    M, track, diff, T, laps, body, canvas: cv, hud, count, racers, player, items, scenery,
     sprites: { scenery: sc, coin: coinSprite(), gem: gemSprite() },
     keys: { left: false, right: false }, touch: 0,
     state: 'count', t: 0, raceT: 0, countT: 3.4, lastCount: 4,
@@ -855,13 +869,13 @@ function update(dt) {
     if (prev > T.N * 0.8 && r.idx < T.N * 0.2 && r.half) {
       r.lap++;
       r.half = false;
-      if (r.lap >= LAPS && !r.done) {
+      if (r.lap >= R.laps && !r.done) {
         r.done = true;
         r.finishT = R.raceT;
         if (r.player) finishRace();
       } else if (r.player) {
         R.audio.sfx('lap');
-        flash(r.lap === LAPS - 1 ? '¡Última vuelta!' : `Vuelta ${r.lap + 1}`);
+        flash(r.lap === R.laps - 1 ? '¡Última vuelta!' : `Vuelta ${r.lap + 1}`);
       }
     }
   }
@@ -925,7 +939,7 @@ function place() {
 
 function updateHud() {
   const p = R.player;
-  setHud(0, `Vuelta ${Math.min(LAPS, p.lap + 1)}/${LAPS}`);
+  setHud(0, `Vuelta ${Math.min(R.laps, p.lap + 1)}/${R.laps}`);
   setHud(1, `${place()}º`);
   setHud(2, `${R.raceT.toFixed(1)} s`);
   const extra = R.M.kind === 'kart'
@@ -952,7 +966,7 @@ function finishRace() {
     showWin({
       title: pos === 1 ? '🏆 ¡Campeón!' : pos <= 3 ? `🥈 ¡${pos}º puesto!` : `¡${pos}º puesto!`,
       stars,
-      text: `Has quedado ${pos}º de ${RIVALS + 1} · ${time} s`,
+      text: `Has quedado ${pos}º de ${RIVALS + 1} · ${R.laps} vueltas · ${time} s`,
       nextLabel: '➡️ Siguiente circuito',
       onAgain: () => startRace(modeId),
       onNext: () => { pick[modeId].track = (pick[modeId].track + 1) % tracks.length; startRace(modeId); },
