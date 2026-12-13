@@ -1,11 +1,11 @@
-# Colorear
+# Multijuegos para niños
 
 App para colorear para iPhone y Android. Funciona sin internet una vez instalada y no necesita App Store.
 
 ## Qué tiene
 
 - Dos perfiles (Hijo / Hija). Cada uno guarda sus propios dibujos coloreados.
-- Al elegir perfil hay dos juegos: **Colorear** y **Memoria**.
+- Al elegir perfil salen 15 juegos: Colorear, Memoria, Puzzle, Burbujas, Unir puntos, Diferencias, Personaje, Sombras, Piano, Letras, Laberintos, Sopa de letras, Karts, Turbo Neón y Motos.
 - Memoria: 7 barajas (Luchadores, Princesas, Animales, Espacio, El mar, Frutas y chuches, Mis dibujos) y 9 niveles de 2 a 10 años (de 4 a 36 cartas). Los niveles pequeños enseñan las cartas al empezar. Guarda las estrellas conseguidas por perfil. Botón 🔊 para quitar el sonido.
 - **Puzzle**: con sus dibujos coloreados o con los dibujos incluidos (coloreados automáticamente). De 4 piezas (2 años) a 36 (10 años). Los niveles pequeños muestran la imagen de fondo como ayuda.
 - **Burbujas**: 8 fases (burbujas, animales, frutas, globos, mar, estrellas, números y colores). Cada burbuja suena; en números y colores dice la palabra en voz alta. Nunca se pierde.
