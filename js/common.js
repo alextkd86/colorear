@@ -169,8 +169,12 @@ export function confetti(canvas, ms = 3500) {
 // ---------- ventana de victoria ----------
 const win = {};
 const PRAISE = ['¡Muy bien!', '¡Genial!', '¡Increíble!', '¡Eres un campeón!', '¡Fantástico!', '¡Lo has conseguido!'];
-export function showWin({ title, stars: n = 3, text = '', nextLabel = '⬆️ Siguiente', onAgain, onNext, onMenu }) {
+export function showWin({ title, stars: n = 3, text = '', nextLabel = '⬆️ Siguiente', againLabel = '🔁 Otra vez', menuLabel = '🏠 Elegir nivel', onAgain, onNext, onMenu }) {
   Object.assign(win, { onAgain, onNext, onMenu });
+  $('#gw-again').textContent = againLabel;
+  $('#gw-menu').textContent = menuLabel;
+  $('#gw-again').hidden = !onAgain;
+  $('#gw-menu').hidden = !onMenu;
   $('#gw-title').textContent = title || PRAISE[Math.floor(Math.random() * PRAISE.length)];
   $('#gw-stars').replaceChildren(...[0, 1, 2].map((i) => el('span', { className: `win-star ${i < n ? 'on' : ''}`, textContent: '★' })));
   $('#gw-text').textContent = text;

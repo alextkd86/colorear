@@ -4,6 +4,7 @@ import { db } from './db.js';
 import { $, el, show, profile, tone, say, showPicker, NOTES } from './common.js';
 import * as AV from './life-avatar.js';
 import { TYPES, STUDIO, drawRoom, drawLowWalls } from './life-furniture.js';
+import { JOBS, startJob, stopJob, levelFromShifts } from './life-jobs.js';
 
 const NEEDS = [
   { id: 'hunger', name: 'Comida', emoji: '🍔', decay: 6, sleep: 2, say: '¡Tengo hambre!' },
@@ -32,6 +33,7 @@ export function initLife() {
   $('#life-speed').onclick = toggleSpeed;
   $('#life-auto').onclick = toggleAuto;
   $('#life-phone').onclick = () => openPhone();
+  $('#life-work').onclick = () => openJobs();
   $('#life-stop').onclick = () => { cancelAll(); G.idle = 0; };
   window.addEventListener('resize', () => { if (G) resize(); });
   window.__life = () => ({ S, G });
@@ -93,6 +95,7 @@ function newLife(av) {
     auto: true,
     plate: null,
     pending: [],
+    jobs: {},
   };
 }
 
@@ -234,6 +237,7 @@ function openGame() {
 }
 
 function stopGame() {
+  stopJob();
   if (!G) return;
   cancelAnimationFrame(G.raf);
   save();
@@ -421,6 +425,7 @@ const ACTIONS = {
   call: { label: 'Llamar a un amigo', emoji: '👫', steps: () => [act({ mins: 30, hold: '📱', gain: { social: 55, fun: 10 }, talk: true, icon: '💬' })] },
   dance: { label: 'Bailar', emoji: '💃', steps: () => [act({ mins: 20, anim: 'dance', gain: { fun: 20, energy: -3 }, icon: '🎵' })] },
   hello: { label: 'Saludar', emoji: '👋', steps: () => [act({ mins: 2, hold: '👋', talk: true }), fn(() => say(`¡Hola! Me llamo ${S.av.name}`))] },
+  work: { label: 'Ir a trabajar', emoji: '💼', steps: () => { setTimeout(openJobs, 0); return null; } },
   outside: { label: 'Salir al barrio', emoji: '🏘️', steps: () => { toast('🏘️ ¡Muy pronto podrás salir al barrio!'); return [go('door')]; } },
 };
 
@@ -745,7 +750,7 @@ function itemActions(it) {
     case 'table': return S.plate ? ['eat'] : ['cook', 'snack'];
     case 'plant': return ['waterplant'];
     case 'nightstand': return ['lights'];
-    case 'door': return ['outside'];
+    case 'door': return ['work', 'outside'];
     default: return [];
   }
 }
@@ -775,6 +780,80 @@ function openCharMenu(px, py) {
     { emoji: '👋', label: 'Saludar', onClick: () => startAction('hello') },
     { emoji: '🤔', label: '¿Qué necesitas?', onClick: () => { closeMenu(); sayLine(S.needs[low.id] < 60 ? low.say : m > 70 ? '¡Estoy feliz!' : '¡Estoy bien!'); } },
   ], px, py);
+}
+
+// ---------- trabajos ----------
+function jobInfo(id) {
+  const j = S.jobs[id] || { shifts: 0 };
+  return { shifts: j.shifts, level: levelFromShifts(j.shifts) };
+}
+
+function canWork() {
+  const h = hour();
+  if (h >= 21 || h < 7) return '🌙 Es de noche y todo está cerrado. ¡Mañana a las 7!';
+  if (S.needs.energy < 15) return `😴 ${S.av.name} está muy cansado. Primero a descansar`;
+  if (S.needs.hunger < 10) return `🍔 ${S.av.name} tiene mucha hambre. Primero a comer`;
+  return null;
+}
+
+function openJobs() {
+  if (!G) return;
+  const r = G.canvas.getBoundingClientRect();
+  openMenu('💼 ¿Dónde trabajas hoy?', JOBS.map((j) => {
+    const { level } = jobInfo(j.id);
+    return { emoji: j.emoji, label: `${j.name} · ${'⭐'.repeat(level)}`, onClick: () => goWork(j.id) };
+  }), r.width / 2, r.height / 2);
+}
+
+function goWork(id) {
+  closeMenu();
+  const why = canWork();
+  if (why) { toast(why); sayLine(why.replace(/^\S+\s/, '')); return; }
+  cancelAll();
+  G.ch.queue = [go('door'), fn(() => launchJob(id))];
+  G.ch.label = 'Ir a trabajar';
+  G.ch.labelEmoji = '💼';
+}
+
+function launchJob(id) {
+  cancelAll();
+  save();
+  const { level } = jobInfo(id);
+  startJob(id, {
+    level,
+    av: S.av,
+    onEnd: (res) => jobDone(id, res),
+  });
+}
+
+function jobDone(id, { earned, full, again }) {
+  const before = jobInfo(id).level;
+  if (full) {
+    S.jobs[id] = { shifts: jobInfo(id).shifts + 1 };
+    S.t += 180;
+    const d = { energy: -14, hunger: -12, hygiene: -10, fun: 8, social: 12 };
+    for (const [k, v] of Object.entries(d)) S.needs[k] = clamp(S.needs[k] + v);
+  } else {
+    S.t += 60;
+    S.needs.energy = clamp(S.needs.energy - 5);
+  }
+  S.money += earned;
+  const after = jobInfo(id).level;
+  save();
+  const job = JOBS.find((j) => j.id === id);
+  if (again && !canWork()) { launchJob(id); return; }
+  show('life');
+  G.last = performance.now();
+  G.ch.x = 6; G.ch.y = 8;
+  G.idle = 0; G.idleMin = 0;
+  if (earned) addFloat(`+${earned} 🪙`);
+  if (after > before) {
+    toast(`🎉 ¡Te han ascendido en ${job.name}! Nivel ${after}: ganas más monedas`);
+    sayLine('¡Me han ascendido!');
+  } else {
+    toast(`${job.emoji} ¡Has ganado ${earned} 🪙 en ${job.name}!`);
+  }
+  if (again) { const why = canWork(); if (why) setTimeout(() => toast(why), 3000); }
 }
 
 function openPhone() {
