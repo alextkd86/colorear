@@ -381,6 +381,26 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <div id="rescue" class="rescue" hidden>
+    <p>⚠️ El juego no ha cargado bien.</p>
+    <button id="rescue-btn" class="big-btn primary">🔄 Arreglar y recargar</button>
+    <p class="rescue-note">No se borran las partidas ni los dibujos.</p>
+  </div>
+  <script>
+    // Si el juego no arranca (archivos a medio actualizar), ofrece arreglarlo.
+    (function () {
+      function offer() { if (!window.__appOk) document.getElementById('rescue').hidden = false; }
+      window.__offerRescue = function () { setTimeout(offer, 300); };
+      window.addEventListener('error', function () { setTimeout(offer, 1500); });
+      setTimeout(offer, 8000);
+      document.getElementById('rescue-btn').onclick = function () {
+        var jobs = [];
+        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+        if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+        Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+      };
+    })();
+  </script>
+  <script type="module" src="js/app.js" onerror="window.__offerRescue()"></script>
 </body>
 </html>

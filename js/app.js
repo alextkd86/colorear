@@ -476,30 +476,26 @@ function bind() {
   document.addEventListener('dblclick', (e) => e.preventDefault());
 }
 
+// Arranca cada juego por separado: si uno falla, los demás siguen funcionando.
+async function safe(name, fn) {
+  try { await fn(); } catch (e) { console.error(`No se pudo preparar ${name}`, e); }
+}
+
 async function start() {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   bind();
   buildPalette();
   await loadProfiles();
   renderHome();
-  await initCommon({ show, getProfile: () => state.profile });
-  await initMemory({ show, getProfile: () => state.profile });
-  initPuzzle();
-  initBubbles();
-  initDots();
-  initDiff();
-  initCreator();
-  initShadows();
-  initPiano();
-  initTracing();
-  initMaze();
-  initWordsearch();
-  initRacers();
-  initMoto();
-  initLife();
-  await initTimer();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+  await safe('comun', () => initCommon({ show, getProfile: () => state.profile }));
+  await safe('memoria', () => initMemory({ show, getProfile: () => state.profile }));
+  for (const [name, fn] of [['puzzle', initPuzzle], ['burbujas', initBubbles], ['puntos', initDots], ['diferencias', initDiff],
+    ['personaje', initCreator], ['sombras', initShadows], ['piano', initPiano], ['letras', initTracing], ['laberintos', initMaze],
+    ['sopa', initWordsearch], ['carreras', initRacers], ['motos', initMoto], ['mi vida', initLife]]) await safe(name, fn);
+  await safe('tiempo', initTimer);
+  window.__appOk = true;
 }
 
 start();

@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // IMPORTANTE: al cambiar cualquier archivo, sube el número de VERSION.
-const VERSION = 'colorear-v16';
+const VERSION = 'colorear-v17';
 const DRAWINGS = [
   'luchador_punetazo',
   'batalla_punos',
@@ -73,7 +73,16 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // Pide cada archivo con una dirección nueva (?v=...) para recibir siempre la versión recién publicada
+  // y no una copia vieja guardada por el camino; así nunca se mezclan archivos de versiones distintas.
+  e.waitUntil(
+    caches.open(VERSION)
+      .then((c) => Promise.all(FILES.map((f) => fetch(`${f}?v=${VERSION}`, { cache: 'reload' }).then((r) => {
+        if (!r.ok) throw new Error(`No se pudo bajar ${f}`);
+        return c.put(f, r);
+      }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {

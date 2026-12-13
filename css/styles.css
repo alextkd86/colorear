@@ -784,3 +784,6 @@ button {
 .life-hud .hud-chip { font-size: 0.85rem; padding: 5px 8px; }
 .life-tut.bottom { top: auto; bottom: 6px; }
 .life-menu { z-index: 5; }
+.rescue { position: fixed; inset: 0; z-index: 50; background: rgba(255,246,233,0.97); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; font-weight: 800; font-size: 1.2rem; }
+.rescue[hidden] { display: none; }
+.rescue-note { font-size: 0.9rem; color: var(--muted); }
