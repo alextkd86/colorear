@@ -1,9 +1,11 @@
 // 🏡 Mi Vida: crear un personaje y cuidarlo en su casa (comer, dormir, ducharse, divertirse...).
 // Pensado para niños: nadie enferma, el dinero nunca baja de 0 y siempre hay algo gratis para comer.
 import { db } from './db.js';
-import { $, el, show, profile, tone, say, showPicker, NOTES } from './common.js';
+import { $, el, show, profile, tone, say, sfx, showPicker, NOTES } from './common.js';
 import * as AV from './life-avatar.js';
-import { TYPES, STUDIO, drawRoom, drawLowWalls } from './life-furniture.js';
+import { TYPES, houseById, drawHouse, worldSize } from './life-furniture.js';
+import { buildWalk, canPlace, exitOf, sides, N4 } from './life-layout.js';
+import { openShop, refreshShop, thumb } from './life-shop.js';
 import { JOBS, startJob, stopJob, levelFromShifts } from './life-jobs.js';
 
 const NEEDS = [
@@ -15,10 +17,8 @@ const NEEDS = [
 ];
 const GAME_MIN_PER_SEC = 2; // 1 minuto del juego = medio segundo real (un día = 12 minutos)
 const START_MONEY = 200;
-const H_TILES = 11.1; // alto del dibujo en casillas
+const VIEW_ROWS = 11.1; // casillas de alto que se ven como mínimo
 const NAMES = ['Leo', 'Sol', 'Nico', 'Luna', 'Teo', 'Vera', 'Max', 'Mía', 'Dani', 'Alba'];
-// Distancia vertical (en casillas) que ocupa cada mueble por encima de su sitio, para tocarlo.
-const TALL = { bed: 0.9, nightstand: 1.3, bookshelf: 1.8, sofa: 0.8, plant: 0.9, shower: 1.4, tv: 1.2, fridge: 1.7, stove: 0.8, sink: 0.8, table: 0.8, chair: 0.8, desk: 1.3, door: 0, rug: 0 };
 
 let S = null; // partida guardada
 let G = null; // estado mientras se juega
@@ -35,8 +35,15 @@ export function initLife() {
   $('#life-phone').onclick = () => openPhone();
   $('#life-work').onclick = () => openJobs();
   $('#life-stop').onclick = () => { cancelAll(); G.idle = 0; };
+  $('#life-shop').onclick = () => goShop();
+  $('#life-decor-btn').onclick = () => enterDecor();
+  $('#decor-done').onclick = () => { exitDecor(); tone(990, 0.08, 'triangle'); };
+  $('#decor-store').onclick = () => storeSelected();
+  $('#decor-sell').onclick = () => sellSelected();
+  $('#decor-shop').onclick = () => goShop('dormir');
   window.addEventListener('resize', () => { if (G) resize(); });
   window.__life = () => ({ S, G });
+  window.__lifeAct = (n) => startAction(n);
   document.addEventListener('visibilitychange', () => { if (document.hidden && G) save(); });
 }
 
@@ -84,7 +91,7 @@ function dialog({ text, buttons }) {
 
 function newLife(av) {
   return {
-    v: 1,
+    v: 2,
     av,
     t: 8 * 60, // día 1, 08:00
     money: START_MONEY,
@@ -96,12 +103,25 @@ function newLife(av) {
     plate: null,
     pending: [],
     jobs: {},
+    home: 'studio',
+    houses: null,
+    storage: [],
+    pantry: {},
+    nextUid: 1,
   };
+}
+
+function freshHouse(s, id) {
+  return { items: houseById(id).items.map((it) => ({ ...it, uid: s.nextUid++ })) };
 }
 
 function migrate(s) {
   const d = newLife(s.av);
-  for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
+  for (const k of Object.keys(d)) if (s[k] === undefined || (k === 'houses' && !s[k])) s[k] = d[k];
+  if (!s.houses) s.houses = { studio: freshHouse(s, 'studio') };
+  if (!s.houses[s.home]) s.home = Object.keys(s.houses)[0];
+  if (s.plate && s.plate.id == null) s.plate = null;
+  s.v = 2;
 }
 
 function save() {
@@ -188,7 +208,7 @@ async function finishCreator() {
   const av = CR.av;
   if (!av.name) av.name = NAMES[Math.floor(Math.random() * NAMES.length)];
   if (CR.mode === 'edit' && S) S.av = av;
-  else S = newLife(av);
+  else { S = newLife(av); migrate(S); }
   save();
   openGame();
 }
@@ -197,24 +217,22 @@ async function finishCreator() {
 function openGame() {
   stopGame();
   migrate(S);
-  const house = STUDIO;
-  const items = house.items.map((it) => ({ ...it, spec: TYPES[it.type] }));
   G = {
-    house,
-    items,
-    byId: Object.fromEntries(items.map((it) => [it.id, it])),
     canvas: $('#life-canvas'),
     shade: document.createElement('canvas'),
     T: 30,
     top: 0,
+    cam: { x: 0, y: 0 },
+    panT: -99,
     speed: 1,
     time: 0,
     last: performance.now(),
     idle: 0,
     idleMin: 0,
     saveT: 0,
-    using: null,
-    tvOn: false,
+    useId: null,
+    tvId: null,
+    hideId: null,
     sleeper: false,
     floats: [],
     marker: null,
@@ -222,18 +240,43 @@ function openGame() {
     musicT: 0,
     talkT: 0,
     thoughtSaid: '',
-    ch: { x: 4, y: 5, pose: 'stand', step: 0, path: [], queue: [], cur: null, at: null, hold: null, anim: null, bubble: null, blinkT: 2, label: '' },
+    decor: null,
+    ptr: null,
+    ch: { x: 1, y: 1, pose: 'stand', step: 0, path: [], queue: [], cur: null, at: null, from: null, hold: null, anim: null, bubble: null, blinkT: 2, label: '' },
   };
   G.g = G.canvas.getContext('2d');
-  buildWalk();
-  G.canvas.onpointerdown = onTap;
+  loadHouse();
+  G.canvas.onpointerdown = onDown;
+  G.canvas.onpointermove = onMove;
+  G.canvas.onpointerup = onUp;
+  G.canvas.onpointercancel = () => { G.ptr = null; if (G.decor) G.decor.drag = null; };
   buildPanel();
+  setDecorPanel(false);
   show('life');
   closeMenu();
   resize();
+  centerCam(true);
   G.raf = requestAnimationFrame(frame);
   say(`¡Hola! Soy ${S.av.name}`);
   toast('Toca los muebles para hacer cosas');
+}
+
+// Prepara la casa en la que vive ahora.
+function loadHouse() {
+  G.house = houseById(S.home);
+  G.items = S.houses[S.home].items;
+  G.size = worldSize(G.house);
+  rebuildWalk();
+  const [ex, ey] = exitOf(G.house);
+  G.ch.x = ex;
+  G.ch.y = ey - 1;
+  if (!G.walk[G.ch.y]?.[G.ch.x]) G.ch.y = ey;
+  G.ch.at = null;
+}
+
+function rebuildWalk() {
+  G.walk = buildWalk(G.house, G.items);
+  G.byUid = new Map(G.items.map((it) => [it.uid, it]));
 }
 
 function stopGame() {
@@ -249,36 +292,24 @@ function leaveGame() {
   show('menu');
 }
 
-function buildWalk() {
-  const { cols, rows, door } = G.house;
-  const walk = [];
-  for (let y = 0; y < rows; y++) {
-    walk.push([]);
-    for (let x = 0; x < cols; x++) walk[y].push(x >= 1 && x <= cols - 2 && y >= 1 && y <= rows - 2);
-  }
-  walk[door.y][door.x] = true;
-  for (const it of G.items) {
-    if (it.spec.walk) continue;
-    for (let y = it.y; y < it.y + it.spec.h; y++) for (let x = it.x; x < it.x + it.spec.w; x++) walk[y][x] = false;
-  }
-  G.walk = walk;
-}
-
 function resize() {
   const body = $('#life-body');
   const r = body.getBoundingClientRect();
   if (!r.width) return;
   const wide = r.width > r.height * 1.15;
   body.classList.toggle('wide', wide);
-  const cols = G.house.cols;
-  let T;
-  if (wide) T = Math.min(r.height / H_TILES, (r.width * 0.62) / cols);
-  else T = Math.min(r.width / cols, (r.height * 0.6) / H_TILES);
+  const maxW = wide ? r.width * 0.62 : r.width;
+  const maxH = wide ? r.height : r.height * 0.5;
+  let T = Math.min(maxW / 13, maxH / VIEW_ROWS);
   T = Math.floor(T * 4) / 4;
   G.T = T;
   G.top = T * 0.85;
-  const w = Math.round(T * cols);
-  const h = Math.round(T * H_TILES);
+  const worldW = G.size.cols * T;
+  const worldH = G.top + (G.size.rows + 0.25) * T;
+  const w = Math.round(Math.min(worldW, maxW));
+  const h = Math.round(Math.min(worldH, maxH));
+  G.vw = w;
+  G.vh = h;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   G.dpr = dpr;
   for (const c of [G.canvas, G.shade]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
@@ -286,6 +317,24 @@ function resize() {
   G.canvas.style.height = `${h}px`;
   $('#life-stage').style.width = `${w}px`;
   $('#life-stage').style.height = `${h}px`;
+  clampCam();
+}
+
+function clampCam() {
+  const T = G.T;
+  const worldW = G.size.cols * T;
+  const worldH = G.top + (G.size.rows + 0.25) * T;
+  const c = G.cam;
+  c.x = worldW <= G.vw ? (worldW - G.vw) / 2 : Math.max(0, Math.min(worldW - G.vw, c.x));
+  c.y = worldH <= G.vh ? (worldH - G.vh) / 2 : Math.max(0, Math.min(worldH - G.vh, c.y));
+}
+
+function centerCam(now) {
+  const T = G.T;
+  const tx = (G.ch.x + 0.5) * T - G.vw / 2;
+  const ty = G.top + (G.ch.y - 0.3) * T - G.vh / 2;
+  if (now) { G.cam.x = tx; G.cam.y = ty; } else { G.cam.x += (tx - G.cam.x) * 0.06; G.cam.y += (ty - G.cam.y) * 0.06; }
+  clampCam();
 }
 
 // ---------- tiempo ----------
@@ -309,7 +358,8 @@ function frame(now) {
   const paused = !$('#screen-life').classList.contains('active') || document.hidden || !$('#rest').hidden;
   if (paused) return;
   G.time += dt;
-  update(dt);
+  if (!G.decor) update(dt);
+  if (!G.decor && G.time - G.panT > 4) centerCam(false);
   render();
 }
 
@@ -320,13 +370,11 @@ function update(dt) {
   const before = clockMin();
   S.t += dmin;
   if (before < 7 * 60 && clockMin() >= 7 * 60) dayStart();
-  // necesidades
   for (const n of NEEDS) {
     const rate = sleeping ? n.sleep : n.decay;
     S.needs[n.id] = clamp(S.needs[n.id] - (rate / 60) * dmin);
   }
   S.plantWater = Math.max(0, S.plantWater - dmin / 60);
-  // encargos que llegan
   for (const p of [...S.pending]) {
     if (S.t >= p.at) {
       S.pending.splice(S.pending.indexOf(p), 1);
@@ -334,28 +382,28 @@ function update(dt) {
     }
   }
   runSteps(dt, dmin);
-  // personaje solo
   const ch = G.ch;
-  if (!ch.cur && !ch.queue.length) { G.idle += dt; G.idleMin += dmin; }
-  else { G.idle = 0; G.idleMin = 0; }
-  if (S.needs.energy <= 0 && !sleeping && ch.label !== 'Dormir') {
+  if (!ch.cur && !ch.queue.length) { G.idle += dt; G.idleMin += dmin; } else { G.idle = 0; G.idleMin = 0; }
+  if (S.needs.energy <= 0 && !sleeping && ch.label !== ACTIONS.sleep.label) {
     sayLine('¡Qué sueño! Me voy a la cama');
     startAction('sleep');
   }
   if (S.auto) think();
-  // pensar en voz alta la necesidad más baja
   const low = lowestNeed();
   if (low && S.needs[low.id] < 25 && !sleeping && G.thoughtSaid !== low.id && !ch.cur) {
     G.thoughtSaid = low.id;
     babble();
   }
   if (!low || S.needs[low.id] >= 25) G.thoughtSaid = '';
-  // animación
   ch.blinkT -= dt;
   if (ch.blinkT < -0.13) ch.blinkT = 2 + Math.random() * 3;
-  if (ch.anim === 'dance') {
+  if (ch.anim === 'dance' || ch.cur?.music) {
     G.musicT -= dt;
-    if (G.musicT <= 0) { G.musicT = 0.3; const k = Math.floor(G.time / 0.3) % 8; tone(NOTES[[0, 2, 4, 2, 3, 5, 4, 2][k]], 0.2, 'triangle', 0, 0.06); }
+    if (G.musicT <= 0) {
+      G.musicT = ch.cur?.music ? 0.35 + Math.random() * 0.3 : 0.3;
+      const k = Math.floor(G.time / 0.3) % 8;
+      tone(NOTES[ch.cur?.music ? Math.floor(Math.random() * NOTES.length) : [0, 2, 4, 2, 3, 5, 4, 2][k]], 0.25, ch.cur?.music ? 'sine' : 'triangle', 0, 0.06);
+    }
   }
   if (ch.talking) {
     G.talkT -= dt;
@@ -385,58 +433,117 @@ function mood() {
   return Math.min(v, low + 35);
 }
 
+// ---------- muebles por grupos ----------
+const GROUPS = {
+  bed: ['bed', 'bedroyal'], seat: ['sofa', 'armchair'], sofa: ['sofa'], dining: ['dining'], desk: ['desk'], sink: ['sink'],
+  shower: ['shower'], tub: ['bathtub'], fridge: ['fridge'], stove: ['stove'], tv: ['tv'], shelf: ['bookshelf'],
+  plant: ['plant', 'bigplant', 'cactus', 'flowers', 'flowerbed'], lamp: ['nightstand', 'floorlamp'], toybox: ['toybox'],
+  easel: ['easel'], piano: ['piano'], aquarium: ['aquarium'], trampoline: ['trampoline'], slide: ['slide'],
+};
+const NEED_ITEM = {
+  bed: 'una cama', fridge: 'una nevera', stove: 'una cocina', dining: 'una mesa con sillas', desk: 'un escritorio', sink: 'un fregadero',
+  shower: 'una ducha', tub: 'una bañera', tv: 'una tele', shelf: 'una estantería', plant: 'plantas', lamp: 'una lámpara',
+};
+const has = (group) => G.items.some((it) => GROUPS[group].includes(it.type));
+const hasPool = () => G.house.map.some((r) => r.includes('w'));
+function missing(...groups) {
+  const g = groups.find((x) => !has(x));
+  if (!g) return false;
+  if (!G.quiet) toast(`🛍️ Necesitas ${NEED_ITEM[g] || 'ese mueble'}. ¡Cómpralo en la tienda!`);
+  return true;
+}
+
 // ---------- acciones ----------
-const go = (id, extra = {}) => ({ type: 'go', id, ...extra });
+const go = (target, extra = {}) => ({ type: 'go', target, ...extra });
 const act = (o) => ({ type: 'act', ...o });
 const fn = (f) => ({ type: 'fn', f });
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const TREATS = {
+  fruit: { emoji: '🍉', name: 'Comer fruta', gain: { hunger: 20 } },
+  cookies: { emoji: '🍪', name: 'Comer galletas', gain: { hunger: 12, fun: 8 } },
+  icecream: { emoji: '🍦', name: 'Comer helado', gain: { hunger: 10, fun: 15 } },
+  cake: { emoji: '🎂', name: 'Comer tarta', gain: { hunger: 35, fun: 30 } },
+  pizza: { emoji: '🍕', name: 'Comer pizza', gain: { hunger: 60 } },
+};
+const eatAt = (uid) => [go({ uid }), act({ mins: 20, gain: { hunger: 65 }, eat: true, icon: '😋' }), fn(() => { S.plate = null; })];
 
 const ACTIONS = {
-  snack: { label: 'Picar algo', emoji: '🍎', steps: () => [go('fridge'), act({ mins: 10, hold: pick(['🍎', '🍌', '🥕', '🧀']), gain: { hunger: 15 }, eat: true })] },
+  snack: { label: 'Picar algo', emoji: '🍎', steps: () => (missing('fridge') ? null : [go('fridge'), act({ mins: 10, hold: pick(['🍎', '🍌', '🥕', '🧀']), gain: { hunger: 15 }, eat: true })]) },
   cook: {
     label: 'Cocinar', emoji: '🍝',
     steps: () => {
-      if (S.food <= 0) { toast('🧊 La nevera está vacía. ¡Pide comida con el 📱!'); return null; }
+      if (missing('fridge', 'stove', 'dining')) return null;
+      if (S.food <= 0) { toast('🧊 La nevera está vacía. ¡Compra comida en el 🛒 súper!'); return null; }
       const dish = pick(['🍝', '🍲', '🥘', '🍛', '🥗', '🍳']);
+      let table = null;
       return [go('fridge'), act({ mins: 4, hold: '🥕' }), fn(() => { S.food--; }), go('stove', { hold: '🥕' }),
-        act({ mins: 30, using: 'stove', icon: '🍳' }), fn(() => { S.plate = { x: 0, food: dish }; }), go('chair1', { hold: null }),
-        act({ mins: 20, gain: { hunger: 65 }, eat: true, icon: '😋' }), fn(() => { S.plate = null; })];
+        act({ mins: 30, use: true, icon: '🍳' }), go('dining', { hold: null, onArrive: (it) => { table = it; S.plate = { id: it.uid, food: dish }; } }),
+        act({ mins: 20, gain: { hunger: 65 }, eat: true, icon: '😋' }), fn(() => { if (table) S.plate = null; })];
     },
   },
-  eat: { label: 'Comer', emoji: '😋', steps: () => (S.plate ? [go('chair1'), act({ mins: 20, gain: { hunger: 65 }, eat: true, icon: '😋' }), fn(() => { S.plate = null; })] : null) },
-  wash: { label: 'Lavarse las manos', emoji: '🧼', steps: () => [go('sink'), act({ mins: 5, using: 'sink', gain: { hygiene: 10 } })] },
-  water: { label: 'Beber agua', emoji: '🥛', steps: () => [go('sink'), act({ mins: 3, hold: '🥛', gain: { hunger: 3 } })] },
-  shower: { label: 'Ducharse', emoji: '🚿', steps: () => [go('shower'), act({ mins: 30, using: 'shower', gain: { hygiene: 85 }, icon: '🫧', song: true })] },
+  eat: { label: 'Comer', emoji: '😋', steps: () => (S.plate && G.byUid.get(S.plate.id) ? eatAt(S.plate.id) : null) },
+  wash: { label: 'Lavarse las manos', emoji: '🧼', steps: () => (missing('sink') ? null : [go('sink'), act({ mins: 5, use: true, gain: { hygiene: 10 } })]) },
+  water: { label: 'Beber agua', emoji: '🥛', steps: () => (missing('sink') ? null : [go('sink'), act({ mins: 3, hold: '🥛', gain: { hunger: 3 } })]) },
+  shower: { label: 'Ducharse', emoji: '🚿', steps: () => (missing('shower') ? null : [go('shower'), act({ mins: 30, use: true, gain: { hygiene: 85 }, icon: '🫧', song: true })]) },
+  bath: { label: 'Darse un baño', emoji: '🛁', steps: () => (missing('tub') ? null : [go('tub'), act({ mins: 40, gain: { hygiene: 90, fun: 15 }, song: true })]) },
   sleep: {
     label: 'Dormir', emoji: '😴',
-    steps: () => [go('bed'), act({ sleep: true, rate: { energy: 15 }, mins: 24 * 60, until: () => S.needs.energy >= 100 && hour() >= 7 && hour() < 21 })],
+    steps: () => {
+      const s = act({ sleep: true, rate: { energy: 15 }, mins: 24 * 60, until: () => S.needs.energy >= 100 && hour() >= 7 && hour() < 21 });
+      return has('bed') ? [go('bed'), s] : [s];
+    },
   },
-  nap: { label: 'Echar la siesta', emoji: '💤', steps: () => [go('bed'), act({ sleep: true, rate: { energy: 15 }, mins: 60 })] },
-  wake: { label: 'Despertar', emoji: '☀️', steps: () => [] },
-  tv: { label: 'Ver la tele', emoji: '📺', steps: () => [go('sofa'), act({ mins: 60, tv: true, rate: { fun: 40 }, icon: '📺' })] },
-  rest: { label: 'Descansar', emoji: '🛋️', steps: () => [go('sofa'), act({ mins: 30, rate: { energy: 12 }, icon: '😌' })] },
-  read: { label: 'Leer un libro', emoji: '📖', steps: () => [go('shelf'), act({ mins: 3, hold: '📖' }), go('sofa', { hold: '📖' }), act({ mins: 45, hold: '📖', rate: { fun: 30 }, icon: '📖' })] },
-  pcplay: { label: 'Jugar al ordenador', emoji: '🎮', steps: () => [go('deskchair'), act({ mins: 60, using: 'pc', rate: { fun: 45 }, icon: '🎮' })] },
-  pcwork: {
-    label: 'Trabajar (+15 🪙)', emoji: '💼',
-    steps: () => [go('deskchair'), act({ mins: 60, using: 'pc', rate: { fun: -4 }, icon: '💼', end: () => earn(15) })],
+  nap: { label: 'Echar la siesta', emoji: '💤', steps: () => (missing('bed') ? null : [go('bed'), act({ sleep: true, rate: { energy: 15 }, mins: 60 })]) },
+  tv: {
+    label: 'Ver la tele', emoji: '📺',
+    steps: () => {
+      if (missing('tv')) return null;
+      const watch = act({ mins: 60, tv: true, rate: { fun: 40 }, icon: '📺' });
+      return has('seat') ? [go('seat'), watch] : [go('tv'), watch];
+    },
   },
-  waterplant: { label: 'Regar la planta', emoji: '💧', steps: () => [go('plant'), act({ mins: 5, hold: '💧', gain: { fun: 5 }, end: () => { S.plantWater = 100; } })] },
-  lights: { label: 'Encender / apagar la luz', emoji: '💡', steps: () => [go('lamp'), act({ mins: 1 }), fn(() => { S.lights = !S.lights; tone(S.lights ? 1200 : 600, 0.05, 'square', 0, 0.05); })] },
+  rest: { label: 'Descansar', emoji: '🛋️', steps: () => (has('seat') ? [go('seat'), act({ mins: 30, rate: { energy: 12 }, icon: '😌' })] : (has('bed') ? ACTIONS.nap.steps() : null)) },
+  read: {
+    label: 'Leer un libro', emoji: '📖',
+    steps: () => {
+      if (missing('shelf')) return null;
+      const r = act({ mins: 45, hold: '📖', rate: { fun: 30 }, icon: '📖' });
+      return [go('shelf'), act({ mins: 3, hold: '📖' }), ...(has('seat') ? [go('seat', { hold: '📖' })] : []), r];
+    },
+  },
+  pcplay: { label: 'Jugar al ordenador', emoji: '🎮', steps: () => (missing('desk') ? null : [go('desk'), act({ mins: 60, use: true, rate: { fun: 45 }, icon: '🎮' })]) },
+  pcwork: { label: 'Trabajar (+15 🪙)', emoji: '💼', steps: () => (missing('desk') ? null : [go('desk'), act({ mins: 60, use: true, rate: { fun: -4 }, icon: '💼', end: () => earn(15) })]) },
+  waterplant: { label: 'Regar las plantas', emoji: '💧', steps: () => (missing('plant') ? null : [go('plant'), act({ mins: 5, hold: '💧', gain: { fun: 5 }, end: () => { S.plantWater = 100; } })]) },
+  lights: { label: 'Encender / apagar la luz', emoji: '💡', steps: () => (missing('lamp') ? null : [go('lamp'), act({ mins: 1 }), fn(() => { S.lights = !S.lights; tone(S.lights ? 1200 : 600, 0.05, 'square', 0, 0.05); })]) },
+  toys: { label: 'Jugar con juguetes', emoji: '🧸', steps: () => [go('toybox'), act({ mins: 30, hold: pick(['🧸', '🪀', '🚂', '🪁', '🧩']), rate: { fun: 60 }, icon: '😄' })] },
+  paint: { label: 'Pintar un cuadro', emoji: '🎨', steps: () => [go('easel'), act({ mins: 45, use: true, hold: '🖌️', rate: { fun: 50 }, icon: '🎨' })] },
+  piano: { label: 'Tocar el piano', emoji: '🎹', steps: () => [go('piano'), act({ mins: 30, rate: { fun: 60 }, icon: '🎵', music: true })] },
+  fish: { label: 'Mirar los peces', emoji: '🐠', steps: () => [go('aquarium'), act({ mins: 20, gain: { fun: 20 }, icon: '🐠' })] },
+  jump: { label: 'Saltar', emoji: '🤸', steps: () => [go('trampoline'), act({ mins: 20, anim: 'bounce', gain: { fun: 30, energy: -5, hygiene: -3 }, icon: '🤸' })] },
+  slide: { label: 'Tirarse por el tobogán', emoji: '🛝', steps: () => [go('slide'), act({ mins: 15, anim: 'bounce', gain: { fun: 25, energy: -3 }, icon: '😆' })] },
+  swim: { label: 'Nadar', emoji: '🏊', steps: () => [go('pool'), act({ mins: 40, gain: { fun: 35, hygiene: 20, energy: -6 }, icon: '💦' })] },
   call: { label: 'Llamar a un amigo', emoji: '👫', steps: () => [act({ mins: 30, hold: '📱', gain: { social: 55, fun: 10 }, talk: true, icon: '💬' })] },
   dance: { label: 'Bailar', emoji: '💃', steps: () => [act({ mins: 20, anim: 'dance', gain: { fun: 20, energy: -3 }, icon: '🎵' })] },
   hello: { label: 'Saludar', emoji: '👋', steps: () => [act({ mins: 2, hold: '👋', talk: true }), fn(() => say(`¡Hola! Me llamo ${S.av.name}`))] },
+  wake: { label: 'Despertar', emoji: '☀️', steps: () => [] },
   work: { label: 'Ir a trabajar', emoji: '💼', steps: () => { setTimeout(openJobs, 0); return null; } },
-  outside: { label: 'Salir al barrio', emoji: '🏘️', steps: () => { toast('🏘️ ¡Muy pronto podrás salir al barrio!'); return [go('door')]; } },
+  outside: { label: 'Salir al barrio', emoji: '🏘️', steps: () => { toast('🏘️ ¡Muy pronto podrás salir al barrio!'); return [go('exit')]; } },
 };
-
-const LABELS = Object.fromEntries(Object.entries(ACTIONS).map(([k, a]) => [k, a.label]));
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+for (const [k, t] of Object.entries(TREATS)) {
+  ACTIONS[`treat_${k}`] = {
+    label: t.name, emoji: t.emoji,
+    steps: () => [go('fridge'), act({ mins: 2, hold: t.emoji }), fn(() => { S.pantry[k] = Math.max(0, (S.pantry[k] || 0) - 1); }),
+      ...(has('dining') ? [go('dining', { hold: t.emoji })] : []), act({ mins: 12, hold: t.emoji, gain: t.gain, eat: true, icon: '😋' })],
+  };
+}
+const FUN = ['tv', 'pcplay', 'read', 'dance', 'toys', 'paint', 'piano', 'fish', 'jump', 'slide', 'swim'];
+const FUN_NEEDS = { tv: 'tv', pcplay: 'desk', read: 'shelf', toys: 'toybox', paint: 'easel', piano: 'piano', fish: 'aquarium', jump: 'trampoline', slide: 'slide' };
 
 function startAction(name) {
   closeMenu();
   const a = ACTIONS[name];
-  const steps = a.steps();
   cancelAll();
+  const steps = a.steps();
   if (!steps) return;
   G.ch.queue = steps;
   G.ch.label = a.label;
@@ -450,6 +557,7 @@ function cancelAll() {
   ch.cur = null;
   ch.queue = [];
   ch.path = [];
+  ch.slide = null;
   ch.label = '';
   ch.hold = null;
   standUp();
@@ -457,12 +565,11 @@ function cancelAll() {
 
 function standUp() {
   const ch = G.ch;
-  if (ch.at) {
-    const it = G.byId[ch.at];
-    ch.x = it.approach[0];
-    ch.y = it.approach[1];
-    ch.at = null;
-  }
+  if (ch.at && ch.from) { ch.x = ch.from[0]; ch.y = ch.from[1]; }
+  ch.at = null;
+  ch.from = null;
+  ch.swim = false;
+  G.hideId = null;
   ch.pose = 'stand';
   ch.sort = null;
 }
@@ -482,8 +589,7 @@ function runSteps(dt, dmin) {
     if (!ch.path.length && !ch.slide) finishStep();
   } else if (s.type === 'act') {
     s.left -= dmin;
-    const total = s.mins;
-    if (s.gain) for (const [k, v] of Object.entries(s.gain)) S.needs[k] = clamp(S.needs[k] + (v / total) * dmin);
+    if (s.gain) for (const [k, v] of Object.entries(s.gain)) S.needs[k] = clamp(S.needs[k] + (v / s.mins) * dmin);
     if (s.rate) for (const [k, v] of Object.entries(s.rate)) S.needs[k] = clamp(S.needs[k] + (v / 60) * dmin);
     if (s.eat) { s.chew = (s.chew || 0) + dt; if (s.chew > 0.5) { s.chew = 0; tone(180 + Math.random() * 80, 0.05, 'square', 0, 0.03); } }
     if (s.left <= 0 || s.until?.()) finishStep();
@@ -492,23 +598,77 @@ function runSteps(dt, dmin) {
   }
 }
 
+// Busca el mueble del grupo más cercano al que se pueda llegar y el camino hasta él.
+function route(target) {
+  const ch = G.ch;
+  const start = [Math.round(ch.x), Math.round(ch.y)];
+  const { cols, rows } = G.size;
+  const key = (x, y) => y * cols + x;
+  const prev = new Map([[key(...start), null]]);
+  const q = [start];
+  while (q.length) {
+    const [x, y] = q.shift();
+    for (const [dx, dy] of N4) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !G.walk[ny][nx] || prev.has(key(nx, ny))) continue;
+      prev.set(key(nx, ny), key(x, y));
+      q.push([nx, ny]);
+    }
+  }
+  const pathTo = ([x, y]) => {
+    const path = [];
+    let k = key(x, y);
+    while (k != null) { path.unshift([k % cols, Math.floor(k / cols)]); k = prev.get(k); }
+    path.shift();
+    return path;
+  };
+  let cands = [];
+  if (target === 'exit') {
+    cands = [{ item: null, tiles: [exitOf(G.house)] }];
+  } else if (target === 'pool') {
+    const tiles = [];
+    G.house.map.forEach((r, y) => [...r].forEach((c, x) => { if (c === 'w') for (const [dx, dy] of N4) if (G.walk[y + dy]?.[x + dx]) tiles.push([x + dx, y + dy, x, y]); }));
+    cands = [{ item: 'pool', tiles }];
+  } else {
+    const list = typeof target === 'object' ? [G.byUid.get(target.uid)].filter(Boolean) : G.items.filter((it) => GROUPS[target].includes(it.type));
+    cands = list.map((it) => ({ item: it, tiles: sides(it, G.walk) }));
+  }
+  let best = null;
+  for (const c of cands) {
+    for (const t of c.tiles) {
+      const k = key(t[0], t[1]);
+      if (!prev.has(k)) continue;
+      const path = pathTo(t);
+      if (!best || path.length < best.path.length) best = { item: c.item, tile: t, path };
+    }
+  }
+  return best;
+}
+
 function startStep(s) {
   const ch = G.ch;
   if (s.type === 'go') {
     if ('hold' in s) ch.hold = s.hold;
-    if (ch.at === s.id) { ch.path = []; return; }
+    if (typeof s.target === 'object' && ch.at === s.target.uid) { ch.path = []; s.onArrive?.(G.byUid.get(ch.at)); return; }
+    if (typeof s.target === 'string' && GROUPS[s.target] && ch.at && GROUPS[s.target].includes(G.byUid.get(ch.at)?.type)) { s.onArrive?.(G.byUid.get(ch.at)); ch.path = []; return; }
     standUp();
-    const it = G.byId[s.id];
-    const target = it.approach;
-    const path = findPath([Math.round(ch.x), Math.round(ch.y)], target);
-    if (!path) { toast('¡Uy! No puedo llegar ahí'); ch.cur = null; ch.queue = []; return; }
-    ch.path = path;
-    ch.goal = it;
+    const r = route(s.target);
+    if (!r) { toast('¡Uy! No puedo llegar ahí'); ch.cur = null; ch.queue = []; ch.label = ''; return; }
+    ch.path = r.path;
+    ch.goal = r;
   } else if (s.type === 'act') {
     s.left = s.mins;
     if (s.hold !== undefined) ch.hold = s.hold;
-    G.using = s.using || null;
-    if (s.tv) { G.tvOn = true; tone(660, 0.1, 'square', 0, 0.04); tone(990, 0.15, 'square', 0.1, 0.04); }
+    const here = ch.at && G.byUid.get(ch.at);
+    const near = ch.goal?.item && ch.goal.item !== 'pool' ? ch.goal.item : null;
+    if (s.use) G.useId = (here || near)?.uid ?? null;
+    if (s.tv) {
+      const tvs = G.items.filter((it) => it.type === 'tv');
+      tvs.sort((a, b) => Math.hypot(a.x - ch.x, a.y - ch.y) - Math.hypot(b.x - ch.x, b.y - ch.y));
+      G.tvId = tvs[0]?.uid ?? null;
+      tone(660, 0.1, 'square', 0, 0.04); tone(990, 0.15, 'square', 0.1, 0.04);
+    }
     if (s.sleep) {
       G.sleeper = true;
       if (S.lights) S.lights = false;
@@ -529,21 +689,22 @@ function finishStep() {
   ch.cur = null;
   if (!ch.queue.length) {
     ch.label = '';
-    if (s.type === 'act' && !s.keepHold) ch.hold = null;
-    if (ch.at && (ch.at === 'bed' || ch.at === 'shower')) standUp();
+    if (s.type === 'act') ch.hold = null;
+    const it = ch.at && ch.at !== 'pool' ? G.byUid.get(ch.at) : null;
+    if (ch.at === 'pool' || (it && TYPES[it.type].use && (TYPES[it.type].use.hide || TYPES[it.type].use.pose !== 'sit'))) standUp();
   }
 }
 
 function endStep(s, done) {
   const ch = G.ch;
   if (s.type !== 'act') return;
-  if (s.using) G.using = null;
-  if (s.tv) G.tvOn = false;
+  if (s.use) G.useId = null;
+  if (s.tv) G.tvId = null;
   if (s.anim) ch.anim = null;
   if (s.talk) ch.talking = false;
   if (s.sleep) {
     G.sleeper = false;
-    if (S.needs.energy > 90) { sayLine('¡Buenos días!'); }
+    if (S.needs.energy > 90) sayLine('¡Buenos días!');
     if (isNight() && S.needs.energy < 100) S.lights = true;
   }
   if (done && s.end) s.end();
@@ -557,10 +718,10 @@ function earn(n) {
 }
 
 function spend(n) {
-  if (S.money < n) { toast('🪙 No tienes bastantes monedas. ¡Trabaja con el ordenador! 💼'); return false; }
+  if (S.money < n) { toast('🪙 No tienes bastantes monedas. ¡Ve a trabajar! 💼'); return false; }
   S.money -= n;
   tone(990, 0.08, 'triangle', 0, 0.06);
-  addFloat(`−${n} 🪙`);
+  if (G) addFloat(`−${n} 🪙`);
   return true;
 }
 
@@ -568,45 +729,19 @@ function arrive(kind) {
   tone(880, 0.3, 'sine', 0, 0.12);
   tone(660, 0.5, 'sine', 0.3, 0.12);
   if (kind === 'pizza') {
-    S.plate = { x: 0, food: '🍕' };
-    toast('🔔 ¡Ding dong! Ha llegado la pizza. Está en la mesa 🍕');
+    const table = G.items.find((it) => it.type === 'dining' && !(S.plate && S.plate.id === it.uid));
+    if (table && !S.plate) { S.plate = { id: table.uid, food: '🍕' }; toast('🔔 ¡Ding dong! Ha llegado la pizza. Está en la mesa 🍕'); }
+    else { S.pantry.pizza = (S.pantry.pizza || 0) + 1; toast('🔔 ¡Ha llegado la pizza! Está en la nevera 🍕'); }
   } else if (kind === 'food') {
-    S.food = Math.min(12, S.food + 6);
+    S.food = Math.min(30, S.food + 6);
     toast('🔔 ¡Ha llegado la compra! La nevera está llena 🥕🧀🍅');
   }
 }
 
 // ---------- caminar ----------
-function findPath(from, to) {
-  const { cols, rows } = G.house;
-  const key = (x, y) => y * cols + x;
-  const prev = new Map();
-  const q = [from];
-  prev.set(key(...from), null);
-  while (q.length) {
-    const [x, y] = q.shift();
-    if (x === to[0] && y === to[1]) {
-      const path = [];
-      let k = key(x, y);
-      while (k != null) { path.unshift([k % cols, Math.floor(k / cols)]); k = prev.get(k); }
-      path.shift();
-      return path;
-    }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !G.walk[ny][nx] || prev.has(key(nx, ny))) continue;
-      prev.set(key(nx, ny), key(x, y));
-      q.push([nx, ny]);
-    }
-  }
-  return null;
-}
-
 function moveAlong(dt) {
   const ch = G.ch;
   if (ch.slide) {
-    // entrar en el sitio del mueble (sentarse, tumbarse, ducharse)
     const sl = ch.slide;
     sl.t = Math.min(1, sl.t + dt * 4);
     ch.x = sl.fx + (sl.tx - sl.fx) * sl.t;
@@ -615,6 +750,9 @@ function moveAlong(dt) {
       ch.slide = null;
       ch.pose = sl.pose === 'sit' ? 'sit' : 'stand';
       ch.sort = sl.sort;
+      if (sl.hide) G.hideId = ch.at;
+      if (sl.swim) ch.swim = true;
+      ch.cur?.onArrive?.(sl.item);
     }
     return;
   }
@@ -631,28 +769,71 @@ function moveAlong(dt) {
     ch.x = tx;
     ch.y = ty;
     ch.path.shift();
-    if (!ch.path.length) {
-      ch.pose = 'stand';
-      const it = ch.goal;
-      if (it && it.use && G.ch.cur?.type === 'go') {
-        ch.at = it.id;
-        ch.slide = { t: 0, fx: ch.x, fy: ch.y, tx: it.use.x, ty: it.use.y, pose: it.use.pose, sort: it.use.sort ?? null };
-      }
-    }
+    if (!ch.path.length) arrived();
   } else {
     ch.x += (dx / d) * stepLen;
     ch.y += (dy / d) * stepLen;
   }
 }
 
+function arrived() {
+  const ch = G.ch;
+  ch.pose = 'stand';
+  const goal = ch.goal;
+  if (!goal || ch.cur?.type !== 'go') return;
+  if (goal.item === 'pool') {
+    const [, , wx, wy] = goal.tile;
+    ch.at = 'pool';
+    ch.from = [goal.tile[0], goal.tile[1]];
+    ch.slide = { t: 0, fx: ch.x, fy: ch.y, tx: wx, ty: wy, pose: 'stand', sort: wy + 0.7, swim: true };
+    return;
+  }
+  const it = goal.item;
+  const use = it && TYPES[it.type].use;
+  if (use) {
+    ch.at = it.uid;
+    ch.from = [ch.x, ch.y];
+    ch.slide = { t: 0, fx: ch.x, fy: ch.y, tx: it.x + use.dx, ty: it.y + use.dy, pose: use.pose, sort: use.sort != null ? it.y + use.sort : null, hide: use.hide, item: it };
+  } else {
+    ch.cur?.onArrive?.(it);
+  }
+}
+
 function walkTo(x, y) {
   cancelAll();
-  const path = findPath([Math.round(G.ch.x), Math.round(G.ch.y)], [x, y]);
-  if (!path) return;
-  G.ch.path = path;
+  const res = routeTile(x, y);
+  if (!res) return;
+  G.ch.path = res;
   G.ch.goal = null;
-  G.ch.cur = { type: 'go', id: null };
+  G.ch.cur = { type: 'go', target: null };
   G.marker = { x, y, t: G.time };
+}
+
+function routeTile(x, y) {
+  const ch = G.ch;
+  const { cols, rows } = G.size;
+  const key = (a, b) => b * cols + a;
+  const start = [Math.round(ch.x), Math.round(ch.y)];
+  const prev = new Map([[key(...start), null]]);
+  const q = [start];
+  while (q.length) {
+    const [cx, cy] = q.shift();
+    if (cx === x && cy === y) {
+      const path = [];
+      let k = key(cx, cy);
+      while (k != null) { path.unshift([k % cols, Math.floor(k / cols)]); k = prev.get(k); }
+      path.shift();
+      return path;
+    }
+    for (const [dx, dy] of N4) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !G.walk[ny][nx] || prev.has(key(nx, ny))) continue;
+      prev.set(key(nx, ny), key(cx, cy));
+      q.push([nx, ny]);
+    }
+  }
+  return null;
 }
 
 // ---------- pensar solo ----------
@@ -665,14 +846,16 @@ function think() {
   G.idleMin = 0;
   if ((h >= 22 || h < 6) && n.energy < 85) { startAction('sleep'); return; }
   if (S.plate && n.hunger < 75) { startAction('eat'); return; }
-  if (darkness() > 0.5 && !S.lights) { startAction('lights'); return; }
+  if (darkness() > 0.5 && !S.lights && has('lamp')) { startAction('lights'); return; }
   const low = lowestNeed();
-  if (n[low.id] < 40) { fixNeed(low.id); return; }
-  if (S.plantWater < 25) { startAction('waterplant'); return; }
+  G.quiet = true;
+  if (n[low.id] < 40) { fixNeed(low.id); G.quiet = false; return; }
+  G.quiet = false;
+  if (S.plantWater < 25 && has('plant')) { startAction('waterplant'); return; }
   if (Math.random() < 0.5) {
-    for (let k = 0; k < 20; k++) {
-      const x = 1 + Math.floor(Math.random() * (G.house.cols - 2));
-      const y = 1 + Math.floor(Math.random() * (G.house.rows - 2));
+    for (let k = 0; k < 30; k++) {
+      const x = 1 + Math.floor(Math.random() * (G.size.cols - 2));
+      const y = 1 + Math.floor(Math.random() * (G.size.rows - 2));
       if (G.walk[y][x]) { walkTo(x, y); G.marker = null; break; }
     }
   } else if (n.fun < 75) {
@@ -680,13 +863,22 @@ function think() {
   }
 }
 
+function funChoices() {
+  return FUN.filter((a) => (a === 'swim' ? hasPool() : !FUN_NEEDS[a] || has(FUN_NEEDS[a])));
+}
+
 function fixNeed(id) {
   const n = S.needs;
   const h = hour();
-  if (id === 'hunger') startAction(S.plate ? 'eat' : S.food > 0 ? 'cook' : 'snack');
-  else if (id === 'energy') startAction(h >= 20 || h < 7 ? 'sleep' : n.energy < 45 ? 'nap' : 'rest');
-  else if (id === 'hygiene') startAction('shower');
-  else if (id === 'fun') startAction(pick(['tv', 'pcplay', 'read', 'dance']));
+  if (id === 'hunger') {
+    const treat = Object.keys(TREATS).find((k) => (S.pantry[k] || 0) > 0);
+    if (S.plate) startAction('eat');
+    else if (S.food > 0 && has('stove') && has('dining')) startAction('cook');
+    else if (treat && has('fridge')) startAction(`treat_${treat}`);
+    else startAction('snack');
+  } else if (id === 'energy') startAction(h >= 20 || h < 7 ? 'sleep' : n.energy < 45 ? 'nap' : 'rest');
+  else if (id === 'hygiene') startAction(has('shower') ? 'shower' : has('tub') ? 'bath' : hasPool() ? 'swim' : 'wash');
+  else if (id === 'fun') startAction(pick(funChoices()));
   else if (id === 'social') startAction('call');
 }
 
@@ -698,36 +890,114 @@ function toggleSpeed() {
 function toggleAuto() {
   S.auto = !S.auto;
   tone(S.auto ? 990 : 440, 0.08, 'triangle');
-  toast(S.auto ? `🤖 ${S.av.name} piensa solo cuando no le dices nada` : `🤖 Ahora tú decides todo`);
+  toast(S.auto ? `🤖 ${S.av.name} piensa solo cuando no le dices nada` : '🤖 Ahora tú decides todo');
   updateButtons();
 }
 
-// ---------- tocar la pantalla ----------
-function onTap(e) {
-  e.preventDefault();
+// ---------- tocar y arrastrar ----------
+function localPoint(e) {
   const r = G.canvas.getBoundingClientRect();
   const px = e.clientX - r.left;
   const py = e.clientY - r.top;
-  if (!$('#life-menu').hidden) { closeMenu(); return; }
-  const T = G.T;
-  const wx = px / T;
-  const wy = (py - G.top) / T;
-  // ¿el personaje?
+  return { px, py, wx: (px + G.cam.x) / G.T, wy: (py + G.cam.y - G.top) / G.T };
+}
+
+function hitItem(p, withRugs) {
+  const list = G.items.filter((it) => withRugs || it.type !== 'rug').sort((a, b) => {
+    const fa = TYPES[a.type].flat ? -100 : 0;
+    const fb = TYPES[b.type].flat ? -100 : 0;
+    return (b.y + TYPES[b.type].h + fb) - (a.y + TYPES[a.type].h + fa);
+  });
+  for (const it of list) {
+    const t = TYPES[it.type];
+    if (p.wx >= it.x && p.wx <= it.x + t.w && p.wy >= it.y - (t.tall || 0) && p.wy <= it.y + t.h) return it;
+  }
+  return null;
+}
+
+function onDown(e) {
+  e.preventDefault();
+  if (!$('#life-menu').hidden) { closeMenu(); G.ptr = null; return; }
+  const p = localPoint(e);
+  G.ptr = { sx: p.px, sy: p.py, lx: p.px, ly: p.py, moved: false, mode: 'pan' };
+  if (G.decor) {
+    const it = hitItem(p, true);
+    if (it) {
+      G.ptr.mode = 'drag';
+      G.decor.sel = it.uid;
+      G.decor.drag = { it, ox: p.wx - it.x, oy: p.wy - it.y, nx: it.x, ny: it.y, ok: true };
+      updateDecorPanel();
+    }
+  }
+  try { G.canvas.setPointerCapture(e.pointerId); } catch (_) { /* nada */ }
+}
+
+function onMove(e) {
+  if (!G?.ptr) return;
+  const p = localPoint(e);
+  const P = G.ptr;
+  if (Math.hypot(p.px - P.sx, p.py - P.sy) > 8) P.moved = true;
+  if (P.mode === 'drag') {
+    const d = G.decor.drag;
+    const nx = Math.round(p.wx - d.ox);
+    const ny = Math.round(p.wy - d.oy);
+    if (nx !== d.nx || ny !== d.ny) {
+      d.nx = nx;
+      d.ny = ny;
+      d.why = canPlace(G.house, G.items, d.it, nx, ny);
+      d.ok = !d.why;
+      tone(d.ok ? 880 : 300, 0.03, 'triangle', 0, 0.04);
+    }
+  } else if (P.moved) {
+    G.cam.x -= p.px - P.lx;
+    G.cam.y -= p.py - P.ly;
+    clampCam();
+    G.panT = G.time;
+  }
+  P.lx = p.px;
+  P.ly = p.py;
+}
+
+const WHY = { wall: '🧱 Ahí no cabe', busy: '🪑 Ahí ya hay otro mueble', block: '🚶 Así no se podría pasar' };
+
+function onUp(e) {
+  if (!G?.ptr) return;
+  const P = G.ptr;
+  G.ptr = null;
+  const p = localPoint(e);
+  if (P.mode === 'drag') {
+    const d = G.decor.drag;
+    G.decor.drag = null;
+    if (P.moved && (d.nx !== d.it.x || d.ny !== d.it.y)) {
+      if (d.ok) { d.it.x = d.nx; d.it.y = d.ny; rebuildWalk(); sfxPlace(); save(); }
+      else { toast(WHY[d.why] || '🧱 Ahí no cabe'); tone(230, 0.16, 'triangle', 0, 0.08); }
+    }
+    updateDecorPanel();
+    return;
+  }
+  if (!P.moved) {
+    if (G.decor) { G.decor.sel = null; updateDecorPanel(); return; }
+    onTap(p);
+  }
+}
+
+function sfxPlace() { tone(660, 0.06, 'triangle'); tone(990, 0.1, 'triangle', 0.06); }
+
+function onTap(p) {
+  const { px, py, wx, wy } = p;
   const ch = G.ch;
-  if (!G.sleeper) {
+  if (!G.hideId && !ch.swim) {
     const cx = ch.x + 0.5;
     const cy = ch.y + 0.7;
     if (Math.abs(wx - cx) < 0.55 && wy < cy + 0.15 && wy > cy - 1.9) { openCharMenu(px, py); return; }
   }
-  // ¿un mueble? (el de más delante primero)
-  const list = G.items.filter((it) => it.type !== 'rug').sort((a, b) => (b.y + b.spec.h) - (a.y + a.spec.h));
-  for (const it of list) {
-    const tall = TALL[it.type] || 0;
-    if (wx >= it.x && wx <= it.x + it.spec.w && wy >= it.y - tall && wy <= it.y + it.spec.h) { openItemMenu(it, px, py); return; }
-  }
-  // suelo
+  const it = hitItem(p, false);
+  if (it) { openItemMenu(it, px, py); return; }
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);
+  const c = G.house.map[ty]?.[tx];
+  if (c === 'w') { openMenu('🏊 Piscina', [{ emoji: '🏊', label: 'Nadar', onClick: () => wakeAnd('swim') }], px, py); return; }
+  if (c === 'E') { openMenu('🚪 Puerta', ['work', 'outside'].map((id) => menuItem(id)), px, py); return; }
   if (G.walk[ty]?.[tx]) {
     if (G.sleeper) { toast('😴 Está durmiendo. Toca la cama para despertar'); return; }
     walkTo(tx, ty);
@@ -735,41 +1005,40 @@ function onTap(e) {
   }
 }
 
-function itemActions(it) {
-  switch (it.type) {
-    case 'fridge': return ['snack', 'cook'];
-    case 'stove': return ['cook'];
-    case 'sink': return ['wash', 'water'];
-    case 'shower': return ['shower'];
-    case 'bed': return G.sleeper ? ['wake'] : ['sleep', 'nap'];
-    case 'sofa': return ['tv', 'rest', 'read'];
-    case 'tv': return ['tv'];
-    case 'bookshelf': return ['read'];
-    case 'desk': return ['pcplay', 'pcwork'];
-    case 'chair': return it.id === 'deskchair' ? ['pcplay', 'pcwork'] : S.plate ? ['eat'] : ['cook', 'snack'];
-    case 'table': return S.plate ? ['eat'] : ['cook', 'snack'];
-    case 'plant': return ['waterplant'];
-    case 'nightstand': return ['lights'];
-    case 'door': return ['work', 'outside'];
-    default: return [];
-  }
+function wakeAnd(id) {
+  if (G.sleeper) cancelAll();
+  startAction(id);
+}
+
+function menuItem(id) {
+  return {
+    emoji: ACTIONS[id].emoji,
+    label: ACTIONS[id].label,
+    onClick: () => {
+      if (id === 'wake') { closeMenu(); cancelAll(); sayLine('¡Buenos días!'); return; }
+      wakeAnd(id);
+    },
+  };
 }
 
 function openItemMenu(it, px, py) {
   tone(900, 0.05, 'triangle', 0, 0.06);
-  let title = `${it.spec.emoji} ${it.spec.name}`;
-  if (it.type === 'fridge') title += ` · 🥕 ${S.food}`;
-  if (it.type === 'nightstand') title = `💡 Luz ${S.lights ? 'encendida' : 'apagada'}`;
-  const acts = itemActions(it);
-  openMenu(title, acts.map((id) => ({
-    emoji: ACTIONS[id].emoji,
-    label: ACTIONS[id].label,
-    onClick: () => {
-      if (id === 'wake') { cancelAll(); sayLine('¡Buenos días!'); return; }
-      if (G.sleeper && id !== 'wake') { cancelAll(); }
-      startAction(id);
-    },
-  })), px, py);
+  const t = TYPES[it.type];
+  let title = `${t.emoji} ${t.name}`;
+  let acts = [...t.acts];
+  if (GROUPS.bed.includes(it.type) && G.sleeper && G.hideId === it.uid) acts = ['wake'];
+  if (it.type === 'fridge') {
+    title += ` · 🥕 ${S.food}`;
+    for (const k of Object.keys(TREATS)) if ((S.pantry[k] || 0) > 0) acts.push(`treat_${k}`);
+  }
+  if (it.type === 'dining') acts = S.plate && S.plate.id === it.uid ? ['eat'] : ['cook', 'snack'];
+  if (GROUPS.lamp.includes(it.type)) title = `💡 Luz ${S.lights ? 'encendida' : 'apagada'}`;
+  if (!acts.length) { toast(`${t.emoji} ¡Qué ${t.name.toLowerCase()} más bonito!`); return; }
+  openMenu(title, acts.map((id) => {
+    const m = menuItem(id);
+    if (id.startsWith('treat_')) m.label += ` (${S.pantry[id.slice(6)]})`;
+    return m;
+  }), px, py);
 }
 
 function openCharMenu(px, py) {
@@ -798,11 +1067,10 @@ function canWork() {
 
 function openJobs() {
   if (!G) return;
-  const r = G.canvas.getBoundingClientRect();
   openMenu('💼 ¿Dónde trabajas hoy?', JOBS.map((j) => {
     const { level } = jobInfo(j.id);
     return { emoji: j.emoji, label: `${j.name} · ${'⭐'.repeat(level)}`, onClick: () => goWork(j.id) };
-  }), r.width / 2, r.height / 2);
+  }), G.vw / 2, G.vh / 2);
 }
 
 function goWork(id) {
@@ -810,7 +1078,7 @@ function goWork(id) {
   const why = canWork();
   if (why) { toast(why); sayLine(why.replace(/^\S+\s/, '')); return; }
   cancelAll();
-  G.ch.queue = [go('door'), fn(() => launchJob(id))];
+  G.ch.queue = [go('exit'), fn(() => launchJob(id))];
   G.ch.label = 'Ir a trabajar';
   G.ch.labelEmoji = '💼';
 }
@@ -819,11 +1087,7 @@ function launchJob(id) {
   cancelAll();
   save();
   const { level } = jobInfo(id);
-  startJob(id, {
-    level,
-    av: S.av,
-    onEnd: (res) => jobDone(id, res),
-  });
+  startJob(id, { level, av: S.av, onEnd: (res) => jobDone(id, res) });
 }
 
 function jobDone(id, { earned, full, again }) {
@@ -844,8 +1108,10 @@ function jobDone(id, { earned, full, again }) {
   if (again && !canWork()) { launchJob(id); return; }
   show('life');
   G.last = performance.now();
-  G.ch.x = 6; G.ch.y = 8;
+  const [ex, ey] = exitOf(G.house);
+  G.ch.x = ex; G.ch.y = ey;
   G.idle = 0; G.idleMin = 0;
+  centerCam(true);
   if (earned) addFloat(`+${earned} 🪙`);
   if (after > before) {
     toast(`🎉 ¡Te han ascendido en ${job.name}! Nivel ${after}: ganas más monedas`);
@@ -858,12 +1124,176 @@ function jobDone(id, { earned, full, again }) {
 
 function openPhone() {
   if (!G) return;
-  const r = G.canvas.getBoundingClientRect();
   openMenu('📱 Teléfono', [
-    { emoji: '👫', label: 'Llamar a un amigo', onClick: () => startAction('call') },
+    { emoji: '👫', label: 'Llamar a un amigo', onClick: () => wakeAnd('call') },
     { emoji: '🍕', label: 'Pedir pizza (20 🪙)', onClick: () => { closeMenu(); if (S.pending.some((p) => p.kind === 'pizza')) { toast('🍕 La pizza ya está en camino'); return; } if (spend(20)) { S.pending.push({ kind: 'pizza', at: S.t + 30 }); toast('🍕 ¡Pedida! Llegará en 30 minutos'); } } },
-    { emoji: '🛒', label: 'Comprar comida (30 🪙)', onClick: () => { closeMenu(); if (S.pending.some((p) => p.kind === 'food')) { toast('🛒 La compra ya está en camino'); return; } if (spend(30)) { S.pending.push({ kind: 'food', at: S.t + 40 }); toast('🛒 ¡Pedida! Llegará pronto'); } } },
-  ], r.width / 2, r.height / 2);
+    { emoji: '🛒', label: 'Supermercado', onClick: () => { closeMenu(); goShop('super'); } },
+  ], G.vw / 2, G.vh / 2);
+}
+
+// ---------- tienda ----------
+function shopApi() {
+  return {
+    S,
+    back: () => { show('life'); G.last = performance.now(); resize(); },
+    buyItem: async (e) => {
+      if (!spend(e.price)) { toast('🪙 No tienes bastantes monedas. ¡Ve a trabajar! 💼'); refreshShop(); return; }
+      S.storage.push({ type: e.type, color: e.color || undefined });
+      sfx.good();
+      save();
+      refreshShop();
+      const r = await dialog({
+        text: `¡Has comprado ${TYPES[e.type].name}! ¿Lo colocas ya en casa?`,
+        buttons: [{ label: '🛍️ Seguir comprando', value: false }, { label: '🏡 Colocarlo', value: true }],
+      });
+      if (r) { show('life'); G.last = performance.now(); resize(); enterDecor(); placeFromStorage(S.storage.length - 1); }
+    },
+    buyFood: (f) => {
+      if (!spend(f.price)) { refreshShop(); return; }
+      if (f.id === 'food') S.food = Math.min(30, S.food + 6);
+      else S.pantry[f.id] = (S.pantry[f.id] || 0) + 1;
+      sfx.good();
+      save();
+      refreshShop();
+    },
+    buyHouse: async (h) => {
+      if (S.money < h.price) { toast('🪙 Aún no tienes bastantes monedas'); sfx.wrong(); return; }
+      const r = await dialog({
+        text: `¿Comprar ${h.name} por ${h.price} 🪙? Tus muebles de ahora se quedan en tu casa vieja.`,
+        buttons: [{ label: 'No', value: false }, { label: `Sí, comprar`, value: true }],
+      });
+      if (!r) return;
+      S.money -= h.price;
+      S.houses[h.id] = { items: h.items.map((it) => ({ ...it, uid: S.nextUid++ })) };
+      moveHouse(h, true);
+    },
+    moveTo: (h) => moveHouse(h, false),
+  };
+}
+
+function goShop(tab) {
+  cancelAll();
+  closeMenu();
+  if (G.decor) exitDecor();
+  save();
+  openShop(shopApi(), tab);
+}
+
+function moveHouse(h, isNew) {
+  cancelAll();
+  S.home = h.id;
+  S.plate = null;
+  loadHouse();
+  save();
+  show('life');
+  G.last = performance.now();
+  resize();
+  centerCam(true);
+  sfx.win();
+  toast(isNew ? `🎉 ¡Bienvenido a tu ${h.name.toLowerCase()} nueva!` : `🚚 Te has mudado a ${h.name}`);
+  sayLine(isNew ? '¡Mi casa nueva!' : '¡Qué bien!');
+}
+
+// ---------- decorar ----------
+function enterDecor() {
+  closeMenu();
+  cancelAll();
+  G.decor = { sel: null, drag: null };
+  setDecorPanel(true);
+  updateDecorPanel();
+  toast('🛠️ Arrastra los muebles para moverlos');
+}
+
+function exitDecor() {
+  G.decor = null;
+  rebuildWalk();
+  const ch = G.ch;
+  if (!G.walk[Math.round(ch.y)]?.[Math.round(ch.x)]) {
+    const [ex, ey] = exitOf(G.house);
+    ch.x = ex; ch.y = ey;
+  }
+  setDecorPanel(false);
+  save();
+}
+
+function setDecorPanel(on) {
+  $('#life-normal').hidden = on;
+  $('#life-decor').hidden = !on;
+}
+
+function updateDecorPanel() {
+  if (!G.decor) return;
+  const sel = G.decor.sel != null ? G.byUid.get(G.decor.sel) : null;
+  $('#decor-sel').hidden = !sel;
+  if (sel) {
+    const t = TYPES[sel.type];
+    $('#decor-sel-name').textContent = `${t.emoji} ${t.name}`;
+    $('#decor-sell').textContent = `💰 Vender (+${Math.floor(t.price / 2)})`;
+  }
+  const list = $('#decor-list');
+  if (!S.storage.length) {
+    list.replaceChildren(el('div', { className: 'decor-empty', textContent: 'El almacén está vacío. ¡Compra muebles en la tienda!' }));
+  } else {
+    list.replaceChildren(...S.storage.map((s, i) => {
+      const b = el('button', { className: 'decor-card' }, thumb(s.type, s.color, 56), el('span', { textContent: TYPES[s.type].name }));
+      b.onclick = () => placeFromStorage(i);
+      return b;
+    }));
+  }
+}
+
+function placeFromStorage(i) {
+  const s = S.storage[i];
+  if (!s) return;
+  const it = { type: s.type, color: s.color, uid: S.nextUid++, x: 0, y: 0 };
+  // buscar un hueco cerca del centro de lo que se ve
+  const cx = (G.cam.x + G.vw / 2) / G.T;
+  const cy = (G.cam.y + G.vh / 2 - G.top) / G.T;
+  const spots = [];
+  for (let y = 1; y < G.size.rows; y++) for (let x = 0; x < G.size.cols; x++) spots.push([x, y, Math.hypot(x - cx, y - cy)]);
+  spots.sort((a, b) => a[2] - b[2]);
+  const spot = spots.find(([x, y]) => !canPlace(G.house, G.items, it, x, y));
+  if (!spot) { toast('📦 No cabe en ninguna parte. ¡Guarda o vende algo, o múdate a una casa más grande!'); sfx.wrong(); return; }
+  it.x = spot[0];
+  it.y = spot[1];
+  G.items.push(it);
+  S.storage.splice(i, 1);
+  rebuildWalk();
+  G.decor.sel = it.uid;
+  sfxPlace();
+  toast('✨ ¡Colocado! Arrástralo donde quieras');
+  save();
+  updateDecorPanel();
+}
+
+function storeSelected() {
+  const it = G.byUid.get(G.decor?.sel);
+  if (!it) return;
+  G.items.splice(G.items.indexOf(it), 1);
+  S.storage.push({ type: it.type, color: it.color });
+  if (S.plate && S.plate.id === it.uid) S.plate = null;
+  G.decor.sel = null;
+  rebuildWalk();
+  tone(500, 0.08, 'triangle');
+  save();
+  updateDecorPanel();
+}
+
+async function sellSelected() {
+  const it = G.byUid.get(G.decor?.sel);
+  if (!it) return;
+  const t = TYPES[it.type];
+  const n = Math.floor(t.price / 2);
+  const r = await dialog({ text: `¿Vender ${t.name} por ${n} 🪙?`, buttons: [{ label: 'No', value: false }, { label: 'Sí, vender', value: true }] });
+  if (!r || !G) return;
+  G.items.splice(G.items.indexOf(it), 1);
+  if (S.plate && S.plate.id === it.uid) S.plate = null;
+  S.money += n;
+  G.decor.sel = null;
+  rebuildWalk();
+  tone(1320, 0.08, 'square', 0, 0.06);
+  save();
+  updateDecorPanel();
 }
 
 function openMenu(title, items, px, py) {
@@ -903,7 +1333,7 @@ function addFloat(text) {
   G.floats.push({ text, t: 0, x: G.ch.x + 0.5, y: G.ch.y - 1.4 });
 }
 
-// ---------- panel de necesidades ----------
+// ---------- panel ----------
 function buildPanel() {
   $('#life-needs').replaceChildren(...NEEDS.map((n) => {
     const b = el('button', { className: 'need' },
@@ -953,15 +1383,15 @@ function moodWord() {
 
 // ---------- dibujo ----------
 function render() {
-  const { g, T, dpr, house } = G;
+  const { g, T, dpr } = G;
   const ch = G.ch;
   const W = {
     time: G.time,
     lights: S.lights,
-    tvOn: G.tvOn,
-    using: G.using,
-    sleeper: G.sleeper,
-    drawHead: (gg, x, y, r) => AV.drawHead(gg, S.av, x, y, r, { eyesClosed: true }),
+    tvId: G.tvId,
+    useId: G.useId,
+    hideId: G.hideId,
+    drawHead: (gg, x, y, r) => AV.drawHead(gg, S.av, x, y, r, { eyesClosed: G.sleeper }),
     plantWater: S.plantWater,
     plantFlower: S.plantWater > 60,
     plate: S.plate,
@@ -970,64 +1400,86 @@ function render() {
     clockMin: clockMin(),
   };
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const cw = G.canvas.width / dpr;
-  const chh = G.canvas.height / dpr;
   g.fillStyle = '#c5e1a5';
-  g.fillRect(0, 0, cw, chh);
-  g.translate(0, G.top);
-  drawRoom(g, T, house, W);
-  for (const it of G.items) if (it.spec.flat) it.spec.draw(g, it.x * T, it.y * T, T, it, W);
-  if (G.marker && G.time - G.marker.t < 0.8) {
-    const k = (G.time - G.marker.t) / 0.8;
-    g.strokeStyle = `rgba(255,122,89,${1 - k})`;
-    g.lineWidth = T * 0.08;
-    g.beginPath(); g.ellipse((G.marker.x + 0.5) * T, (G.marker.y + 0.7) * T, T * (0.2 + k * 0.25), T * (0.1 + k * 0.12), 0, 0, Math.PI * 2); g.stroke();
-  }
-  // cosas ordenadas de atrás a delante
-  const ents = [];
-  for (const it of G.items) {
-    if (it.spec.flat) continue;
-    const base = it.y + it.spec.h;
-    ents.push({ s: it.type === 'shower' ? it.y + 0.5 : base, d: () => it.spec.draw(g, it.x * T, it.y * T, T, it, W) });
-    if (it.spec.front) ents.push({ s: base, d: () => it.spec.front(g, it.x * T, it.y * T, T, it, W) });
-  }
-  if (!G.sleeper) ents.push({ s: ch.sort ?? ch.y + 0.7, d: drawChar });
-  ents.sort((a, b) => a.s - b.s);
-  for (const e of ents) e.d();
-  drawLowWalls(g, T, house);
+  g.fillRect(0, 0, G.vw, G.vh);
+  const ox = -G.cam.x;
+  const oy = G.top - G.cam.y;
+  g.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
+  const extra = [];
+  if (!G.hideId) extra.push({ s: ch.sort ?? ch.y + 0.7, d: drawChar });
+  const drag = G.decor?.drag;
+  drawHouse(g, T, G.house, G.items, W, extra, {
+    override: drag && G.ptr?.moved ? { uid: drag.it.uid, x: drag.nx, y: drag.ny } : null,
+    afterFloor: () => {
+      if (G.marker && G.time - G.marker.t < 0.8) {
+        const k = (G.time - G.marker.t) / 0.8;
+        g.strokeStyle = `rgba(255,122,89,${1 - k})`;
+        g.lineWidth = T * 0.08;
+        g.beginPath(); g.ellipse((G.marker.x + 0.5) * T, (G.marker.y + 0.7) * T, T * (0.2 + k * 0.25), T * (0.1 + k * 0.12), 0, 0, Math.PI * 2); g.stroke();
+      }
+    },
+  });
+  if (G.decor) drawDecorMarks();
   // noche
   const dk = W.darkness;
-  if (dk > 0) {
+  if (dk > 0 && !G.decor) {
     const sg = G.shade.getContext('2d');
     sg.setTransform(1, 0, 0, 1, 0, 0);
-    sg.clearRect(0, 0, G.shade.width, G.shade.height);
     sg.globalCompositeOperation = 'source-over';
+    sg.clearRect(0, 0, G.shade.width, G.shade.height);
     sg.fillStyle = `rgba(16,22,70,${dk * (S.lights ? 0.25 : 0.55)})`;
     sg.fillRect(0, 0, G.shade.width, G.shade.height);
+    const lamps = G.items.filter((it) => TYPES[it.type].light);
     if (S.lights) {
-      sg.setTransform(dpr, 0, 0, dpr, 0, G.top * dpr);
+      sg.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
       sg.globalCompositeOperation = 'destination-out';
-      for (const [lx, ly, rad] of [[3.5, -0.2, 3.2], [6.5, 4.5, 5.5]]) {
-        const gr = sg.createRadialGradient(lx * T, ly * T, 0, lx * T, ly * T, rad * T);
+      for (const l of lamps) {
+        const lx = (l.x + 0.5) * T;
+        const ly = (l.y - 0.4) * T;
+        const gr = sg.createRadialGradient(lx, ly, 0, lx, ly, 4 * T);
         gr.addColorStop(0, 'rgba(0,0,0,0.9)');
         gr.addColorStop(1, 'rgba(0,0,0,0)');
         sg.fillStyle = gr;
-        sg.fillRect(-T * 10, -T * 10, T * 40, T * 40);
+        sg.fillRect(lx - 4 * T, ly - 4 * T, 8 * T, 8 * T);
       }
       sg.globalCompositeOperation = 'source-over';
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(G.shade, 0, 0);
-    g.setTransform(dpr, 0, 0, dpr, 0, G.top * dpr);
+    g.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
     if (S.lights) {
-      const gr = g.createRadialGradient(3.5 * T, -0.2 * T, 0, 3.5 * T, -0.2 * T, 1.6 * T);
-      gr.addColorStop(0, 'rgba(255,236,150,0.35)');
-      gr.addColorStop(1, 'rgba(255,236,150,0)');
-      g.fillStyle = gr;
-      g.fillRect(0, -T, 8 * T, 4 * T);
+      for (const l of lamps) {
+        const lx = (l.x + 0.5) * T;
+        const ly = (l.y - 0.9) * T;
+        const gr = g.createRadialGradient(lx, ly, 0, lx, ly, 1.5 * T);
+        gr.addColorStop(0, 'rgba(255,236,150,0.35)');
+        gr.addColorStop(1, 'rgba(255,236,150,0)');
+        g.fillStyle = gr;
+        g.fillRect(lx - 1.5 * T, ly - 1.5 * T, 3 * T, 3 * T);
+      }
     }
   }
-  drawBubbles();
+  if (!G.decor) drawBubbles();
+}
+
+function drawDecorMarks() {
+  const { g, T } = G;
+  const d = G.decor.drag;
+  const sel = G.byUid.get(G.decor.sel);
+  if (d && G.ptr?.moved) {
+    const t = TYPES[d.it.type];
+    g.fillStyle = d.ok ? 'rgba(102,187,106,0.35)' : 'rgba(239,83,80,0.4)';
+    g.fillRect(d.nx * T, d.ny * T, t.w * T, t.h * T);
+  } else if (sel) {
+    const t = TYPES[sel.type];
+    g.save();
+    g.strokeStyle = '#ff7a59';
+    g.lineWidth = T * 0.08;
+    g.setLineDash([T * 0.2, T * 0.12]);
+    g.lineDashOffset = -G.time * T;
+    g.strokeRect(sel.x * T, (sel.y - (t.tall || 0)) * T, t.w * T, (t.h + (t.tall || 0)) * T);
+    g.restore();
+  }
 }
 
 function drawChar() {
@@ -1037,32 +1489,55 @@ function drawChar() {
   let y = (ch.y + 0.7) * T;
   const h = T * 1.85;
   const m = mood();
-  if (ch.pose !== 'sit') {
+  if (ch.pose !== 'sit' && !ch.swim) {
     g.fillStyle = 'rgba(0,0,0,0.15)';
     g.beginPath(); g.ellipse(x, y, T * 0.35, T * 0.12, 0, 0, Math.PI * 2); g.fill();
   }
   const opt = {
     pose: ch.pose,
     step: ch.step,
-    blink: ch.blinkT < 0,
+    blink: ch.blinkT < 0 || G.sleeper,
     mood: m < 30 ? 'sad' : m < 50 ? 'meh' : 'happy',
     hold: ch.hold || null,
   };
   const s = ch.cur;
   if (s?.eat && Math.floor(G.time * 3) % 2) opt.mouth = 'open';
   if (ch.talking && Math.floor(G.time * 5) % 2) opt.mouth = 'open';
-  if (ch.anim === 'dance') {
+  if (ch.swim) {
+    // en la piscina: solo se ve de los hombros para arriba
+    const bob = Math.sin(G.time * 3) * T * 0.05;
+    g.save();
+    g.beginPath();
+    g.rect(x - T, y - T * 2.2, T * 2, T * 1.65 + bob);
+    g.clip();
+    AV.drawAvatar(g, S.av, x, y + T * 0.2 + bob, h, { ...opt, pose: 'walk', step: G.time * 6 });
+    g.restore();
+    g.strokeStyle = 'rgba(255,255,255,0.8)';
+    g.lineWidth = T * 0.06;
+    g.beginPath(); g.ellipse(x, y - T * 0.55 + bob, T * 0.45, T * 0.12, 0, 0, Math.PI * 2); g.stroke();
+    return;
+  }
+  if (ch.anim === 'dance' || ch.anim === 'bounce') {
+    const bounce = ch.anim === 'bounce';
     opt.pose = 'walk';
-    opt.step = G.time * 9;
-    y -= Math.abs(Math.sin(G.time * 6)) * T * 0.15;
+    opt.step = G.time * (bounce ? 4 : 9);
+    y -= Math.abs(Math.sin(G.time * (bounce ? 5 : 6))) * T * (bounce ? 0.6 : 0.15);
     g.save();
     g.translate(x, y);
-    g.rotate(Math.sin(G.time * 6) * 0.12);
+    if (!bounce) g.rotate(Math.sin(G.time * 6) * 0.12);
     AV.drawAvatar(g, S.av, 0, 0, h, opt);
     g.restore();
     return;
   }
   AV.drawAvatar(g, S.av, x, y, h, opt);
+  if (G.sleeper) {
+    const z = (G.time * 0.8) % 1;
+    g.globalAlpha = 1 - z;
+    g.font = `${T * 0.6}px system-ui, "Apple Color Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.fillText('💤', x + T * 0.5, y - h - z * T * 0.8);
+    g.globalAlpha = 1;
+  }
 }
 
 function drawBubbles() {
@@ -1070,7 +1545,8 @@ function drawBubbles() {
   const ch = G.ch;
   let x = (ch.x + 0.5) * T;
   let y = (ch.y + 0.7) * T - T * 2.05;
-  if (G.sleeper) { const b = G.byId.bed; x = (b.x + 1) * T; y = b.y * T - T * 0.6; }
+  const hid = G.hideId != null && G.byUid.get(G.hideId);
+  if (hid) { x = (hid.x + TYPES[hid.type].w / 2) * T; y = hid.y * T - T * 0.6; }
   if (ch.bubble && G.time > ch.bubble.until) ch.bubble = null;
   let text = null;
   let thought = false;
@@ -1087,8 +1563,8 @@ function drawBubbles() {
     const bw = tw + T * 0.5;
     const bh = big ? T * 0.7 : T * 0.8;
     const bob = Math.sin(G.time * 3) * T * 0.04;
-    let bx = Math.max(2, Math.min(G.T * G.house.cols - bw - 2, x - bw / 2));
-    const by = Math.max(-G.top + 2, y - bh + bob);
+    const bx = Math.max(G.cam.x + 2, Math.min(G.cam.x + G.vw - bw - 2, x - bw / 2));
+    const by = Math.max(G.cam.y - G.top + 2, y - bh + bob);
     g.fillStyle = '#ffffff';
     g.strokeStyle = 'rgba(59,47,47,0.6)';
     g.lineWidth = Math.max(1, T * 0.05);
@@ -1104,7 +1580,6 @@ function drawBubbles() {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(text, bx + bw / 2, by + bh / 2 + 1);
-    bx += 0;
   }
   for (const f of G.floats) {
     g.globalAlpha = Math.max(0, 1 - f.t / 1.6);

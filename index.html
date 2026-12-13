@@ -147,16 +147,43 @@
           <div id="life-toast" class="life-toast" hidden></div>
         </div>
         <div class="life-panel">
-          <div class="life-doing"><span id="life-doing-text"></span><button id="life-stop" class="life-stop" hidden>✋ Parar</button></div>
-          <div id="life-needs" class="life-needs"></div>
-          <div class="life-tools">
-            <button class="life-tool" id="life-work"><b>💼</b>Trabajar</button>
-            <button class="life-tool" id="life-phone"><b>📱</b>Teléfono</button>
-            <button class="life-tool" id="life-speed"><b>⏩</b>Rápido</button>
-            <button class="life-tool" id="life-auto"><b>🤖</b>Piensa solo</button>
+          <div id="life-normal" class="life-sub">
+            <div class="life-doing"><span id="life-doing-text"></span><button id="life-stop" class="life-stop" hidden>✋ Parar</button></div>
+            <div id="life-needs" class="life-needs"></div>
+            <div class="life-tools">
+              <button class="life-tool" id="life-work"><b>💼</b>Trabajar</button>
+              <button class="life-tool" id="life-shop"><b>🛍️</b>Tienda</button>
+              <button class="life-tool" id="life-decor-btn"><b>🛠️</b>Decorar</button>
+              <button class="life-tool" id="life-phone"><b>📱</b>Teléfono</button>
+              <button class="life-tool" id="life-speed"><b>⏩</b>Rápido</button>
+              <button class="life-tool" id="life-auto"><b>🤖</b>Piensa solo</button>
+            </div>
+          </div>
+          <div id="life-decor" class="life-sub" hidden>
+            <div class="life-doing"><span>🛠️ Arrastra los muebles para moverlos</span><button id="decor-done" class="life-stop">✅ Listo</button></div>
+            <div id="decor-sel" class="decor-sel" hidden>
+              <span id="decor-sel-name"></span>
+              <button id="decor-store" class="decor-btn">📦 Guardar</button>
+              <button id="decor-sell" class="decor-btn">💰 Vender</button>
+            </div>
+            <div class="decor-title">📦 Almacén (toca uno para ponerlo)</div>
+            <div id="decor-list" class="decor-list"></div>
+            <button id="decor-shop" class="life-tool decor-shop"><b>🛍️</b>Ir a la tienda</button>
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- Mi Vida: tienda -->
+    <section id="screen-life-shop" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="shop-back" aria-label="Volver">⬅️</button>
+        <h2>🛍️ Tienda</h2>
+        <span class="bar-spacer"></span>
+        <span class="hud-chip" id="shop-money"></span>
+      </header>
+      <div id="shop-tabs" class="cr-tabs shop-tabs"></div>
+      <div id="shop-body" class="scroll shop-body"></div>
     </section>
 
     <!-- Juegos: elegir nivel -->
