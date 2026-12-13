@@ -499,7 +499,7 @@ const meal = () => act({ mins: 20, gain: { hunger: 65 + 2 * lvl('cooking'), fun:
 const eatAt = (uid) => [go({ uid }), meal(), fn(() => { S.plate = null; })];
 
 const ACTIONS = {
-  snack: { label: 'Picar algo', emoji: '🍎', steps: () => (missing('fridge') ? null : [go('fridge'), act({ mins: 10, hold: pick(['🍎', '🍌', '🥕', '🧀']), gain: { hunger: 15 }, eat: true })]) },
+  snack: { label: 'Picar algo', emoji: '🍎', steps: () => [...(has('fridge') ? [go('fridge')] : []), act({ mins: 10, hold: pick(['🍎', '🍌', '🥕', '🧀']), gain: { hunger: 15 }, eat: true })] },
   cook: {
     label: 'Cocinar', emoji: '🍝',
     steps: () => {
@@ -524,7 +524,7 @@ const ACTIONS = {
       return has('bed') ? [go('bed'), s] : [s];
     },
   },
-  nap: { label: 'Echar la siesta', emoji: '💤', steps: () => (missing('bed') ? null : [go('bed'), act({ sleep: true, rate: { energy: 15 }, mins: 60 })]) },
+  nap: { label: 'Echar la siesta', emoji: '💤', steps: () => [...(has('bed') ? [go('bed')] : []), act({ sleep: true, rate: { energy: 15 }, mins: 60 })] },
   tv: {
     label: 'Ver la tele', emoji: '📺',
     steps: () => {
@@ -909,7 +909,7 @@ function think() {
   G.idle = 0;
   G.idleMin = 0;
   if ((h >= 22 || h < 6) && n.energy < 85) { startAction('sleep'); return; }
-  if (S.plate && n.hunger < 75) { startAction('eat'); return; }
+  if (plateOk() && n.hunger < 75) { startAction('eat'); return; }
   if (darkness() > 0.5 && !S.lights && has('lamp')) { startAction('lights'); return; }
   if (S.pet && G.pet && S.pet.food < 30 && S.pantry.petfood > 0) { startAction('petfeed'); return; }
   if (S.pet && G.pet && S.pet.love < 30) { startAction(Math.random() < 0.5 ? 'petpet' : 'petplay'); return; }
@@ -933,12 +933,17 @@ function funChoices() {
   return FUN.filter((a) => (a === 'swim' ? hasPool() : !FUN_NEEDS[a] || has(FUN_NEEDS[a])));
 }
 
+function plateOk() {
+  if (S.plate && !G.byUid.get(S.plate.id)) S.plate = null;
+  return !!S.plate;
+}
+
 function fixNeed(id) {
   const n = S.needs;
   const h = hour();
   if (id === 'hunger') {
     const treat = Object.keys(TREATS).find((k) => (S.pantry[k] || 0) > 0);
-    if (S.plate) startAction('eat');
+    if (plateOk()) startAction('eat');
     else if (S.food > 0 && has('stove') && has('dining')) startAction('cook');
     else if (treat && has('fridge')) startAction(`treat_${treat}`);
     else startAction('snack');
@@ -1491,7 +1496,7 @@ function shopApi(onBack) {
     S,
     back: onBack || (() => { show('life'); G.last = performance.now(); resize(); }),
     buyItem: async (e) => {
-      if (!spend(e.price)) { toast('🪙 No tienes bastantes monedas. ¡Ve a trabajar! 💼'); refreshShop(); return; }
+      if (!spend(e.price)) { note('🪙 No tienes bastantes monedas. ¡Ve a trabajar! 💼'); refreshShop(); return; }
       S.storage.push({ type: e.type, color: e.color || undefined });
       goal('buyfurn');
       sfx.good();
@@ -1504,16 +1509,17 @@ function shopApi(onBack) {
       if (r) { stopPlace(); show('life'); G.last = performance.now(); resize(); enterDecor(); placeFromStorage(S.storage.length - 1); }
     },
     buyFood: (f) => {
-      if (!spend(f.price)) { refreshShop(); return; }
+      if (!spend(f.price)) { note('🪙 No tienes bastantes monedas. ¡Ve a trabajar! 💼'); refreshShop(); return; }
       if (f.id === 'food') S.food = Math.min(30, S.food + 6);
       else if (f.id === 'petfood') S.pantry.petfood = (S.pantry.petfood || 0) + 5;
       else S.pantry[f.id] = (S.pantry[f.id] || 0) + 1;
+      note(`${f.emoji} ¡Comprado! Está en la nevera`);
       sfx.good();
       save();
       refreshShop();
     },
     buyHouse: async (h) => {
-      if (S.money < h.price) { toast('🪙 Aún no tienes bastantes monedas'); sfx.wrong(); return; }
+      if (S.money < h.price) { note('🪙 Aún no tienes bastantes monedas. ¡Ve a trabajar! 💼'); sfx.wrong(); return; }
       const r = await dialog({
         text: `¿Comprar ${h.name} por ${h.price} 🪙? Tus muebles de ahora se quedan en tu casa vieja.`,
         buttons: [{ label: 'No', value: false }, { label: `Sí, comprar`, value: true }],
