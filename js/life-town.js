@@ -380,7 +380,9 @@ export function openDiary(api) {
     el('span', { className: 'need-emoji', textContent: g.emoji }),
     el('span', { className: 'diary-mid', textContent: g.name }),
     el('span', { className: 'diary-reward', textContent: `+${g.reward} 🪙` }))));
-  body.replaceChildren(sec(`🏆 Objetivos (${done} de ${GOALS.length})`), goals, sec('🌟 Habilidades'), skills, sec('👫 Amigos'), friends, sec('🐾 Mascota'), pet);
+  const help = el('button', { className: 'big-btn primary diary-help', textContent: '❓ Cómo se juega (con voz)' });
+  help.onclick = () => A.tutorial();
+  body.replaceChildren(help, sec(`🏆 Objetivos (${done} de ${GOALS.length})`), goals, sec('🌟 Habilidades'), skills, sec('👫 Amigos'), friends, sec('🐾 Mascota'), pet);
   show('life-diary');
   body.scrollTop = 0;
 }

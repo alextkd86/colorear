@@ -137,7 +137,8 @@
     <section id="screen-life" class="screen">
       <header class="bar">
         <button class="icon-btn" id="life-back" aria-label="Volver">⬅️</button>
-        <div class="hud"><span class="hud-chip" id="life-clock"></span><span class="hud-chip" id="life-money"></span></div>
+        <div class="hud life-hud"><span class="hud-chip" id="life-clock"></span><span class="hud-chip" id="life-money"></span></div>
+        <button class="icon-btn" id="life-music" aria-label="Música">🎵</button>
         <button class="icon-btn sound-btn" aria-label="Sonido">🔊</button>
       </header>
       <div id="life-body" class="life-body">
@@ -145,6 +146,11 @@
           <canvas id="life-canvas"></canvas>
           <div id="life-menu" class="life-menu" hidden></div>
           <div id="life-toast" class="life-toast" hidden></div>
+          <div id="life-tut" class="life-tut" hidden>
+            <span class="tut-face">💡</span>
+            <span id="tut-text" class="tut-text"></span>
+            <span class="tut-btns"><button id="tut-next" class="tut-btn">▶</button><button id="tut-skip" class="tut-btn skip">✖</button></span>
+          </div>
         </div>
         <div class="life-panel">
           <div id="life-normal" class="life-sub">

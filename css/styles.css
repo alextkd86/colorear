@@ -770,3 +770,17 @@ button {
 .diary-face { width: 64px; height: 64px; border-radius: 50%; background: #e3f2fd; }
 .diary-hearts { font-size: 0.7rem; letter-spacing: -1px; }
 .diary-pet { font-size: 2.4rem; }
+.life-tut { position: absolute; left: 6px; right: 6px; top: 6px; z-index: 4; display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 16px; padding: 8px 10px; box-shadow: 0 6px 20px rgba(43,35,64,.25); border: 3px solid var(--accent); animation: note-in .3s ease-out; }
+.life-tut[hidden] { display: none; }
+.tut-face { font-size: 1.8rem; flex: none; }
+.tut-text { flex: 1; min-width: 0; font-weight: 800; font-size: 0.92rem; line-height: 1.25; }
+.tut-btns { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.tut-btn { min-width: 46px; padding: 6px 8px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 900; font-size: 1rem; }
+.tut-btn.skip { background: #eee6f5; color: var(--muted); font-size: 0.85rem; }
+.tut-glow { animation: tut-glow 1s infinite; position: relative; z-index: 1; }
+@keyframes tut-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,122,89,.9); } 50% { box-shadow: 0 0 0 6px rgba(255,122,89,.35); } }
+.diary-help { align-self: center; margin-top: 6px; }
+#screen-life .bar .icon-btn { width: 46px; height: 46px; font-size: 1.35rem; }
+.life-hud .hud-chip { font-size: 0.85rem; padding: 5px 8px; }
+.life-tut.bottom { top: auto; bottom: 6px; }
+.life-menu { z-index: 5; }

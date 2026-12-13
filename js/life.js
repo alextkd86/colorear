@@ -1,7 +1,8 @@
 // 🏡 Mi Vida: crear un personaje y cuidarlo en su casa (comer, dormir, ducharse, divertirse...).
 // Pensado para niños: nadie enferma, el dinero nunca baja de 0 y siempre hay algo gratis para comer.
 import { db } from './db.js';
-import { $, el, show, profile, tone, say, sfx, showPicker, NOTES } from './common.js';
+import { $, el, show, profile, tone, say, sfx, showPicker, NOTES, soundOn } from './common.js';
+import { setMusic, setWater, petSound } from './life-music.js';
 import * as AV from './life-avatar.js';
 import { TYPES, houseById, drawHouse, worldSize } from './life-furniture.js';
 import { buildWalk, canPlace, exitOf, sides, N4 } from './life-layout.js';
@@ -37,6 +38,9 @@ export function initLife() {
   $('#life-work').onclick = () => openJobs();
   $('#life-stop').onclick = () => { cancelAll(); G.idle = 0; };
   $('#life-shop').onclick = () => goShop();
+  $('#life-music').onclick = () => { S.music = !S.music; refreshMusicBtn(); tone(S.music ? 990 : 440, 0.08, 'triangle'); };
+  $('#tut-next').onclick = () => tutNext();
+  $('#tut-skip').onclick = () => tutEnd();
   $('#life-town-btn').onclick = () => wakeAnd('outside');
   $('#life-diary-btn').onclick = () => { closeMenu(); save(); openDiary(townApi()); };
   $('#life-decor-btn').onclick = () => enterDecor();
@@ -115,6 +119,8 @@ function newLife(av) {
     pet: null,
     skills: {},
     goals: {},
+    music: true,
+    tutorial: false,
   };
 }
 
@@ -270,7 +276,9 @@ function openGame() {
   centerCam(true);
   G.raf = requestAnimationFrame(frame);
   say(`¡Hola! Soy ${S.av.name}`);
-  toast('Toca los muebles para hacer cosas');
+  refreshMusicBtn();
+  if (!S.tutorial) setTimeout(() => { if (G && !G.tut) startTut(); }, 900);
+  else toast('Toca los muebles para hacer cosas');
 }
 
 // Prepara la casa en la que vive ahora.
@@ -293,6 +301,9 @@ function rebuildWalk() {
 
 function stopGame() {
   stopJob();
+  setMusic(null);
+  setWater(false);
+  hideTut();
   if (!G) return;
   cancelAnimationFrame(G.raf);
   save();
@@ -367,7 +378,10 @@ function frame(now) {
   G.raf = requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - G.last) / 1000);
   G.last = now;
-  const paused = !$('#screen-life').classList.contains('active') || document.hidden || !$('#rest').hidden;
+  const scr = document.querySelector('.screen.active')?.id || '';
+  const away = document.hidden || !$('#rest').hidden || !S.music || !soundOn();
+  setMusic(away ? null : scr === 'screen-life' ? (darkness() > 0.5 ? 'night' : 'day') : /^screen-life-(town|place|shop|diary)$/.test(scr) ? 'town' : null);
+  const paused = scr !== 'screen-life' || document.hidden || !$('#rest').hidden;
   if (paused) return;
   G.time += dt;
   if (!G.decor) update(dt);
@@ -410,6 +424,7 @@ function update(dt) {
     babble();
   }
   if (!low || S.needs[low.id] >= 25) G.thoughtSaid = '';
+  if (G.cheerT > 0) G.cheerT -= dt;
   ch.blinkT -= dt;
   if (ch.blinkT < -0.13) ch.blinkT = 2 + Math.random() * 3;
   if (ch.anim === 'dance' || ch.cur?.music) {
@@ -500,8 +515,8 @@ const ACTIONS = {
   eat: { label: 'Comer', emoji: '😋', steps: () => (S.plate && G.byUid.get(S.plate.id) ? eatAt(S.plate.id) : null) },
   wash: { label: 'Lavarse las manos', emoji: '🧼', steps: () => (missing('sink') ? null : [go('sink'), act({ mins: 5, use: true, gain: { hygiene: 10 } })]) },
   water: { label: 'Beber agua', emoji: '🥛', steps: () => (missing('sink') ? null : [go('sink'), act({ mins: 3, hold: '🥛', gain: { hunger: 3 } })]) },
-  shower: { label: 'Ducharse', emoji: '🚿', steps: () => (missing('shower') ? null : [go('shower'), act({ mins: 30, use: true, gain: { hygiene: 85 }, icon: '🫧', song: true })]) },
-  bath: { label: 'Darse un baño', emoji: '🛁', steps: () => (missing('tub') ? null : [go('tub'), act({ mins: 40, gain: { hygiene: 90, fun: 15 }, song: true })]) },
+  shower: { label: 'Ducharse', emoji: '🚿', steps: () => (missing('shower') ? null : [go('shower'), act({ mins: 30, use: true, gain: { hygiene: 85 }, icon: '🫧', song: true, water: true })]) },
+  bath: { label: 'Darse un baño', emoji: '🛁', steps: () => (missing('tub') ? null : [go('tub'), act({ mins: 40, gain: { hygiene: 90, fun: 15 }, song: true, water: true })]) },
   sleep: {
     label: 'Dormir', emoji: '😴',
     steps: () => {
@@ -574,6 +589,7 @@ const FUN_NEEDS = { tv: 'tv', pcplay: 'desk', read: 'shelf', toys: 'toybox', pai
 
 function startAction(name) {
   closeMenu();
+  tutEvent(name);
   const a = ACTIONS[name];
   cancelAll();
   const steps = a.steps();
@@ -717,6 +733,7 @@ function startStep(s) {
     if (s.petPlay) G.petPlay = true;
     if (s.talk) { ch.talking = true; G.talkT = 0; }
     if (s.song) babble(6);
+    if (s.water) setWater(true);
   } else if (s.type === 'fn') {
     s.f();
   }
@@ -739,6 +756,7 @@ function endStep(s, done) {
   const ch = G.ch;
   if (s.type !== 'act') return;
   if (s.use) G.useId = null;
+  if (s.water) setWater(false);
   if (s.tv) G.tvId = null;
   if (s.anim) ch.anim = null;
   if (s.out) G.out = false;
@@ -808,7 +826,9 @@ function moveAlong(dt) {
   const d = Math.hypot(dx, dy);
   const stepLen = sp * dt;
   ch.pose = 'walk';
+  const before = Math.floor(ch.step / Math.PI);
   ch.step += dt * 11;
+  if (Math.floor(ch.step / Math.PI) !== before) tone(150 + Math.random() * 40, 0.03, 'triangle', 0, 0.015);
   if (d <= stepLen) {
     ch.x = tx;
     ch.y = ty;
@@ -1213,6 +1233,7 @@ function goal(id) {
   S.goals[id] = true;
   S.money += g.reward;
   note(`🏆 ¡Objetivo cumplido! ${g.emoji} ${g.name} · +${g.reward} 🪙`);
+  if (G) G.cheerT = 1.8;
   sfx.win();
   save();
 }
@@ -1281,6 +1302,8 @@ function townApi() {
     job: (id) => { const why = canWork(); if (why) { note(why); return; } launchJob(id); },
     late: () => { if (hour() >= 21 || hour() < 7) { note('🌙 ¡Se ha hecho de noche! Vuelves a casa'); backHome(); return true; } return false; },
     askName,
+    tutorial: replayTutorial,
+    music: () => S.music,
   };
 }
 
@@ -1355,6 +1378,7 @@ function updatePet(dt, dmin) {
   e.wait -= dt;
   if (e.wait > 0) return;
   e.wait = 1.5 + Math.random() * 3;
+  if (Math.random() < 0.06) petSound(sp.kind);
   const ch = G.ch;
   const far = Math.hypot(e.x - ch.x, e.y - ch.y) > 2.5;
   const targets = far && Math.random() < 0.75 ? tilesAround(Math.round(ch.x), Math.round(ch.y), 1) : tilesAround(Math.round(e.x), Math.round(e.y), 3);
@@ -1364,6 +1388,7 @@ function updatePet(dt, dmin) {
 
 function openPetMenu(px, py) {
   const sp = S.pet;
+  petSound(sp.kind);
   const acts = ['petfeed', 'petpet', 'petplay'];
   if (sp.kind === 'dog') acts.push('petwalk');
   openMenu(`${PETS[sp.kind].emoji} ${sp.name} · 🍖 ${Math.round(sp.food)}% ❤️ ${Math.round(sp.love)}%`, acts.map((id) => {
@@ -1676,7 +1701,7 @@ function buildPanel() {
       el('span', { className: 'need-emoji', textContent: n.emoji }),
       el('span', { className: 'need-name', textContent: n.name }),
       el('span', { className: 'need-bar' }, el('span', { className: 'need-fill' })));
-    b.onclick = () => { if (G.sleeper && n.id !== 'energy') cancelAll(); fixNeed(n.id); };
+    b.onclick = () => { if (G.sleeper && n.id !== 'energy') cancelAll(); tutEvent('need'); fixNeed(n.id); };
     n.el = b;
     n.fill = b.querySelector('.need-fill');
     return b;
@@ -1734,6 +1759,71 @@ function moodWord() {
   return m > 70 ? 'muy feliz' : m > 45 ? 'contento' : m > 25 ? 'regular' : 'un poco triste';
 }
 
+// ---------- tutorial con voz ----------
+const TUT = [
+  { text: () => `¡Hola! Soy ${S.av.name} y esta es mi casa. Toca la nevera para que coma algo.`, canvas: 'fridge', until: ['snack', 'cook'] },
+  { text: () => '¡Muy bien! Estas barras dicen lo que necesito. Si una se pone roja, tócala y lo arreglo.', dom: ['#life-needs'], until: ['need'] },
+  { text: () => 'Con Trabajar ganas monedas. Con ellas compras muebles en la Tienda, y hasta casas más grandes.', dom: ['#life-work', '#life-shop'] },
+  { text: () => 'En el Barrio tienes amigos, un parque y mascotas. ¡Y en el Diario hay objetivos con premio!', dom: ['#life-town-btn', '#life-diary-btn'] },
+  { text: () => 'Si dejas encendido Solo, me cuido yo cuando no me dices nada. ¡A jugar!', dom: ['#life-auto'] },
+];
+
+function startTut() {
+  G.tut = { i: 0 };
+  showTut();
+}
+
+function showTut() {
+  document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow'));
+  const st = TUT[G.tut.i];
+  const text = st.text();
+  $('#tut-text').textContent = text;
+  $('#tut-next').textContent = G.tut.i === TUT.length - 1 ? '✅ ¡Vale!' : '▶';
+  $('#life-tut').hidden = false;
+  $('#life-tut').classList.toggle('bottom', !!st.canvas);
+  for (const sel of st.dom || []) $(sel)?.classList.add('tut-glow');
+  say(text);
+}
+
+function tutEvent(name) {
+  if (!G?.tut) return;
+  const st = TUT[G.tut.i];
+  if (st.until && st.until.includes(name)) setTimeout(tutNext, 400);
+}
+
+function tutNext() {
+  if (!G?.tut) return;
+  tone(880, 0.06, 'triangle');
+  G.tut.i++;
+  if (G.tut.i >= TUT.length) { tutEnd(); return; }
+  showTut();
+}
+
+function tutEnd() {
+  if (G) G.tut = null;
+  S.tutorial = true;
+  save();
+  hideTut();
+}
+
+function hideTut() {
+  $('#life-tut').hidden = true;
+  document.querySelectorAll('.tut-glow').forEach((e) => e.classList.remove('tut-glow'));
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+
+function refreshMusicBtn() {
+  const b = $('#life-music');
+  b.textContent = S.music ? '🎵' : '🔕';
+}
+
+export function replayTutorial() {
+  if (!G) return;
+  backHome();
+  S.tutorial = false;
+  startTut();
+}
+
 // ---------- dibujo ----------
 function render() {
   const { g, T, dpr } = G;
@@ -1775,6 +1865,21 @@ function render() {
     },
   });
   if (G.decor) drawDecorMarks();
+  if (G.tut && TUT[G.tut.i].canvas) {
+    const it = G.items.find((x) => x.type === TUT[G.tut.i].canvas);
+    if (it) {
+      const t = TYPES[it.type];
+      const k = (Math.sin(G.time * 5) + 1) / 2;
+      g.strokeStyle = `rgba(255,122,89,${0.5 + k * 0.5})`;
+      g.lineWidth = T * (0.08 + k * 0.06);
+      g.beginPath();
+      g.ellipse((it.x + t.w / 2) * T, (it.y + t.h / 2 - (t.tall || 0) / 2) * T, (t.w / 2 + 0.35) * T, ((t.h + (t.tall || 0)) / 2 + 0.35) * T, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.font = `${T * 0.7}px system-ui, "Apple Color Emoji", sans-serif`;
+      g.textAlign = 'center';
+      g.fillText('👇', (it.x + t.w / 2) * T, (it.y - (t.tall || 0) - 0.4 - k * 0.2) * T);
+    }
+  }
   // noche
   const dk = W.darkness;
   if (dk > 0 && !G.decor) {
@@ -1872,6 +1977,7 @@ function drawChar() {
     g.beginPath(); g.ellipse(x, y - T * 0.55 + bob, T * 0.45, T * 0.12, 0, 0, Math.PI * 2); g.stroke();
     return;
   }
+  if (G.cheerT > 0 && ch.pose !== 'sit') { ch.anim = ch.anim || null; opt.hold = '🎉'; opt.mouth = 'open'; y -= Math.abs(Math.sin(G.time * 9)) * T * 0.3; }
   if (ch.anim === 'dance' || ch.anim === 'bounce') {
     const bounce = ch.anim === 'bounce';
     opt.pose = 'walk';
