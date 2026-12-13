@@ -8,6 +8,7 @@ export const SUPER = [
   { id: 'cookies', emoji: '🍪', name: 'Galletas', price: 6 },
   { id: 'icecream', emoji: '🍦', name: 'Helado', price: 8 },
   { id: 'cake', emoji: '🎂', name: 'Tarta', price: 35 },
+  { id: 'petfood', emoji: '🦴', name: 'Comida de mascota (5)', price: 10 },
 ];
 
 // Catálogo: cada color es un artículo distinto.

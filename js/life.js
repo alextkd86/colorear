@@ -6,6 +6,7 @@ import * as AV from './life-avatar.js';
 import { TYPES, houseById, drawHouse, worldSize } from './life-furniture.js';
 import { buildWalk, canPlace, exitOf, sides, N4 } from './life-layout.js';
 import { openShop, refreshShop, thumb } from './life-shop.js';
+import { openTown, openDiary, stopPlace, FRIENDS, friendById, friendWord, hearts, PETS, SKILLS, GOALS, skillLevel } from './life-town.js';
 import { JOBS, startJob, stopJob, levelFromShifts } from './life-jobs.js';
 
 const NEEDS = [
@@ -36,6 +37,8 @@ export function initLife() {
   $('#life-work').onclick = () => openJobs();
   $('#life-stop').onclick = () => { cancelAll(); G.idle = 0; };
   $('#life-shop').onclick = () => goShop();
+  $('#life-town-btn').onclick = () => wakeAnd('outside');
+  $('#life-diary-btn').onclick = () => { closeMenu(); save(); openDiary(townApi()); };
   $('#life-decor-btn').onclick = () => enterDecor();
   $('#decor-done').onclick = () => { exitDecor(); tone(990, 0.08, 'triangle'); };
   $('#decor-store').onclick = () => storeSelected();
@@ -108,6 +111,10 @@ function newLife(av) {
     storage: [],
     pantry: {},
     nextUid: 1,
+    friends: {},
+    pet: null,
+    skills: {},
+    goals: {},
   };
 }
 
@@ -242,10 +249,15 @@ function openGame() {
     thoughtSaid: '',
     decor: null,
     ptr: null,
+    pet: null,
+    guest: null,
+    out: false,
+    callFriend: null,
     ch: { x: 1, y: 1, pose: 'stand', step: 0, path: [], queue: [], cur: null, at: null, from: null, hold: null, anim: null, bubble: null, blinkT: 2, label: '' },
   };
   G.g = G.canvas.getContext('2d');
   loadHouse();
+  initPet();
   G.canvas.onpointerdown = onDown;
   G.canvas.onpointermove = onMove;
   G.canvas.onpointerup = onUp;
@@ -378,10 +390,13 @@ function update(dt) {
   for (const p of [...S.pending]) {
     if (S.t >= p.at) {
       S.pending.splice(S.pending.indexOf(p), 1);
-      arrive(p.kind);
+      arrive(p.kind, p.id);
     }
   }
   runSteps(dt, dmin);
+  updatePet(dt, dmin);
+  updateGuest(dt, dmin);
+  if (S.money >= 500) goal('money500');
   const ch = G.ch;
   if (!ch.cur && !ch.queue.length) { G.idle += dt; G.idleMin += dmin; } else { G.idle = 0; G.idleMin = 0; }
   if (S.needs.energy <= 0 && !sleeping && ch.label !== ACTIONS.sleep.label) {
@@ -465,7 +480,8 @@ const TREATS = {
   cake: { emoji: '🎂', name: 'Comer tarta', gain: { hunger: 35, fun: 30 } },
   pizza: { emoji: '🍕', name: 'Comer pizza', gain: { hunger: 60 } },
 };
-const eatAt = (uid) => [go({ uid }), act({ mins: 20, gain: { hunger: 65 }, eat: true, icon: '😋' }), fn(() => { S.plate = null; })];
+const meal = () => act({ mins: 20, gain: { hunger: 65 + 2 * lvl('cooking'), fun: lvl('cooking') }, eat: true, icon: '😋' });
+const eatAt = (uid) => [go({ uid }), meal(), fn(() => { S.plate = null; })];
 
 const ACTIONS = {
   snack: { label: 'Picar algo', emoji: '🍎', steps: () => (missing('fridge') ? null : [go('fridge'), act({ mins: 10, hold: pick(['🍎', '🍌', '🥕', '🧀']), gain: { hunger: 15 }, eat: true })]) },
@@ -474,11 +490,11 @@ const ACTIONS = {
     steps: () => {
       if (missing('fridge', 'stove', 'dining')) return null;
       if (S.food <= 0) { toast('🧊 La nevera está vacía. ¡Compra comida en el 🛒 súper!'); return null; }
-      const dish = pick(['🍝', '🍲', '🥘', '🍛', '🥗', '🍳']);
+      const dish = pick(lvl('cooking') >= 3 ? ['🍱', '🍣', '🥧', '🍝', '🥘', '🍜'] : ['🍝', '🍲', '🥘', '🍛', '🥗', '🍳']);
       let table = null;
       return [go('fridge'), act({ mins: 4, hold: '🥕' }), fn(() => { S.food--; }), go('stove', { hold: '🥕' }),
         act({ mins: 30, use: true, icon: '🍳' }), go('dining', { hold: null, onArrive: (it) => { table = it; S.plate = { id: it.uid, food: dish }; } }),
-        act({ mins: 20, gain: { hunger: 65 }, eat: true, icon: '😋' }), fn(() => { if (table) S.plate = null; })];
+        meal(), fn(() => { if (table) S.plate = null; addSkill('cooking', 10); goal('firstmeal'); })];
     },
   },
   eat: { label: 'Comer', emoji: '😋', steps: () => (S.plate && G.byUid.get(S.plate.id) ? eatAt(S.plate.id) : null) },
@@ -489,7 +505,7 @@ const ACTIONS = {
   sleep: {
     label: 'Dormir', emoji: '😴',
     steps: () => {
-      const s = act({ sleep: true, rate: { energy: 15 }, mins: 24 * 60, until: () => S.needs.energy >= 100 && hour() >= 7 && hour() < 21 });
+      const s = act({ sleep: true, rate: { energy: 15 }, mins: 24 * 60, until: () => S.needs.energy >= 100 && hour() >= 7 && hour() < 21, end: () => { if (G.hideId != null) goal('sleepbed'); } });
       return has('bed') ? [go('bed'), s] : [s];
     },
   },
@@ -507,7 +523,7 @@ const ACTIONS = {
     label: 'Leer un libro', emoji: '📖',
     steps: () => {
       if (missing('shelf')) return null;
-      const r = act({ mins: 45, hold: '📖', rate: { fun: 30 }, icon: '📖' });
+      const r = act({ mins: 45, hold: '📖', rate: { fun: 30 }, icon: '📖', end: () => addSkill('reading', 8) });
       return [go('shelf'), act({ mins: 3, hold: '📖' }), ...(has('seat') ? [go('seat', { hold: '📖' })] : []), r];
     },
   },
@@ -516,18 +532,35 @@ const ACTIONS = {
   waterplant: { label: 'Regar las plantas', emoji: '💧', steps: () => (missing('plant') ? null : [go('plant'), act({ mins: 5, hold: '💧', gain: { fun: 5 }, end: () => { S.plantWater = 100; } })]) },
   lights: { label: 'Encender / apagar la luz', emoji: '💡', steps: () => (missing('lamp') ? null : [go('lamp'), act({ mins: 1 }), fn(() => { S.lights = !S.lights; tone(S.lights ? 1200 : 600, 0.05, 'square', 0, 0.05); })]) },
   toys: { label: 'Jugar con juguetes', emoji: '🧸', steps: () => [go('toybox'), act({ mins: 30, hold: pick(['🧸', '🪀', '🚂', '🪁', '🧩']), rate: { fun: 60 }, icon: '😄' })] },
-  paint: { label: 'Pintar un cuadro', emoji: '🎨', steps: () => [go('easel'), act({ mins: 45, use: true, hold: '🖌️', rate: { fun: 50 }, icon: '🎨' })] },
-  piano: { label: 'Tocar el piano', emoji: '🎹', steps: () => [go('piano'), act({ mins: 30, rate: { fun: 60 }, icon: '🎵', music: true })] },
+  paint: { label: 'Pintar un cuadro', emoji: '🎨', steps: () => [go('easel'), act({ mins: 45, use: true, hold: '🖌️', rate: { fun: 50 }, icon: '🎨', end: sellPainting })] },
+  piano: { label: 'Tocar el piano', emoji: '🎹', steps: () => [go('piano'), act({ mins: 30, rate: { fun: 60 }, icon: '🎵', music: true, end: () => addSkill('music', 8) })] },
   fish: { label: 'Mirar los peces', emoji: '🐠', steps: () => [go('aquarium'), act({ mins: 20, gain: { fun: 20 }, icon: '🐠' })] },
-  jump: { label: 'Saltar', emoji: '🤸', steps: () => [go('trampoline'), act({ mins: 20, anim: 'bounce', gain: { fun: 30, energy: -5, hygiene: -3 }, icon: '🤸' })] },
-  slide: { label: 'Tirarse por el tobogán', emoji: '🛝', steps: () => [go('slide'), act({ mins: 15, anim: 'bounce', gain: { fun: 25, energy: -3 }, icon: '😆' })] },
-  swim: { label: 'Nadar', emoji: '🏊', steps: () => [go('pool'), act({ mins: 40, gain: { fun: 35, hygiene: 20, energy: -6 }, icon: '💦' })] },
-  call: { label: 'Llamar a un amigo', emoji: '👫', steps: () => [act({ mins: 30, hold: '📱', gain: { social: 55, fun: 10 }, talk: true, icon: '💬' })] },
-  dance: { label: 'Bailar', emoji: '💃', steps: () => [act({ mins: 20, anim: 'dance', gain: { fun: 20, energy: -3 }, icon: '🎵' })] },
+  jump: { label: 'Saltar', emoji: '🤸', steps: () => [go('trampoline'), act({ mins: 20, anim: 'bounce', gain: { fun: 30, energy: -5, hygiene: -3 }, icon: '🤸', end: () => addSkill('sport', 6) })] },
+  slide: { label: 'Tirarse por el tobogán', emoji: '🛝', steps: () => [go('slide'), act({ mins: 15, anim: 'bounce', gain: { fun: 25, energy: -3 }, icon: '😆', end: () => addSkill('sport', 6) })] },
+  swim: { label: 'Nadar', emoji: '🏊', steps: () => [go('pool'), act({ mins: 40, gain: { fun: 35, hygiene: 20, energy: -6 }, icon: '💦', end: () => { addSkill('sport', 8); goal('swim'); } })] },
+  call: { label: 'Llamar a un amigo', emoji: '👫', steps: () => { const f = G.callFriend || pick(FRIENDS).id; G.callFriend = null; return [act({ mins: 30, hold: '📱', gain: { social: 55, fun: 10 }, talk: true, icon: '💬', end: () => friendUp(f, 8) })]; } },
+  dance: { label: 'Bailar', emoji: '💃', steps: () => [act({ mins: 20, anim: 'dance', gain: { fun: 20, energy: -3 }, icon: '🎵', end: () => { addSkill('sport', 4); if (G.guest) friendUp(G.guest.f.id, 6); } })] },
+  chat: { label: 'Charlar', emoji: '💬', steps: () => (G.guest ? [act({ mins: 20, talk: true, gain: { social: 20, fun: 5 }, icon: '💬', end: () => G.guest && friendUp(G.guest.f.id, 6) })] : null) },
+  petfeed: {
+    label: 'Dar de comer', emoji: '🦴',
+    steps: () => {
+      if (!(S.pantry.petfood > 0)) { toast('🦴 No queda comida de mascota. Cómprala en el súper o en Mascotas'); return null; }
+      return [fn(() => { G.pet.hold = true; }), go('pet'), act({ mins: 5, hold: '🦴', icon: '😋', end: () => { S.pet.food = 100; S.pantry.petfood--; addFloat('🍖'); } }), fn(() => { G.pet.hold = false; })];
+    },
+  },
+  petpet: { label: 'Acariciar', emoji: '💕', steps: () => [fn(() => { G.pet.hold = true; }), go('pet'), act({ mins: 5, gain: { fun: 5, social: 5 }, icon: '💕', end: () => { S.pet.love = Math.min(100, S.pet.love + 20); addFloat('💕'); } }), fn(() => { G.pet.hold = false; })] },
+  petplay: { label: 'Jugar con la pelota', emoji: '⚾', steps: () => [fn(() => { G.pet.hold = true; }), go('pet'), act({ mins: 15, anim: 'bounce', petPlay: true, gain: { fun: 15, energy: -3 }, icon: '⚾', end: () => { S.pet.love = Math.min(100, S.pet.love + 25); } }), fn(() => { G.pet.hold = false; })] },
+  petwalk: { label: 'Sacar a pasear', emoji: '🦮', steps: () => [go('exit'), act({ mins: 40, out: true, gain: { fun: 15, social: 5, energy: -5 }, end: () => { S.pet.love = Math.min(100, S.pet.love + 30); S.pet.food = Math.max(0, S.pet.food - 10); addSkill('sport', 5); } })] },
   hello: { label: 'Saludar', emoji: '👋', steps: () => [act({ mins: 2, hold: '👋', talk: true }), fn(() => say(`¡Hola! Me llamo ${S.av.name}`))] },
   wake: { label: 'Despertar', emoji: '☀️', steps: () => [] },
   work: { label: 'Ir a trabajar', emoji: '💼', steps: () => { setTimeout(openJobs, 0); return null; } },
-  outside: { label: 'Salir al barrio', emoji: '🏘️', steps: () => { toast('🏘️ ¡Muy pronto podrás salir al barrio!'); return [go('exit')]; } },
+  outside: {
+    label: 'Salir al barrio', emoji: '🗺️',
+    steps: () => {
+      if (hour() >= 21 || hour() < 7) { toast('🌙 Es de noche. ¡Mejor quedarse en casa!'); return null; }
+      return [go('exit'), fn(() => goTown())];
+    },
+  },
 };
 for (const [k, t] of Object.entries(TREATS)) {
   ACTIONS[`treat_${k}`] = {
@@ -560,6 +593,7 @@ function cancelAll() {
   ch.slide = null;
   ch.label = '';
   ch.hold = null;
+  if (G.pet) G.pet.hold = false;
   standUp();
 }
 
@@ -624,7 +658,11 @@ function route(target) {
     return path;
   };
   let cands = [];
-  if (target === 'exit') {
+  if (target === 'pet') {
+    const px = Math.round(G.pet?.x ?? -9);
+    const py = Math.round(G.pet?.y ?? -9);
+    cands = [{ item: null, tiles: N4.map(([dx, dy]) => [px + dx, py + dy]).filter(([x, y]) => G.walk[y]?.[x]) }];
+  } else if (target === 'exit') {
     cands = [{ item: null, tiles: [exitOf(G.house)] }];
   } else if (target === 'pool') {
     const tiles = [];
@@ -675,6 +713,8 @@ function startStep(s) {
       tone(500, 0.7, 'sine', 0, 0.07, 260);
     }
     if (s.anim) ch.anim = s.anim;
+    if (s.out) G.out = true;
+    if (s.petPlay) G.petPlay = true;
     if (s.talk) { ch.talking = true; G.talkT = 0; }
     if (s.song) babble(6);
   } else if (s.type === 'fn') {
@@ -701,6 +741,8 @@ function endStep(s, done) {
   if (s.use) G.useId = null;
   if (s.tv) G.tvId = null;
   if (s.anim) ch.anim = null;
+  if (s.out) G.out = false;
+  if (s.petPlay) G.petPlay = false;
   if (s.talk) ch.talking = false;
   if (s.sleep) {
     G.sleeper = false;
@@ -725,13 +767,15 @@ function spend(n) {
   return true;
 }
 
-function arrive(kind) {
+function arrive(kind, p_id) {
   tone(880, 0.3, 'sine', 0, 0.12);
   tone(660, 0.5, 'sine', 0.3, 0.12);
   if (kind === 'pizza') {
     const table = G.items.find((it) => it.type === 'dining' && !(S.plate && S.plate.id === it.uid));
     if (table && !S.plate) { S.plate = { id: table.uid, food: '🍕' }; toast('🔔 ¡Ding dong! Ha llegado la pizza. Está en la mesa 🍕'); }
     else { S.pantry.pizza = (S.pantry.pizza || 0) + 1; toast('🔔 ¡Ha llegado la pizza! Está en la nevera 🍕'); }
+  } else if (kind === 'guest') {
+    arriveGuest(p_id);
   } else if (kind === 'food') {
     S.food = Math.min(30, S.food + 6);
     toast('🔔 ¡Ha llegado la compra! La nevera está llena 🥕🧀🍅');
@@ -847,6 +891,8 @@ function think() {
   if ((h >= 22 || h < 6) && n.energy < 85) { startAction('sleep'); return; }
   if (S.plate && n.hunger < 75) { startAction('eat'); return; }
   if (darkness() > 0.5 && !S.lights && has('lamp')) { startAction('lights'); return; }
+  if (S.pet && G.pet && S.pet.food < 30 && S.pantry.petfood > 0) { startAction('petfeed'); return; }
+  if (S.pet && G.pet && S.pet.love < 30) { startAction(Math.random() < 0.5 ? 'petpet' : 'petplay'); return; }
   const low = lowestNeed();
   G.quiet = true;
   if (n[low.id] < 40) { fixNeed(low.id); G.quiet = false; return; }
@@ -969,7 +1015,7 @@ function onUp(e) {
     const d = G.decor.drag;
     G.decor.drag = null;
     if (P.moved && (d.nx !== d.it.x || d.ny !== d.it.y)) {
-      if (d.ok) { d.it.x = d.nx; d.it.y = d.ny; rebuildWalk(); sfxPlace(); save(); }
+      if (d.ok) { d.it.x = d.nx; d.it.y = d.ny; rebuildWalk(); sfxPlace(); goal('decor'); save(); }
       else { toast(WHY[d.why] || '🧱 Ahí no cabe'); tone(230, 0.16, 'triangle', 0, 0.08); }
     }
     updateDecorPanel();
@@ -991,6 +1037,10 @@ function onTap(p) {
     const cy = ch.y + 0.7;
     if (Math.abs(wx - cx) < 0.55 && wy < cy + 0.15 && wy > cy - 1.9) { openCharMenu(px, py); return; }
   }
+  const gu = G.guest;
+  if (gu && Math.abs(wx - (gu.x + 0.5)) < 0.55 && wy < gu.y + 0.85 && wy > gu.y - 1.2) { openGuestMenu(px, py); return; }
+  const pe = G.pet;
+  if (pe && !G.out && Math.abs(wx - (pe.x + 0.5)) < 0.5 && Math.abs(wy - (pe.y + 0.45)) < 0.5) { openPetMenu(px, py); return; }
   const it = hitItem(p, false);
   if (it) { openItemMenu(it, px, py); return; }
   const tx = Math.floor(wx);
@@ -1094,6 +1144,8 @@ function jobDone(id, { earned, full, again }) {
   const before = jobInfo(id).level;
   if (full) {
     S.jobs[id] = { shifts: jobInfo(id).shifts + 1 };
+    goal('work1');
+    if (Object.keys(S.jobs).length >= 4) goal('alljobs');
     S.t += 180;
     const d = { energy: -14, hunger: -12, hygiene: -10, fun: 8, social: 12 };
     for (const [k, v] of Object.entries(d)) S.needs[k] = clamp(S.needs[k] + v);
@@ -1106,6 +1158,7 @@ function jobDone(id, { earned, full, again }) {
   save();
   const job = JOBS.find((j) => j.id === id);
   if (again && !canWork()) { launchJob(id); return; }
+  stopPlace();
   show('life');
   G.last = performance.now();
   const [ex, ey] = exitOf(G.house);
@@ -1125,20 +1178,297 @@ function jobDone(id, { earned, full, again }) {
 function openPhone() {
   if (!G) return;
   openMenu('📱 Teléfono', [
-    { emoji: '👫', label: 'Llamar a un amigo', onClick: () => wakeAnd('call') },
+    { emoji: '👫', label: 'Llamar a un amigo', onClick: () => friendMenu('📱 ¿A quién llamas?', (f) => { G.callFriend = f.id; wakeAnd('call'); }) },
+    { emoji: '🏠', label: 'Invitar a un amigo a casa', onClick: () => friendMenu('🏠 ¿A quién invitas?', invite) },
     { emoji: '🍕', label: 'Pedir pizza (20 🪙)', onClick: () => { closeMenu(); if (S.pending.some((p) => p.kind === 'pizza')) { toast('🍕 La pizza ya está en camino'); return; } if (spend(20)) { S.pending.push({ kind: 'pizza', at: S.t + 30 }); toast('🍕 ¡Pedida! Llegará en 30 minutos'); } } },
     { emoji: '🛒', label: 'Supermercado', onClick: () => { closeMenu(); goShop('super'); } },
   ], G.vw / 2, G.vh / 2);
 }
 
-// ---------- tienda ----------
-function shopApi() {
+function friendMenu(title, onPick) {
+  openMenu(title, FRIENDS.map((f) => ({ emoji: hearts(S.friends[f.id] || 0).slice(0, 2), label: `${f.name} · ${friendWord(S.friends[f.id] || 0)}`, onClick: () => { closeMenu(); onPick(f); } })), G.vw / 2, G.vh / 2);
+}
+
+function invite(f) {
+  if (G.guest || S.pending.some((p) => p.kind === 'guest')) { toast('🏠 Ya tienes una visita'); return; }
+  if (hour() >= 20 || hour() < 8) { toast(`🌙 Es muy tarde, ${f.name} está en su casa. ¡Invítale mañana!`); return; }
+  S.pending.push({ kind: 'guest', id: f.id, at: S.t + 20 });
+  toast(`🏠 ¡${f.name} vendrá en 20 minutos!`);
+  sayLine('¡Qué bien!');
+}
+
+// ---------- barrio, objetivos y habilidades ----------
+function note(text) {
+  const n = $('#life-note');
+  n.textContent = text;
+  n.hidden = false;
+  clearTimeout(note.t);
+  note.t = setTimeout(() => { n.hidden = true; }, 3500);
+}
+
+function goal(id) {
+  if (!S || S.goals[id]) return;
+  const g = GOALS.find((x) => x.id === id);
+  if (!g) return;
+  S.goals[id] = true;
+  S.money += g.reward;
+  note(`🏆 ¡Objetivo cumplido! ${g.emoji} ${g.name} · +${g.reward} 🪙`);
+  sfx.win();
+  save();
+}
+
+const lvl = (k) => skillLevel(S.skills[k]);
+function addSkill(id, xp) {
+  const before = lvl(id);
+  S.skills[id] = (S.skills[id] || 0) + xp;
+  const after = lvl(id);
+  if (after > before) {
+    const sk = SKILLS.find((x) => x.id === id);
+    note(`⭐ ¡${sk.emoji} ${sk.name} sube a nivel ${after}!`);
+    tone(880, 0.1, 'sine'); tone(1320, 0.2, 'sine', 0.1);
+    if (after >= 3) goal('skill3');
+    if (after >= 10) goal('skill10');
+  }
+}
+
+function sellPainting() {
+  addSkill('art', 8);
+  const l = lvl('art');
+  if (l >= 2) { const n = 4 + 3 * l; earn(n); toast(`🖼️ ¡Has vendido tu cuadro por ${n} 🪙!`); }
+}
+
+function friendUp(id, n) {
+  const f = friendById(id);
+  if (!f) return;
+  const before = S.friends[id] || 0;
+  const after = Math.min(100, before + n);
+  S.friends[id] = after;
+  if (before < 50 && after >= 50) { note(`👫 ¡${f.name} ya es tu amigo!`); goal('friend1'); }
+  if (before < 80 && after >= 80) { note(`💖 ¡${f.name} es tu mejor amigo!`); goal('bestfriend'); }
+}
+
+// Pasa el tiempo fuera de casa (en el barrio).
+function passTime(mins, gains = {}) {
+  const steps = Math.max(1, Math.ceil(mins / 5));
+  const dm = mins / steps;
+  for (let i = 0; i < steps; i++) {
+    S.t += dm;
+    for (const n of NEEDS) S.needs[n.id] = clamp(S.needs[n.id] - (n.decay / 60) * dm);
+    for (const [k, v] of Object.entries(gains)) S.needs[k] = clamp(S.needs[k] + v / steps);
+    S.plantWater = Math.max(0, S.plantWater - dm / 60);
+    if (S.pet) { S.pet.food = Math.max(0, S.pet.food - (4 / 60) * dm); S.pet.love = Math.max(0, S.pet.love - (2 / 60) * dm); }
+  }
+}
+
+function clockText() {
+  const m = Math.floor(clockMin());
+  return `${darkness() > 0.5 ? '🌙' : '☀️'} Día ${day()} · ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+function townApi() {
   return {
     S,
-    back: () => { show('life'); G.last = performance.now(); resize(); },
+    pass: passTime,
+    goal,
+    skill: addSkill,
+    friendUp,
+    spend: (n) => { if (S.money < n) return false; S.money -= n; tone(990, 0.08, 'triangle', 0, 0.06); return true; },
+    earn: (n) => { S.money += n; tone(1320, 0.08, 'square', 0, 0.06); },
+    save,
+    clockText,
+    home: backHome,
+    shop: (tab) => { save(); openShop(shopApi(() => openTown(townApi())), tab); },
+    job: (id) => { const why = canWork(); if (why) { note(why); return; } launchJob(id); },
+    late: () => { if (hour() >= 21 || hour() < 7) { note('🌙 ¡Se ha hecho de noche! Vuelves a casa'); backHome(); return true; } return false; },
+    askName,
+  };
+}
+
+function goTown() {
+  cancelAll();
+  save();
+  openTown(townApi());
+}
+
+function backHome() {
+  stopPlace();
+  if (!G) return;
+  show('life');
+  G.last = performance.now();
+  resize();
+  if (!G.walk[Math.round(G.ch.y)]?.[Math.round(G.ch.x)] || G.ch.at) { cancelAll(); }
+  updatePanel();
+  centerCam(true);
+}
+
+function askName(text, suggestion) {
+  return new Promise((resolve) => {
+    const box = $('#dialog');
+    const inp = $('#dlg-input');
+    $('#dlg-text').textContent = text;
+    inp.hidden = false;
+    inp.setAttribute('inputmode', 'text');
+    inp.maxLength = 12;
+    inp.value = suggestion;
+    const done = (v) => { box.hidden = true; inp.hidden = true; inp.setAttribute('inputmode', 'numeric'); resolve(v); };
+    const ok = el('button', { className: 'big-btn primary', textContent: '✅ Vale' });
+    ok.onclick = () => done(inp.value.trim() || suggestion);
+    const no = el('button', { className: 'big-btn', textContent: 'Cancelar' });
+    no.onclick = () => done(null);
+    $('#dlg-buttons').replaceChildren(no, ok);
+    box.hidden = false;
+  });
+}
+
+// ---------- mascota en casa ----------
+function initPet() {
+  if (!S.pet) { G.pet = null; return; }
+  G.pet = { x: G.ch.x, y: G.ch.y, path: [], wait: 1, flip: false, hold: false, hop: 0 };
+}
+
+function tilesAround(x, y, r) {
+  const out = [];
+  for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (G.walk[yy]?.[xx] && !(xx === x && yy === y)) out.push([xx, yy]);
+  return out;
+}
+
+function stepTo(e, dt, speed) {
+  const [tx, ty] = e.path[0];
+  const dx = tx - e.x;
+  const dy = ty - e.y;
+  const d = Math.hypot(dx, dy);
+  if (Math.abs(dx) > 0.01) e.flip = dx < 0;
+  if (d <= speed * dt) { e.x = tx; e.y = ty; e.path.shift(); } else { e.x += (dx / d) * speed * dt; e.y += (dy / d) * speed * dt; }
+  e.step = (e.step || 0) + dt * 11;
+}
+
+function updatePet(dt, dmin) {
+  const p = G.pet;
+  const sp = S.pet;
+  if (!sp) return;
+  if (!p) initPet();
+  sp.food = Math.max(0, sp.food - ((G.sleeper ? 1 : 4) / 60) * dmin);
+  sp.love = Math.max(0, sp.love - ((G.sleeper ? 0.5 : 2) / 60) * dmin);
+  if (!G.pet || G.pet.hold || G.sleeper || G.out) return;
+  const e = G.pet;
+  if (e.path.length) { stepTo(e, dt, 3); return; }
+  e.wait -= dt;
+  if (e.wait > 0) return;
+  e.wait = 1.5 + Math.random() * 3;
+  const ch = G.ch;
+  const far = Math.hypot(e.x - ch.x, e.y - ch.y) > 2.5;
+  const targets = far && Math.random() < 0.75 ? tilesAround(Math.round(ch.x), Math.round(ch.y), 1) : tilesAround(Math.round(e.x), Math.round(e.y), 3);
+  if (!targets.length) return;
+  e.path = routeFrom([Math.round(e.x), Math.round(e.y)], [pick(targets)]) || [];
+}
+
+function openPetMenu(px, py) {
+  const sp = S.pet;
+  const acts = ['petfeed', 'petpet', 'petplay'];
+  if (sp.kind === 'dog') acts.push('petwalk');
+  openMenu(`${PETS[sp.kind].emoji} ${sp.name} · 🍖 ${Math.round(sp.food)}% ❤️ ${Math.round(sp.love)}%`, acts.map((id) => {
+    const m = menuItem(id);
+    if (id === 'petfeed') m.label += ` (🦴 ${S.pantry.petfood || 0})`;
+    return m;
+  }), px, py);
+}
+
+// ---------- visitas ----------
+function arriveGuest(id) {
+  const f = friendById(id);
+  if (!f) return;
+  const [ex, ey] = exitOf(G.house);
+  G.guest = { f, x: ex, y: ey, path: [], wait: 0.5, until: S.t + 120, leaving: false, talkT: 2, bubble: null };
+  toast(`🔔 ¡Ding dong! Ha llegado ${f.name}`);
+  sayLine(`¡Hola, ${f.name}!`);
+  friendUp(id, 5);
+  goal('visit');
+}
+
+function leaveGuest() {
+  const gu = G.guest;
+  if (!gu || gu.leaving) return;
+  gu.leaving = true;
+  gu.bubble = { text: '👋', until: G.time + 2 };
+  gu.path = routeFrom([Math.round(gu.x), Math.round(gu.y)], [exitOf(G.house)]) || [];
+}
+
+function updateGuest(dt, dmin) {
+  const gu = G.guest;
+  if (!gu) return;
+  if (!gu.leaving && (S.t > gu.until || G.sleeper)) leaveGuest();
+  if (!gu.leaving) {
+    S.needs.social = clamp(S.needs.social + (25 / 60) * dmin);
+    S.needs.fun = clamp(S.needs.fun + (8 / 60) * dmin);
+    friendUp(gu.f.id, (6 / 60) * dmin);
+  }
+  if (gu.path.length) { stepTo(gu, dt, 2.4); return; }
+  if (gu.leaving) {
+    G.guest = null;
+    toast(`👋 ${gu.f.name} se ha ido a su casa`);
+    return;
+  }
+  gu.talkT -= dt;
+  if (gu.talkT <= 0) {
+    gu.talkT = 2.5 + Math.random() * 2.5;
+    gu.bubble = { text: pick(['💬', '😄', '😂', '👍', '❤️', '🎵']), until: G.time + 1.5 };
+    const base = gu.f.g === 'chica' ? 600 : 430;
+    for (let i = 0; i < 3; i++) tone(base + Math.random() * 200, 0.06, 'triangle', i * 0.08, 0.04);
+  }
+  gu.wait -= dt;
+  if (gu.wait > 0) return;
+  gu.wait = 1.2;
+  const ch = G.ch;
+  if (Math.hypot(gu.x - ch.x, gu.y - ch.y) > 1.6) {
+    const t = tilesAround(Math.round(ch.x), Math.round(ch.y), 1);
+    if (t.length) gu.path = routeFrom([Math.round(gu.x), Math.round(gu.y)], t) || [];
+  }
+}
+
+function openGuestMenu(px, py) {
+  const f = G.guest.f;
+  openMenu(`${f.name} · ${hearts(S.friends[f.id] || 0)}`, [
+    menuItem('chat'),
+    { emoji: '💃', label: 'Bailar juntos', onClick: () => startAction('dance') },
+    { emoji: '👋', label: 'Despedirse', onClick: () => { closeMenu(); leaveGuest(); } },
+  ], px, py);
+}
+
+function routeFrom(start, targets) {
+  const { cols, rows } = G.size;
+  const key = (a, b) => b * cols + a;
+  const want = new Set(targets.map(([x, y]) => key(x, y)));
+  const prev = new Map([[key(...start), null]]);
+  const q = [start];
+  while (q.length) {
+    const [cx, cy] = q.shift();
+    if (want.has(key(cx, cy))) {
+      const path = [];
+      let k = key(cx, cy);
+      while (k != null) { path.unshift([k % cols, Math.floor(k / cols)]); k = prev.get(k); }
+      path.shift();
+      return path;
+    }
+    for (const [dx, dy] of N4) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || !G.walk[ny][nx] || prev.has(key(nx, ny))) continue;
+      prev.set(key(nx, ny), key(cx, cy));
+      q.push([nx, ny]);
+    }
+  }
+  return null;
+}
+
+// ---------- tienda ----------
+function shopApi(onBack) {
+  return {
+    S,
+    back: onBack || (() => { show('life'); G.last = performance.now(); resize(); }),
     buyItem: async (e) => {
       if (!spend(e.price)) { toast('🪙 No tienes bastantes monedas. ¡Ve a trabajar! 💼'); refreshShop(); return; }
       S.storage.push({ type: e.type, color: e.color || undefined });
+      goal('buyfurn');
       sfx.good();
       save();
       refreshShop();
@@ -1146,11 +1476,12 @@ function shopApi() {
         text: `¡Has comprado ${TYPES[e.type].name}! ¿Lo colocas ya en casa?`,
         buttons: [{ label: '🛍️ Seguir comprando', value: false }, { label: '🏡 Colocarlo', value: true }],
       });
-      if (r) { show('life'); G.last = performance.now(); resize(); enterDecor(); placeFromStorage(S.storage.length - 1); }
+      if (r) { stopPlace(); show('life'); G.last = performance.now(); resize(); enterDecor(); placeFromStorage(S.storage.length - 1); }
     },
     buyFood: (f) => {
       if (!spend(f.price)) { refreshShop(); return; }
       if (f.id === 'food') S.food = Math.min(30, S.food + 6);
+      else if (f.id === 'petfood') S.pantry.petfood = (S.pantry.petfood || 0) + 5;
       else S.pantry[f.id] = (S.pantry[f.id] || 0) + 1;
       sfx.good();
       save();
@@ -1190,7 +1521,12 @@ function moveHouse(h, isNew) {
   resize();
   centerCam(true);
   sfx.win();
+  G.guest = null;
+  initPet();
+  stopPlace();
   toast(isNew ? `🎉 ¡Bienvenido a tu ${h.name.toLowerCase()} nueva!` : `🚚 Te has mudado a ${h.name}`);
+  if (isNew && h.id !== 'studio') goal('newhouse');
+  if (h.id === 'mansion') goal('mansion');
   sayLine(isNew ? '¡Mi casa nueva!' : '¡Qué bien!');
 }
 
@@ -1345,6 +1681,15 @@ function buildPanel() {
     n.fill = b.querySelector('.need-fill');
     return b;
   }));
+  if (S.pet) {
+    const b = el('button', { className: 'need pet-need' },
+      el('span', { className: 'need-emoji', textContent: PETS[S.pet.kind].emoji }),
+      el('span', { className: 'need-name', textContent: S.pet.name }),
+      el('span', { className: 'need-bar' }, el('span', { className: 'need-fill' })));
+    b.onclick = () => { if (G.sleeper) cancelAll(); startAction(S.pet.food < S.pet.love && S.pantry.petfood > 0 ? 'petfeed' : 'petplay'); };
+    G.petBtn = b;
+    $('#life-needs').append(b);
+  } else G.petBtn = null;
   updateButtons();
 }
 
@@ -1365,9 +1710,17 @@ function updatePanel() {
   const mm = String(m % 60).padStart(2, '0');
   $('#life-clock').textContent = `${darkness() > 0.5 ? '🌙' : '☀️'} Día ${day()} · ${hh}:${mm}`;
   $('#life-money').textContent = `🪙 ${S.money}`;
+  if (S.pet && !G.petBtn) { buildPanel(); initPet(); }
+  if (G.petBtn) {
+    const v = Math.min(S.pet.food, S.pet.love);
+    const f = G.petBtn.querySelector('.need-fill');
+    f.style.width = `${v}%`;
+    f.style.background = v > 60 ? '#66bb6a' : v > 30 ? '#ffca28' : '#ef5350';
+    G.petBtn.classList.toggle('low', v < 25);
+  }
   const ch = G.ch;
   const doing = $('#life-doing-text');
-  const txt = G.sleeper ? '😴 Durmiendo… (el tiempo pasa rápido)' : ch.label ? `${ch.labelEmoji} ${ch.label}` : `${moodEmoji()} ${S.av.name} está ${moodWord()}`;
+  const txt = G.out ? `🦮 De paseo con ${S.pet?.name || ''}…` : G.sleeper ? '😴 Durmiendo… (el tiempo pasa rápido)' : ch.label ? `${ch.labelEmoji} ${ch.label}` : `${moodEmoji()} ${S.av.name} está ${moodWord()}`;
   if (doing.textContent !== txt) doing.textContent = txt;
   $('#life-stop').hidden = !(ch.label || G.sleeper);
 }
@@ -1406,7 +1759,9 @@ function render() {
   const oy = G.top - G.cam.y;
   g.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
   const extra = [];
-  if (!G.hideId) extra.push({ s: ch.sort ?? ch.y + 0.7, d: drawChar });
+  if (!G.hideId && !G.out) extra.push({ s: ch.sort ?? ch.y + 0.7, d: drawChar });
+  if (G.pet && !G.out) extra.push({ s: G.pet.y + 0.75, d: drawPet });
+  if (G.guest) extra.push({ s: G.guest.y + 0.7, d: drawGuest });
   const drag = G.decor?.drag;
   drawHouse(g, T, G.house, G.items, W, extra, {
     override: drag && G.ptr?.moved ? { uid: drag.it.uid, x: drag.nx, y: drag.ny } : null,
@@ -1537,6 +1892,61 @@ function drawChar() {
     g.textAlign = 'center';
     g.fillText('💤', x + T * 0.5, y - h - z * T * 0.8);
     g.globalAlpha = 1;
+  }
+}
+
+function drawPet() {
+  const { g, T } = G;
+  const e = G.pet;
+  const sp = S.pet;
+  const x = (e.x + 0.5) * T;
+  const moving = e.path.length > 0;
+  const hop = moving || G.petPlay ? Math.abs(Math.sin(G.time * (G.petPlay ? 7 : 10))) * T * (G.petPlay ? 0.4 : 0.12) : 0;
+  const y = (e.y + 0.75) * T;
+  g.fillStyle = 'rgba(0,0,0,0.15)';
+  g.beginPath(); g.ellipse(x, y, T * 0.3, T * 0.1, 0, 0, Math.PI * 2); g.fill();
+  g.save();
+  g.translate(x, y - hop);
+  if (!e.flip) g.scale(-1, 1);
+  g.font = `${T * 1.05}px system-ui, "Apple Color Emoji", sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'bottom';
+  g.fillText(PETS[sp.kind].emoji, 0, T * 0.05);
+  g.restore();
+  let b = null;
+  if (G.sleeper) b = '💤';
+  else if (G.petPlay) b = '⚾';
+  else if (sp.food < 25) b = '🍖';
+  else if (sp.love < 25) b = '💔';
+  else if (sp.love > 85 && Math.floor(G.time / 3) % 4 === 0) b = '💕';
+  if (b) {
+    g.font = `${T * 0.4}px system-ui, "Apple Color Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.fillText(b, x + T * 0.3, y - T * 0.95 - hop);
+  }
+}
+
+function drawGuest() {
+  const { g, T } = G;
+  const gu = G.guest;
+  const x = (gu.x + 0.5) * T;
+  let y = (gu.y + 0.7) * T;
+  g.fillStyle = 'rgba(0,0,0,0.15)';
+  g.beginPath(); g.ellipse(x, y, T * 0.35, T * 0.12, 0, 0, Math.PI * 2); g.fill();
+  const dancing = G.ch.anim === 'dance';
+  if (dancing) y -= Math.abs(Math.sin(G.time * 6 + 1)) * T * 0.15;
+  const talking = gu.bubble && G.time < gu.bubble.until;
+  AV.drawAvatar(g, gu.f.av, x, y, T * 1.8, {
+    pose: gu.path.length || dancing ? 'walk' : 'stand', step: dancing ? G.time * 9 : gu.step || 0, mood: 'happy',
+    blink: (G.time % 3.1) < 0.12, mouth: talking && Math.floor(G.time * 5) % 2 ? 'open' : undefined,
+  });
+  g.font = `800 ${T * 0.32}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.fillStyle = 'rgba(43,35,64,0.85)';
+  g.fillText(gu.f.name, x, y + T * 0.35);
+  if (talking) {
+    g.font = `${T * 0.5}px system-ui, "Apple Color Emoji", sans-serif`;
+    g.fillText(gu.bubble.text, x + T * 0.45, y - T * 2.0);
   }
 }
 

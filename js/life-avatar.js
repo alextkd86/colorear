@@ -256,3 +256,25 @@ export function drawPortrait(canvas, av, opt = {}) {
   g.beginPath(); g.ellipse(W / 2, H * 0.9, W * 0.2, H * 0.03, 0, 0, Math.PI * 2); g.fill();
   drawAvatar(g, av, W / 2, H * 0.9, H * 0.82, opt);
 }
+
+// Personaje siempre igual a partir de una semilla (para los vecinos).
+export function seededAvatar(seed, gender) {
+  let t = [...String(seed)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 11);
+  const r = () => { t = (t + 0x6d2b79f5) | 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const pick = (a) => a[Math.floor(r() * a.length)];
+  const girl = gender === 'chica';
+  return {
+    ...defaultAvatar(gender),
+    skin: pick(SKINS),
+    hair: pick(girl ? ['melena', 'largo', 'coleta', 'coletas', 'mono', 'rizado'] : ['corto', 'flequillo', 'rapado', 'rizado', 'corto']),
+    hairColor: pick(HAIR_COLORS.slice(0, 6)),
+    eyes: pick(EYE_COLORS),
+    top: pick(girl ? ['camiseta', 'sudadera', 'vestido', 'camisa'] : ['camiseta', 'sudadera', 'camisa']),
+    topColor: pick(CLOTH_COLORS),
+    bottom: pick(girl ? ['pantalon', 'falda', 'corto'] : ['pantalon', 'corto']),
+    bottomColor: pick(CLOTH_COLORS),
+    shoes: pick(CLOTH_COLORS),
+    acc: pick(girl ? ['nada', 'lazo', 'diadema', 'gafas'] : ['nada', 'gorra', 'gafas']),
+    accColor: pick(CLOTH_COLORS),
+  };
+}

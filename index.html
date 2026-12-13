@@ -152,11 +152,13 @@
             <div id="life-needs" class="life-needs"></div>
             <div class="life-tools">
               <button class="life-tool" id="life-work"><b>💼</b>Trabajar</button>
+              <button class="life-tool" id="life-town-btn"><b>🗺️</b>Barrio</button>
               <button class="life-tool" id="life-shop"><b>🛍️</b>Tienda</button>
               <button class="life-tool" id="life-decor-btn"><b>🛠️</b>Decorar</button>
               <button class="life-tool" id="life-phone"><b>📱</b>Teléfono</button>
+              <button class="life-tool" id="life-diary-btn"><b>📔</b>Diario</button>
               <button class="life-tool" id="life-speed"><b>⏩</b>Rápido</button>
-              <button class="life-tool" id="life-auto"><b>🤖</b>Piensa solo</button>
+              <button class="life-tool" id="life-auto"><b>🤖</b>Solo</button>
             </div>
           </div>
           <div id="life-decor" class="life-sub" hidden>
@@ -184,6 +186,38 @@
       </header>
       <div id="shop-tabs" class="cr-tabs shop-tabs"></div>
       <div id="shop-body" class="scroll shop-body"></div>
+    </section>
+
+    <!-- Mi Vida: barrio -->
+    <section id="screen-life-town" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="town-back" aria-label="A casa">🏠</button>
+        <h2 class="town-title">🗺️ El barrio</h2>
+        <span class="bar-spacer"></span>
+        <span class="hud-chip" id="town-clock"></span>
+        <span class="hud-chip" id="town-money"></span>
+      </header>
+      <div id="town-map" class="scroll town-map"></div>
+    </section>
+    <section id="screen-life-place" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="place-back" aria-label="Volver">⬅️</button>
+        <h2 id="place-title" class="town-title"></h2>
+        <span class="bar-spacer"></span>
+        <span class="hud-chip" id="place-clock"></span>
+        <span class="hud-chip" id="place-money"></span>
+      </header>
+      <div class="place-body">
+        <div id="place-stage" class="place-stage"><canvas id="place-canvas"></canvas><div id="place-toast" class="life-toast" hidden></div></div>
+        <div id="place-actions" class="place-actions"></div>
+      </div>
+    </section>
+    <section id="screen-life-diary" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="diary-back" aria-label="Volver">⬅️</button>
+        <h2>📔 Diario</h2>
+      </header>
+      <div id="diary-body" class="scroll diary-body"></div>
     </section>
 
     <!-- Juegos: elegir nivel -->
@@ -330,6 +364,8 @@
       <button id="rest-parents" class="big-btn">👪 Padres</button>
     </div>
   </div>
+
+  <div id="life-note" class="life-note" hidden></div>
 
   <div id="dialog" class="dialog" hidden>
     <div class="dialog-box">
