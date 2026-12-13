@@ -34,6 +34,10 @@
       <div class="menu-body">
         <button class="menu-card" id="go-color" style="--c:#ff7a59"><span class="menu-emoji">🎨</span><b>Colorear</b></button>
         <button class="menu-card" id="go-memory" style="--c:#26a69a"><span class="menu-emoji">🃏</span><b>Memoria</b></button>
+        <button class="menu-card" id="go-puzzle" style="--c:#7e57c2"><span class="menu-emoji">🧩</span><b>Puzzle</b></button>
+        <button class="menu-card" id="go-bubbles" style="--c:#29b6f6"><span class="menu-emoji">🫧</span><b>Burbujas</b></button>
+        <button class="menu-card" id="go-dots" style="--c:#ec407a"><span class="menu-emoji">✏️</span><b>Unir puntos</b></button>
+        <button class="menu-card" id="go-diff" style="--c:#66bb6a"><span class="menu-emoji">🔍</span><b>Diferencias</b></button>
       </div>
     </section>
 
@@ -43,7 +47,7 @@
         <button class="icon-btn" id="mem-setup-back" aria-label="Volver">⬅️</button>
         <h2 id="mem-title">Memoria</h2>
         <span class="bar-spacer"></span>
-        <button class="icon-btn" id="mem-sound" aria-label="Sonido">🔊</button>
+        <button class="icon-btn sound-btn" id="mem-sound" aria-label="Sonido">🔊</button>
       </header>
       <div class="scroll">
         <h3 class="section-title">Cartas</h3>
@@ -78,6 +82,28 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- Juegos: elegir nivel -->
+    <section id="screen-pick" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="pick-back" aria-label="Volver">⬅️</button>
+        <h2 id="pick-title"></h2>
+        <span class="bar-spacer"></span>
+        <button class="icon-btn sound-btn" aria-label="Sonido">🔊</button>
+      </header>
+      <div class="scroll" id="pick-body"></div>
+    </section>
+
+    <!-- Juegos: partida -->
+    <section id="screen-play" class="screen">
+      <header class="bar">
+        <button class="icon-btn" id="play-back" aria-label="Volver">⬅️</button>
+        <div class="hud" id="play-hud"></div>
+        <button class="icon-btn" id="play-extra" hidden></button>
+        <button class="icon-btn sound-btn" aria-label="Sonido">🔊</button>
+      </header>
+      <div id="play-body" class="play-body"></div>
     </section>
 
     <!-- Galería de dibujos -->
@@ -162,6 +188,20 @@
       </div>
     </section>
   </main>
+
+  <div id="game-win" class="mem-win" hidden>
+    <canvas id="game-confetti" class="confetti"></canvas>
+    <div class="win-box">
+      <h2 id="gw-title"></h2>
+      <div id="gw-stars" class="win-stars"></div>
+      <p id="gw-text"></p>
+      <div class="win-buttons">
+        <button id="gw-again" class="big-btn">🔁 Otra vez</button>
+        <button id="gw-next" class="big-btn primary">⬆️ Siguiente</button>
+        <button id="gw-menu" class="big-btn">🏠 Elegir nivel</button>
+      </div>
+    </div>
+  </div>
 
   <div id="dialog" class="dialog" hidden>
     <div class="dialog-box">

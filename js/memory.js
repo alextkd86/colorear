@@ -1,6 +1,7 @@
 // Juego de memoria (parejas de cartas), de 2 a 10 años.
 import { db } from './db.js';
 import { BUILTIN } from './drawings.js';
+import { tone as playTone } from './common.js';
 
 const $ = (s) => document.querySelector(s);
 function el(tag, props = {}, ...children) {
@@ -53,23 +54,8 @@ const mem = {
 };
 
 // ---------- sonidos (sin archivos) ----------
-let ac = null;
-function tone(freq, dur, type = 'sine', when = 0, vol = 0.12) {
-  if (!mem.sound) return;
-  try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === 'suspended') ac.resume();
-    const t = ac.currentTime + when;
-    const o = ac.createOscillator();
-    const g = ac.createGain();
-    o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g).connect(ac.destination);
-    o.start(t);
-    o.stop(t + dur + 0.02);
-  } catch (_) { /* sin sonido */ }
+function tone(...args) {
+  playTone(...args);
 }
 const sfx = {
   flip: () => tone(700, 0.07, 'triangle', 0, 0.08),
@@ -98,12 +84,6 @@ export async function initMemory(opts) {
   $('#go-memory').onclick = openSetup;
   $('#mem-setup-back').onclick = () => app.show('menu');
   $('#mem-game-back').onclick = () => { stopGame(); openSetup(); };
-  $('#mem-sound').onclick = () => {
-    mem.sound = !mem.sound;
-    mem.data.sound = mem.sound;
-    saveData();
-    renderSoundBtn();
-  };
   $('#win-again').onclick = () => startGame(mem.level);
   $('#win-next').onclick = () => {
     const i = LEVELS.indexOf(mem.level);
@@ -111,11 +91,6 @@ export async function initMemory(opts) {
   };
   $('#win-menu').onclick = () => { stopGame(); openSetup(); };
   new ResizeObserver(() => layoutBoard()).observe($('#mem-board'));
-  renderSoundBtn();
-}
-
-function renderSoundBtn() {
-  $('#mem-sound').textContent = mem.sound ? '🔊' : '🔇';
 }
 
 async function openSetup() {

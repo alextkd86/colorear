@@ -35,11 +35,11 @@ function makeCanvas(w, h) {
 }
 
 // Dibujos incluidos (SVG limpio): la oscuridad de cada píxel pasa a ser opacidad.
-export async function lineFromSvgUrl(url) {
+export async function lineFromSvgUrl(url, maxSide = MAX_SIDE) {
   const img = await loadImage(url);
   const w0 = img.naturalWidth || 600;
   const h0 = img.naturalHeight || 600;
-  const s = MAX_SIDE / Math.max(w0, h0);
+  const s = maxSide / Math.max(w0, h0);
   const W = Math.round(w0 * s);
   const H = Math.round(h0 * s);
   const c = makeCanvas(W, H);

@@ -2,6 +2,11 @@ import { db } from './db.js';
 import { BUILTIN, CATEGORIES } from './drawings.js';
 import { Editor } from './editor.js';
 import { initMemory } from './memory.js';
+import { initCommon } from './common.js';
+import { initPuzzle } from './puzzle.js';
+import { initBubbles } from './bubbles.js';
+import { initDots } from './dots.js';
+import { initDiff } from './diff.js';
 import { lineFromSvgUrl, lineFromPhoto, loadImageFromBlob, canvasToBlob, canvasToBlobSync } from './lineart.js';
 
 const $ = (s) => document.querySelector(s);
@@ -402,7 +407,12 @@ async function start() {
   buildPalette();
   await loadProfiles();
   renderHome();
+  await initCommon({ show, getProfile: () => state.profile });
   await initMemory({ show, getProfile: () => state.profile });
+  initPuzzle();
+  initBubbles();
+  initDots();
+  initDiff();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

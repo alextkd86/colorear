@@ -253,23 +253,33 @@ button {
 .dlg-buttons .big-btn { flex: 1; }
 
 /* ---------- menú ---------- */
-.menu-body { flex: 1; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: center; padding: 20px; }
+.menu-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 14px;
+  padding: 6px 14px 18px;
+  min-height: 0;
+}
 .menu-card {
-  width: min(80vw, 300px);
-  height: min(32vh, 220px);
-  border-radius: 36px;
+  border-radius: 28px;
   background: var(--c);
   color: #fff;
-  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.15);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: clamp(1.6rem, 7vw, 2.2rem);
+  gap: 4px;
+  font-size: clamp(1.1rem, 5vw, 1.6rem);
+  min-height: 0;
 }
-.menu-card:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15); }
-.menu-emoji { font-size: clamp(3.5rem, 16vw, 5.5rem); line-height: 1; }
+.menu-card:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15); }
+.menu-emoji { font-size: clamp(2.6rem, 13vw, 4.5rem); line-height: 1; }
+@media (orientation: landscape) {
+  .menu-body { grid-template-columns: repeat(3, 1fr); }
+}
 
 /* ---------- memoria: elegir ---------- */
 .decks { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; }
@@ -386,3 +396,71 @@ button {
 .win-star.on { color: #fdd835; text-shadow: 0 3px 0 #f0a500; }
 .win-buttons { display: flex; flex-direction: column; gap: 10px; }
 @keyframes pop-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---------- juegos: elegir ---------- */
+.pics { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 12px; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.pic { flex: none; width: 110px; height: 110px; border-radius: 18px; background: #fff; box-shadow: var(--shadow); padding: 5px; scroll-snap-align: start; }
+.pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 13px; background: #f3eee6; }
+.pic.active { outline: 5px solid var(--accent); }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.tile {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 16px 8px; border-radius: 22px;
+  background: var(--c, #fff); box-shadow: var(--shadow);
+}
+.tile-emoji { font-size: 3rem; line-height: 1; }
+.tile-name { font-weight: 900; font-size: 1.1rem; }
+.tile-stars { color: #f0a500; letter-spacing: 2px; }
+@media (min-width: 700px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
+
+/* ---------- juegos: partida ---------- */
+.play-body { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
+#play-extra { font-size: 1.6rem; }
+
+/* puzzle */
+.pz-board {
+  position: absolute; background-color: #fff; border-radius: 10px; box-shadow: var(--shadow);
+  background-image:
+    linear-gradient(to right, rgba(43, 35, 64, 0.15) 2px, transparent 2px),
+    linear-gradient(to bottom, rgba(43, 35, 64, 0.15) 2px, transparent 2px);
+}
+.pz-ghost { position: absolute; inset: 0; background-size: 100% 100%; filter: grayscale(0.3); border-radius: 10px; }
+.pz-piece {
+  position: absolute; border-radius: 6px; background-repeat: no-repeat; touch-action: none; cursor: grab;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25), inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+.pz-piece.dragging { transform: scale(1.08); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35), inset 0 0 0 2px #fff; }
+.pz-piece.placed { border-radius: 0; box-shadow: none; transition: left 0.12s, top 0.12s; cursor: default; }
+.pz-board.done { box-shadow: 0 0 0 6px #fdd835, var(--shadow); }
+
+/* burbujas */
+.bb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* unir puntos */
+.play-body.dots { display: grid; place-items: center; padding: 6px; }
+.dots-svg { width: 100%; height: 100%; touch-action: none; }
+.dots-fill { opacity: 0; transition: opacity 0.8s; stroke: #2b2340; stroke-width: 6; stroke-linejoin: round; }
+.dots-deco { opacity: 0; transition: opacity 0.8s 0.3s; }
+.dots-svg.complete .dots-fill { opacity: 1; }
+.dots-svg.complete .dots-deco { opacity: 1; }
+.dots-svg.complete .dot { opacity: 0; transition: opacity 0.6s; }
+.dot circle { fill: #fff; stroke: #2b2340; stroke-width: 4; }
+.dot text { fill: #2b2340; font-weight: 800; text-anchor: middle; dominant-baseline: central; font-family: ui-rounded, system-ui, sans-serif; }
+.dot.done circle { fill: #2b2340; }
+.dot.done text { fill: #9a90ad; }
+.dot.next circle { fill: #ff7a59; stroke: #ff7a59; transform-box: fill-box; transform-origin: center; animation: pulse 0.9s ease-in-out infinite; }
+.dot.next text { fill: #ff7a59; font-weight: 900; }
+.dot.nudge circle { animation: pulse 0.25s 3; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.45); } }
+.dots-title { font-size: 44px; font-weight: 900; text-anchor: middle; fill: #ff7a59; font-family: ui-rounded, system-ui, sans-serif; }
+
+/* diferencias */
+.play-body.diff { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 0 10px; }
+.diff-panel { position: relative; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); background: #fff; flex: none; }
+.diff-img { width: 100%; height: 100%; display: block; }
+.diff-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.diff-marks .found { fill: none; stroke: #43a047; stroke-width: 9; animation: grow 0.35s ease-out; transform-box: fill-box; transform-origin: center; }
+.diff-marks .hint { fill: rgba(253, 216, 53, 0.25); stroke: #fdd835; stroke-width: 8; stroke-dasharray: 18 12; animation: pulse 0.8s 2; transform-box: fill-box; transform-origin: center; }
+.diff-marks .miss { fill: #e53935; font-size: 70px; font-weight: 900; text-anchor: middle; dominant-baseline: central; }
+@keyframes grow { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.icon-btn[hidden] { display: none; }
