@@ -32,6 +32,13 @@ export const skillLevel = (xp = 0) => Math.min(10, Math.floor(xp / XP_PER_LEVEL)
 
 export const GOALS = [
   { id: 'firstmeal', emoji: '🍝', name: 'Cocina tu primer plato', reward: 20 },
+  { id: 'dressup', emoji: '👗', name: 'Cámbiate de ropa en el armario', reward: 20 },
+  { id: 'missions', emoji: '🎯', name: 'Haz las 3 misiones de un día', reward: 50 },
+  { id: 'party', emoji: '🎉', name: 'Haz una fiesta en casa', reward: 60 },
+  { id: 'critter', emoji: '🦋', name: 'Encuentra un bichito en casa', reward: 20 },
+  { id: 'minigame', emoji: '⭐', name: 'Saca 3 estrellas en un minijuego', reward: 40 },
+  { id: 'photo', emoji: '📸', name: 'Haz una foto con la cámara', reward: 20 },
+  { id: 'costume', emoji: '🦸', name: 'Ponte un disfraz', reward: 40 },
   { id: 'sleepbed', emoji: '😴', name: 'Duerme en tu cama', reward: 20 },
   { id: 'work1', emoji: '💼', name: 'Ve a trabajar', reward: 20 },
   { id: 'park', emoji: '🌳', name: 'Visita el parque', reward: 20 },
@@ -57,6 +64,7 @@ const PLACES = [
   { id: 'library', name: 'Biblioteca', emoji: '📚', color: '#b39ddb' },
   { id: 'pets', name: 'Mascotas', emoji: '🐾', color: '#ffe082' },
   { id: 'furniture', name: 'Muebles', emoji: '🛋️', color: '#81d4fa' },
+  { id: 'clothes', name: 'Ropa', emoji: '👗', color: '#f8bbd0' },
   { id: 'super', name: 'Súper', emoji: '🛒', color: '#c5e1a5' },
   { id: 'bakery', name: 'Pastelería', emoji: '🧁', color: '#f48fb1', job: true },
   { id: 'delivery', name: 'Reparto', emoji: '📦', color: '#ffab91', job: true },
@@ -109,6 +117,7 @@ function goPlace(p) {
   tone(800, 0.06, 'triangle');
   if (p.id === 'home') { A.home(); return; }
   if (p.id === 'furniture') { A.shop('dormir'); return; }
+  if (p.id === 'clothes') { A.shop('ropa'); return; }
   if (p.id === 'super') { A.shop('super'); return; }
   if (p.job) { A.job(p.id); return; }
   A.pass(15, {});
@@ -122,7 +131,7 @@ function openPlace(p) {
   P = { place: p, canvas: $('#place-canvas'), t: 0, anim: null, last: performance.now(), busy: false, toastT: 0 };
   $('#place-title').textContent = `${p.emoji} ${p.name}`;
   $('#place-back').onclick = () => { stopPlace(); renderTown(); show('life-town'); };
-  if (p.id === 'park') A.goal('park');
+  if (p.id === 'park') { A.goal('park'); A.ev('park'); }
   show('life-place');
   renderActions();
   resizePlace();
@@ -165,8 +174,8 @@ function actionsFor(id) {
     if (lvl('music') >= 2) L.push({ emoji: '🎹', label: `Dar un concierto (+${8 * lvl('music')} 🪙)`, mins: 40, gains: { fun: 10 }, earn: 8 * lvl('music'), skill: ['music', 5], anim: 'dance', icon: '🎵' });
     if (pet) L.push({ emoji: PETS[pet.kind].emoji, label: `Pasear a ${pet.name}`, mins: 30, gains: { fun: 15, energy: -4 }, petLove: 30, skill: ['sport', 5], anim: 'walk', icon: '🐾' });
   } else if (id === 'icecream') {
-    L.push({ emoji: '🍦', label: 'Tomar un helado (8 🪙)', cost: 8, mins: 15, gains: { hunger: 15, fun: 20 }, anim: 'eat', icon: '😋' });
-    L.push({ emoji: '🍨', label: `Invitar a ${f.name} (16 🪙)`, cost: 16, mins: 30, gains: { hunger: 15, fun: 15, social: 35 }, friend: [f.id, 15], anim: 'eat', icon: '🍨' });
+    L.push({ emoji: '🍦', label: 'Tomar un helado (8 🪙)', cost: 8, mins: 15, gains: { hunger: 15, fun: 20 }, anim: 'eat', icon: '😋', ev: 'icecream' });
+    L.push({ emoji: '🍨', label: `Invitar a ${f.name} (16 🪙)`, cost: 16, mins: 30, gains: { hunger: 15, fun: 15, social: 35 }, friend: [f.id, 15], anim: 'eat', icon: '🍨', ev: 'icecream' });
   } else if (id === 'library') {
     L.push({ emoji: '📖', label: 'Leer un cuento', mins: 45, gains: { fun: 20 }, skill: ['reading', 12], anim: 'read', icon: '📖' });
     L.push({ emoji: '🍳', label: 'Leer un libro de cocina', mins: 30, gains: { fun: 5 }, skill: ['cooking', 12], anim: 'read', icon: '🍳' });
@@ -213,6 +222,7 @@ async function doAction(a) {
   A.pass(a.mins || 5, a.gains || {});
   let msg = '😄 ¡Qué bien!';
   if (a.skill) A.skill(a.skill[0], a.skill[1]);
+  if (a.ev) A.ev(a.ev);
   if (a.friend) { A.friendUp(a.friend[0], a.friend[1]); msg = `💬 ¡Qué bien lo has pasado con ${friendById(a.friend[0]).name}!`; }
   if (a.earn) { A.earn(a.earn); msg = `👏 ¡Bravo! Has ganado ${a.earn} 🪙`; }
   if (a.petLove && S.pet) { S.pet.love = Math.min(100, S.pet.love + a.petLove); S.pet.food = Math.max(0, S.pet.food - 8); msg = `🐾 ¡A ${S.pet.name} le ha encantado!`; }
@@ -342,8 +352,9 @@ function drawPlace() {
 }
 
 // ---------- diario ----------
-export function openDiary(api) {
+export async function openDiary(api) {
   A = api;
+  const album = await A.album();
   const S = A.S;
   $('#diary-back').onclick = () => A.home(true);
   const body = $('#diary-body');
@@ -382,7 +393,25 @@ export function openDiary(api) {
     el('span', { className: 'diary-reward', textContent: `+${g.reward} 🪙` }))));
   const help = el('button', { className: 'big-btn primary diary-help', textContent: '❓ Cómo se juega (con voz)' });
   help.onclick = () => A.tutorial();
-  body.replaceChildren(help, sec(`🏆 Objetivos (${done} de ${GOALS.length})`), goals, sec('🌟 Habilidades'), skills, sec('👫 Amigos'), friends, sec('🐾 Mascota'), pet);
+  const mini = el('button', { className: 'big-btn diary-help', textContent: `🎮 Minijuegos al cocinar, ducharse…: ${A.minis() ? 'Sí' : 'No'}` });
+  mini.onclick = () => { const on = A.toggleMinis(); mini.textContent = `🎮 Minijuegos al cocinar, ducharse…: ${on ? 'Sí' : 'No'}`; };
+  const photos = album.length
+    ? el('div', { className: 'diary-album' }, ...album.map((ph) => {
+      const im = el('img', { className: 'diary-photo', src: ph.data, alt: `Foto del día ${ph.day}` });
+      im.onclick = () => viewPhoto(ph);
+      return im;
+    }))
+    : el('p', { className: 'hint', textContent: 'Aún no hay fotos. Toca 📸 en tu casa para hacer una.' });
+  body.replaceChildren(help, mini, sec(`📸 Álbum de fotos (${album.length})`), photos, sec(`🏆 Objetivos (${done} de ${GOALS.length})`), goals, sec('🌟 Habilidades'), skills, sec('👫 Amigos'), friends, sec('🐾 Mascota'), pet);
   show('life-diary');
   body.scrollTop = 0;
+}
+
+function viewPhoto(ph) {
+  const box = el('div', { className: 'photo-view' },
+    el('img', { src: ph.data, alt: 'Foto' }),
+    el('div', { className: 'photo-btns' },
+      el('button', { className: 'big-btn', textContent: '🗑️ Borrar', onclick: async () => { await A.deletePhoto(ph.at); box.remove(); openDiary(A); } }),
+      el('button', { className: 'big-btn primary', textContent: '✅ Cerrar', onclick: () => box.remove() })));
+  document.body.append(box);
 }

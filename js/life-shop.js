@@ -1,6 +1,7 @@
 // Mi Vida: tienda (muebles, supermercado y casas).
 import { $, el, show, tone } from './common.js';
 import { TYPES, CATEGORIES, HOUSES, drawHouse, worldSize } from './life-furniture.js';
+import { drawAvatar, SPECIAL_TOPS, SPECIAL_BOTTOMS, SPECIAL_ACCS } from './life-avatar.js';
 
 export const SUPER = [
   { id: 'food', emoji: '🥕', name: 'Comida para cocinar (6 platos)', price: 30 },
@@ -10,6 +11,38 @@ export const SUPER = [
   { id: 'cake', emoji: '🎂', name: 'Tarta', price: 35 },
   { id: 'petfood', emoji: '🦴', name: 'Comida de mascota (5)', price: 10 },
 ];
+
+// Ropa y disfraces
+const CLOTH_PRICES = { princesa: 120, hada: 100, karate: 80, superheroe: 120, astronauta: 150, pirata: 90, dino: 110, chef: 60, tutu: 50, corona: 80, tiara: 60, orejas: 40, sombrero: 40, panuelo: 30, gorrochef: 30, casco: 70 };
+export const CLOTHES = [
+  ...SPECIAL_TOPS.map(([id, name]) => ({ kind: 'top', id, name })),
+  ...SPECIAL_BOTTOMS.map(([id, name]) => ({ kind: 'bottom', id, name })),
+  ...SPECIAL_ACCS.map(([id, name]) => ({ kind: 'acc', id, name })),
+].map((c) => ({ ...c, price: CLOTH_PRICES[c.id] || 50 }));
+
+export function wearing(av, c) {
+  const a = { ...av, [c.kind]: c.id };
+  if (c.kind === 'top' && c.id === 'princesa' && a.acc === 'nada') a.acc = 'corona';
+  if (c.kind === 'top' && c.id === 'chef' && a.acc === 'nada') a.acc = 'gorrochef';
+  if (c.kind === 'top' && c.id === 'pirata' && a.acc === 'nada') a.acc = 'panuelo';
+  return a;
+}
+
+function clothThumb(av, c, size = 96) {
+  const cv = el('canvas', { className: 'shop-thumb' });
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  cv.width = size * dpr;
+  cv.height = size * dpr;
+  cv.style.width = `${size}px`;
+  cv.style.height = `${size}px`;
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const zoom = c.kind === 'acc';
+  // los complementos se ven mejor de cerca (solo la cabeza y los hombros)
+  if (zoom) drawAvatar(g, wearing(av, c), size / 2, size * 2.15, size * 2.4, { dir: 'front', mood: 'happy' });
+  else drawAvatar(g, wearing(av, c), size / 2, size * 0.98, size * 0.94, { dir: 'front', mood: 'happy' });
+  return cv;
+}
 
 // Catálogo: cada color es un artículo distinto.
 export const CATALOG = Object.values(TYPES).flatMap((t) => (t.colors || [null]).map((color) => ({ type: t.id, color, price: t.price, cat: t.cat })));
@@ -76,7 +109,7 @@ export function refreshShop() {
 function render() {
   const { S } = ST.api;
   $('#shop-money').textContent = `🪙 ${S.money}`;
-  const tabs = [...CATEGORIES.map(([id, icon, name]) => ({ id, icon, name })), { id: 'super', icon: '🛒', name: 'Súper' }, { id: 'houses', icon: '🏠', name: 'Casas' }];
+  const tabs = [...CATEGORIES.map(([id, icon, name]) => ({ id, icon, name })), { id: 'ropa', icon: '👗', name: 'Ropa' }, { id: 'super', icon: '🛒', name: 'Súper' }, { id: 'houses', icon: '🏠', name: 'Casas' }];
   $('#shop-tabs').replaceChildren(...tabs.map((t) => {
     const b = el('button', { className: `cr-tab ${t.id === ST.tab ? 'active' : ''}` },
       el('span', { className: 'cr-tab-icon', textContent: t.icon }),
@@ -87,6 +120,7 @@ function render() {
   const body = $('#shop-body');
   if (ST.tab === 'super') body.replaceChildren(superList(S));
   else if (ST.tab === 'houses') body.replaceChildren(houseList(S));
+  else if (ST.tab === 'ropa') body.replaceChildren(clothesList(S));
   else body.replaceChildren(furnitureList(S));
   $('#shop-tabs .active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
@@ -107,6 +141,19 @@ function furnitureList(S) {
       el('div', { className: 'shop-name', textContent: t.name }),
       owned ? el('div', { className: 'shop-owned', textContent: `Tienes ${owned}` }) : null,
       priceBtn(e.price, S, () => ST.api.buyItem(e))));
+  }
+  return grid;
+}
+
+function clothesList(S) {
+  const grid = el('div', { className: 'shop-grid' });
+  for (const c of CLOTHES) {
+    const have = S.wardrobe.includes(`${c.kind}:${c.id}`);
+    grid.append(el('div', { className: 'shop-card' },
+      clothThumb(S.av, c),
+      el('div', { className: 'shop-name', textContent: c.name }),
+      have ? el('div', { className: 'shop-owned', textContent: '✅ Está en tu armario' }) : null,
+      have ? priceBtn(0, S, () => ST.api.wear(c), '👗 Ponérmelo') : priceBtn(c.price, S, () => ST.api.buyClothes(c))));
   }
   return grid;
 }

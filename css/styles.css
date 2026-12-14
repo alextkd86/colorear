@@ -789,3 +789,77 @@ button {
 .rescue { position: fixed; inset: 0; z-index: 50; background: rgba(255,246,233,0.97); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; font-weight: 800; font-size: 1.2rem; }
 .rescue[hidden] { display: none; }
 .rescue-note { font-size: 0.9rem; color: var(--muted); }
+.life-zoom { position: absolute; right: 8px; bottom: 8px; z-index: 3; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.92); box-shadow: var(--shadow); font-size: 1.35rem; display: grid; place-items: center; }
+.life-stage { background: #c5e1a5; }
+.lc-preview { position: relative; }
+.lc-turn { position: absolute; right: 8px; bottom: 8px; width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.92); box-shadow: var(--shadow); font-size: 1.5rem; display: grid; place-items: center; }
+.cr-opt.special { background: #fff8e1; border-color: #ffca28; }
+.cr-hint { font-weight: 800; color: var(--muted); font-size: 0.85rem; padding: 6px 4px; }
+#lc-random[hidden] { display: none; }
+.life-missions { position: absolute; left: 8px; top: 8px; z-index: 3; padding: 7px 12px; border-radius: 16px; background: rgba(255,255,255,0.94); box-shadow: var(--shadow); font-weight: 900; font-size: 0.95rem; white-space: pre; }
+.life-missions.all { background: #fff59d; }
+#dlg-text { white-space: pre-line; }
+
+/* ---------- Mi Vida: minijuegos ---------- */
+.life-mini { position: fixed; inset: 0; z-index: 9; background: #fff6e9; display: flex; flex-direction: column; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+.life-mini[hidden] { display: none; }
+.mini-head { display: flex; align-items: center; justify-content: space-between; font-size: 1.4rem; }
+.mini-skip { padding: 8px 12px; border-radius: 14px; background: #fff; box-shadow: var(--shadow); font-weight: 800; }
+.mini-how { font-weight: 800; color: var(--muted); }
+.mini-bar { height: 10px; border-radius: 5px; background: #eee6f5; overflow: hidden; flex: none; }
+.mini-fill { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #66bb6a, #ffca28); }
+.mini-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 10px; }
+.mini-canvas { width: 100%; flex: 1; min-height: 0; border-radius: 18px; touch-action: none; box-shadow: var(--shadow); }
+.mini-result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(255,255,255,0.88); border-radius: 18px; font-size: 1.6rem; font-weight: 900; animation: note-in .3s ease-out; }
+.mini-stars { font-size: 3.2rem; letter-spacing: 6px; }
+.pop { animation: mini-pop 0.3s ease-out; }
+@keyframes mini-pop { 50% { transform: scale(1.18); } }
+.shake { animation: shake 0.4s; }
+/* cocinar */
+.mc-recipe { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 18px; box-shadow: var(--shadow); padding: 8px 14px; font-size: 2rem; font-weight: 900; }
+.mc-dish { font-size: 2.6rem; }
+.mc-need { opacity: 0.45; }
+.mc-need.ok { opacity: 1; transform: scale(1.1); }
+.mc-potwrap { position: relative; }
+.mc-pot { font-size: 5rem; line-height: 1; }
+.mc-pot.stir { animation: need-pop 0.6s infinite; }
+.mc-in { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); font-size: 1.3rem; display: flex; gap: 2px; transition: transform 0.3s; pointer-events: none; }
+.mc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 420px; transition: opacity 0.3s; }
+.mc-grid.fade { opacity: 0.3; pointer-events: none; }
+.mc-ing { aspect-ratio: 1; border-radius: 18px; background: #fff; box-shadow: var(--shadow); font-size: 2.4rem; display: grid; place-items: center; }
+.mc-ing.used { opacity: 0.25; }
+/* regar */
+.mw-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; max-width: 460px; }
+.mw-pot { position: relative; height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.mw-plant { font-size: 3rem; line-height: 1; }
+.mw-base { width: 58px; height: 34px; background: #e57373; border-radius: 4px 4px 14px 14px; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.12); }
+.mw-drop { position: absolute; top: 0; right: 10%; font-size: 1.6rem; opacity: 0; }
+.mw-pot.thirsty .mw-drop { opacity: 1; animation: need-pop 0.6s infinite; }
+.mw-count { font-size: 1.6rem; font-weight: 900; }
+/* piano */
+.mp-info { font-size: 1.4rem; font-weight: 900; }
+.mp-keys { display: flex; gap: 8px; width: 100%; max-width: 480px; height: 52%; }
+.mp-key { flex: 1; border-radius: 16px; box-shadow: var(--shadow); opacity: 0.7; transition: transform 0.1s, opacity 0.1s; }
+.mp-key.lit { opacity: 1; transform: scale(1.06); filter: brightness(1.25); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .mini-body { gap: 6px; }
+  .mini-how { font-size: 0.85rem; }
+  .mc-recipe { font-size: 1.5rem; padding: 4px 12px; }
+  .mc-grid { grid-template-columns: repeat(8, 1fr); max-width: 100%; }
+  .mc-ing { font-size: 1.8rem; }
+  .mc-pot { font-size: 3.6rem; }
+  .mw-pot { height: 90px; }
+  .mw-grid { grid-template-columns: repeat(6, 1fr); max-width: 100%; }
+  .mp-keys { height: 60%; }
+}
+.life-photo { position: absolute; right: 58px; bottom: 8px; z-index: 3; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.92); box-shadow: var(--shadow); font-size: 1.35rem; display: grid; place-items: center; }
+.life-flash { position: absolute; inset: 0; z-index: 4; background: #fff; pointer-events: none; opacity: 0; }
+.life-flash[hidden] { display: none; }
+.life-flash.go { animation: flash 0.5s ease-out; }
+@keyframes flash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+.diary-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.diary-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; box-shadow: var(--shadow); border: 4px solid #fff; }
+.photo-view { position: fixed; inset: 0; z-index: 20; background: rgba(43,35,64,0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; }
+.photo-view img { max-width: 100%; max-height: 75vh; border-radius: 14px; border: 6px solid #fff; }
+.photo-btns { display: flex; gap: 10px; }
+#life-toast { bottom: 58px; }

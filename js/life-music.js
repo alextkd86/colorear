@@ -8,6 +8,7 @@ const MODES = {
   day: { beat: 0.3, wave: 'triangle', mel: 0.55, oct: 1, vol: 1 },
   night: { beat: 0.45, wave: 'sine', mel: 0.35, oct: 0.5, vol: 0.8 },
   town: { beat: 0.25, wave: 'triangle', mel: 0.65, oct: 1, vol: 1 },
+  party: { beat: 0.19, wave: 'triangle', mel: 0.8, oct: 1, vol: 1.15 },
 };
 
 let M = null;

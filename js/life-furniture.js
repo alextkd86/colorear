@@ -62,7 +62,7 @@ const DRAW = {
     // almohada
     rr(g, x + T * 0.35, y - T * 0.12, w - T * 0.7, T * 0.55, T * 0.22);
     paint(g, '#fffaf0', T);
-    const sleeper = W.hideId === it.id;
+    const sleeper = W.hideId === it.uid;
     if (sleeper) W.drawHead(g, x + w / 2, y + T * 0.18, T * 0.34);
     // manta
     const top = sleeper ? y + T * 0.45 : y + T * 0.75;
@@ -165,7 +165,7 @@ const DRAW = {
     g.fillRect(x + w / 2 - T * 0.04, y - T * 1.0, T * 0.08, T * 0.3);
     rr(g, x + w / 2 - T * 0.22, y - T * 0.75, T * 0.44, T * 0.14, T * 0.07);
     paint(g, '#b0bec5', T);
-    if (W.useId === it.id) {
+    if (W.useId === it.uid) {
       g.strokeStyle = 'rgba(79,195,247,0.7)';
       g.lineWidth = Math.max(1, T * 0.04);
       for (let i = 0; i < 7; i++) {
@@ -179,12 +179,12 @@ const DRAW = {
   showerFront(g, x, y, T, it, W) {
     const w = 2 * T;
     rr(g, x + T * 0.08, y + 2 * T - T * 1.35, w - T * 0.16, T * 1.3, T * 0.12);
-    g.fillStyle = W.useId === it.id ? 'rgba(236,247,252,0.88)' : 'rgba(178,235,242,0.35)';
+    g.fillStyle = W.useId === it.uid ? 'rgba(236,247,252,0.88)' : 'rgba(178,235,242,0.35)';
     g.fill();
     g.lineWidth = Math.max(1, T * 0.05);
     g.strokeStyle = '#90a4ae';
     g.stroke();
-    if (W.useId === it.id) {
+    if (W.useId === it.uid) {
       g.fillStyle = 'rgba(255,255,255,0.85)';
       for (let i = 0; i < 5; i++) {
         const bx = x + T * 0.3 + i * T * 0.35;
@@ -203,7 +203,7 @@ const DRAW = {
     // televisión de espaldas (mira al sofá)
     const tx = x + T * 0.55;
     const tw = w - T * 1.1;
-    if (W.tvId === it.id) {
+    if (W.tvId === it.uid) {
       const hue = (W.time * 60) % 360;
       g.fillStyle = `hsla(${hue},90%,70%,0.45)`;
       g.beginPath(); g.ellipse(x + w / 2, y - T * 0.9, tw * 0.75, T * 0.6, 0, 0, Math.PI * 2); g.fill();
@@ -212,7 +212,7 @@ const DRAW = {
     paint(g, '#37474f', T);
     rr(g, tx + T * 0.15, y - T * 1.05, tw - T * 0.3, T * 0.12, T * 0.05);
     paint(g, '#546e7a', T, false);
-    g.fillStyle = W.tvId === it.id ? '#69f0ae' : '#b0bec5';
+    g.fillStyle = W.tvId === it.uid ? '#69f0ae' : '#b0bec5';
     g.beginPath(); g.arc(tx + tw - T * 0.15, y - T * 0.38, T * 0.05, 0, Math.PI * 2); g.fill();
   },
 
@@ -247,11 +247,11 @@ const DRAW = {
     const top = y + T * 0.1 - T * 0.75;
     for (const [dx, dy] of [[0.3, 0.25], [0.65, 0.25], [0.3, 0.6], [0.65, 0.6]]) {
       g.beginPath(); g.arc(x + T * dx, top + T * dy, T * 0.11, 0, Math.PI * 2);
-      paint(g, W.useId === it.id ? '#ff7043' : '#455a64', T, false);
+      paint(g, W.useId === it.uid ? '#ff7043' : '#455a64', T, false);
     }
     g.fillStyle = '#263238';
     rr(g, x + T * 0.2, y + T * 0.9 - T * 0.5, T * 0.6, T * 0.3, T * 0.05); g.fill();
-    if (W.useId === it.id) {
+    if (W.useId === it.uid) {
       box(g, x + T * 0.18, top + T * 0.45, T * 0.6, T * 0.35, T * 0.3, '#b0bec5', T, 0.15);
       g.fillStyle = 'rgba(255,255,255,0.7)';
       for (let i = 0; i < 3; i++) {
@@ -270,7 +270,7 @@ const DRAW = {
     paint(g, '#cfd8dc', T);
     g.fillStyle = '#78909c';
     g.fillRect(x + T * 0.46, top + T * 0.02, T * 0.08, T * 0.22);
-    if (W.useId === it.id) {
+    if (W.useId === it.uid) {
       g.fillStyle = 'rgba(79,195,247,0.8)';
       g.fillRect(x + T * 0.48, top + T * 0.22, T * 0.04, T * 0.25);
     }
@@ -282,7 +282,7 @@ const DRAW = {
     for (const lx of [x + T * 0.2, x + w - T * 0.3]) g.fillRect(lx, y + T * 0.2, T * 0.1, T * 0.65);
     box(g, x + T * 0.05, y + T * 0.15, w - T * 0.1, T * 0.7, T * 0.12, '#d7a86e', T, 0.1);
     const top = y + T * 0.15 - T * 0.12;
-    if (W.plate && W.plate.id === it.id) {
+    if (W.plate && W.plate.id === it.uid) {
       g.beginPath(); g.ellipse(x + T * 0.5, top + T * 0.35, T * 0.3, T * 0.2, 0, 0, Math.PI * 2);
       paint(g, '#ffffff', T);
       emoji(g, W.plate.food, x + T * 0.5, top + T * 0.3, T * 0.38);
@@ -308,7 +308,7 @@ const DRAW = {
     box(g, x + T * 0.05, y + T * 0.05, w - T * 0.1, T * 0.8, T * 0.12, '#bcaaa4', T, 0.08);
     const top = y + T * 0.05 - T * 0.12;
     // ordenador de espaldas
-    if (W.useId === it.id) {
+    if (W.useId === it.uid) {
       const hue = (W.time * 90) % 360;
       g.fillStyle = `hsla(${hue},90%,70%,0.4)`;
       g.beginPath(); g.ellipse(x + w * 0.42, top - T * 0.2, T * 0.75, T * 0.45, 0, 0, Math.PI * 2); g.fill();
@@ -380,7 +380,7 @@ Object.assign(DRAW, {
     paint(g, '#b3e5fc', T, false);
     g.fillStyle = '#90a4ae';
     g.fillRect(x + T * 0.15, top - T * 0.1, T * 0.08, T * 0.25);
-    if (W.hideId === it.id) {
+    if (W.hideId === it.uid) {
       W.drawHead(g, x + T * 0.65, top + T * 0.25, T * 0.3, false);
       g.fillStyle = 'rgba(255,255,255,0.95)';
       for (let i = 0; i < 7; i++) {
@@ -407,7 +407,7 @@ Object.assign(DRAW, {
     g.stroke();
     rr(g, x + T * 0.12, y - T * 0.85, T * 0.76, T * 0.8, T * 0.04);
     paint(g, '#ffffff', T);
-    const k = W.useId === it.id ? Math.floor(W.time * 2) : 3;
+    const k = W.useId === it.uid ? Math.floor(W.time * 2) : 3;
     const blobs = [['#ef5350', 0.3, -0.6], ['#42a5f5', 0.6, -0.45], ['#ffca28', 0.4, -0.3], ['#66bb6a', 0.65, -0.7]];
     blobs.slice(0, 1 + (k % 4)).forEach(([c, bx, by]) => { g.fillStyle = c; g.beginPath(); g.arc(x + T * bx, y + T * by, T * 0.1, 0, Math.PI * 2); g.fill(); });
     emoji(g, '🎨', x + T * 0.75, y + T * 0.55, T * 0.35);
@@ -472,6 +472,23 @@ Object.assign(DRAW, {
     g.beginPath(); g.ellipse(x + T, y + T * 1.6, T * 0.9, T * 0.25, 0, 0, Math.PI * 2); g.fill();
     emoji(g, '🛝', x + T, y + T * 1.85, T * 2.1);
   },
+  wardrobe(g, x, y, T, it, W) {
+    const c = it.color || '#bc8f6a';
+    box(g, x + T * 0.06, y + T * 0.15, T * 0.88, T * 0.75, T * 1.75, c, T, 0.06);
+    const top = y + T * 0.9 - T * 1.75;
+    g.strokeStyle = shade(c, 0.6);
+    g.lineWidth = Math.max(1, T * 0.04);
+    g.beginPath(); g.moveTo(x + T * 0.5, top + T * 0.1); g.lineTo(x + T * 0.5, y + T * 0.82); g.stroke();
+    // espejo
+    rr(g, x + T * 0.14, top + T * 0.15, T * 0.3, T * 0.8, T * 0.12);
+    g.fillStyle = W.useId === it.uid ? '#e1f5fe' : '#b3e5fc'; g.fill();
+    g.strokeStyle = '#ffd54f'; g.lineWidth = T * 0.05; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    g.fillRect(x + T * 0.2, top + T * 0.25, T * 0.05, T * 0.4);
+    g.fillStyle = '#ffd54f';
+    for (const hx of [0.44, 0.56]) { g.beginPath(); g.arc(x + T * hx, top + T * 1.0, T * 0.04, 0, Math.PI * 2); g.fill(); }
+    emoji(g, '👗', x + T * 0.72, top + T * 0.55, T * 0.3);
+  },
   doghouse(g, x, y, T) {
     box(g, x + T * 0.1, y + T * 0.2, T * 0.8, T * 0.7, T * 0.6, '#ffb74d', T, 0.05);
     g.beginPath(); g.moveTo(x + T * 0.02, y + T * 0.9 - T * 0.6); g.lineTo(x + T * 0.5, y - T * 0.65); g.lineTo(x + T * 0.98, y + T * 0.9 - T * 0.6); g.closePath();
@@ -489,6 +506,7 @@ export const TYPES = {
   nightstand: { name: 'Mesilla con lámpara', emoji: '💡', cat: 'dormir', price: 60, w: 1, h: 1, tall: 1.3, draw: DRAW.nightstand, acts: ['lights'], light: true },
   floorlamp: { name: 'Lámpara de pie', emoji: '💡', cat: 'salon', price: 80, w: 1, h: 1, tall: 1.4, draw: DRAW.floorlamp, acts: ['lights'], light: true },
   bookshelf: { name: 'Estantería', emoji: '📚', cat: 'salon', price: 150, w: 2, h: 1, tall: 1.8, draw: DRAW.bookshelf, acts: ['read'] },
+  wardrobe: { name: 'Armario', emoji: '👗', cat: 'dormir', price: 200, w: 1, h: 1, tall: 1.8, draw: DRAW.wardrobe, acts: ['dress'], colors: ['#bc8f6a', '#f8bbd0', '#90caf9', '#ffffff'] },
   sofa: { name: 'Sofá', emoji: '🛋️', cat: 'salon', price: 300, w: 3, h: 1, tall: 0.8, draw: DRAW.sofa, use: { dx: 1, dy: 0.3, pose: 'sit', sort: 1.05 }, acts: ['tv', 'rest', 'read'], colors: ['#4db6ac', '#ef5350', '#7e57c2', '#ffb74d'] },
   armchair: { name: 'Sillón', emoji: '💺', cat: 'salon', price: 120, w: 1, h: 1, tall: 0.7, draw: DRAW.armchair, use: { dx: 0, dy: 0.3, pose: 'sit', sort: 1.05 }, acts: ['rest', 'read'], colors: ['#ffb74d', '#4fc3f7', '#f06292'] },
   tv: { name: 'Tele', emoji: '📺', cat: 'salon', price: 350, w: 3, h: 1, tall: 1.2, draw: DRAW.tv, acts: ['tv'] },
@@ -588,14 +606,14 @@ export const HOUSES = [
     id: 'studio', name: 'Estudio', emoji: '🏠', price: 0, map: STUDIO_MAP, wall: '#ffe0b2', carpet: '#f8bbd0',
     windows: [8.6], clock: 2.2, pic: 5.3,
     items: [I('bed', 1, 1, '#7986cb'), I('nightstand', 3, 1), I('bookshelf', 4, 1), I('sofa', 6, 1, '#4db6ac'), I('plant', 9, 1), I('shower', 10, 1),
-      I('tv', 6, 3), I('rug', 3, 4, '#f48fb1'), I('fridge', 11, 4), I('stove', 11, 5), I('sink', 11, 6), I('dining', 7, 4), I('desk', 1, 6)],
+      I('tv', 6, 3), I('rug', 3, 4, '#f48fb1'), I('fridge', 11, 4), I('stove', 11, 5), I('sink', 11, 6), I('dining', 7, 4), I('desk', 1, 6), I('wardrobe', 11, 8)],
   },
   {
     id: 'casita', name: 'Casita', emoji: '🏡', price: 500, map: CASITA_MAP, wall: '#e1f5fe', carpet: '#d1c4e9',
     windows: [9.2], clock: 2.6, pic: 4.6,
     items: [I('bed', 1, 1, '#81c784'), I('nightstand', 3, 1), I('bookshelf', 4, 1), I('rug', 2, 5, '#ffcc80'), I('desk', 1, 7), I('toybox', 5, 9),
       I('shower', 13, 1), I('sink', 12, 1), I('plant', 7, 1), I('sofa', 8, 1, '#7e57c2'), I('tv', 8, 3), I('armchair', 9, 9, '#ffb74d'),
-      I('fridge', 14, 5), I('stove', 14, 6), I('sink', 14, 7), I('dining', 11, 6), I('floorlamp', 7, 9), I('flowers', 13, 9)],
+      I('fridge', 14, 5), I('stove', 14, 6), I('sink', 14, 7), I('dining', 11, 6), I('floorlamp', 7, 9), I('flowers', 13, 9), I('wardrobe', 5, 4, '#f8bbd0')],
   },
   {
     id: 'garden', name: 'Casa con jardín', emoji: '🌳', price: 1500, map: GARDEN_MAP, wall: '#fff9c4', carpet: '#c8e6c9',
@@ -603,12 +621,12 @@ export const HOUSES = [
     items: [I('bed', 1, 1, '#ffb74d'), I('nightstand', 3, 1), I('bookshelf', 4, 1), I('rug', 3, 4, '#81d4fa'), I('desk', 1, 6),
       I('shower', 14, 1), I('sink', 16, 1), I('plant', 7, 1), I('sofa', 8, 1, '#ef5350'), I('bigplant', 12, 1), I('tv', 8, 3),
       I('fridge', 16, 5), I('stove', 16, 6), I('sink', 16, 7), I('dining', 13, 5), I('floorlamp', 7, 7), I('easel', 11, 7),
-      I('trampoline', 2, 9), I('flowerbed', 5, 9), I('tree', 1, 9), I('tree', 16, 9), I('slide', 12, 9), I('flowers', 8, 11)],
+      I('trampoline', 2, 9), I('flowerbed', 5, 9), I('wardrobe', 1, 5, '#90caf9'), I('tree', 1, 9), I('tree', 16, 9), I('slide', 12, 9), I('flowers', 8, 11)],
   },
   {
     id: 'mansion', name: 'Mansión', emoji: '🏰', price: 5000, map: MANSION_MAP, wall: '#f3e5f5', carpet: '#f8bbd0',
     windows: [9.2, 12.0], clock: 2.6, pic: 5.0,
-    items: [I('bedroyal', 1, 1, '#f48fb1'), I('nightstand', 3, 1), I('bookshelf', 4, 1), I('rug', 4, 2, '#ce93d8'),
+    items: [I('bedroyal', 1, 1, '#f48fb1'), I('nightstand', 3, 1), I('bookshelf', 4, 1), I('wardrobe', 6, 1, '#ffffff'), I('rug', 4, 2, '#ce93d8'),
       I('toybox', 1, 6), I('easel', 2, 6), I('piano', 4, 6), I('rug', 3, 8, '#ffcc80'), I('trampoline', 1, 9),
       I('plant', 8, 1), I('sofa', 9, 1, '#7e57c2'), I('bigplant', 13, 1), I('tv', 9, 3), I('armchair', 8, 4, '#f06292'), I('aquarium', 12, 6), I('desk', 10, 9), I('floorlamp', 13, 10),
       I('bathtub', 15, 1), I('sink', 18, 1), I('shower', 17, 3),
@@ -684,8 +702,9 @@ export function drawRoom(g, T, house, W) {
     const ww = T * 1.3;
     const wh = T * 0.95;
     const sky = g.createLinearGradient(0, wy, 0, wy + wh);
-    sky.addColorStop(0, night ? '#1a237e' : '#81d4fa');
-    sky.addColorStop(1, night ? '#3949ab' : '#e1f5fe');
+    const wet = W.weather === 'rain' || W.weather === 'snow';
+    sky.addColorStop(0, night ? '#1a237e' : wet ? '#90a4ae' : '#81d4fa');
+    sky.addColorStop(1, night ? '#3949ab' : wet ? '#cfd8dc' : '#e1f5fe');
     rr(g, wx, wy, ww, wh, T * 0.1);
     g.fillStyle = sky;
     g.fill();
@@ -694,8 +713,25 @@ export function drawRoom(g, T, house, W) {
     g.stroke();
     g.lineWidth = T * 0.06;
     g.beginPath(); g.moveTo(wx + ww / 2, wy); g.lineTo(wx + ww / 2, wy + wh); g.moveTo(wx, wy + wh / 2); g.lineTo(wx + ww, wy + wh / 2); g.stroke();
-    emoji(g, night ? '🌙' : '☀️', wx + ww * 0.27, wy + wh * 0.28, T * 0.32);
-    emoji(g, night ? '⭐' : '☁️', wx + ww * 0.72, wy + wh * 0.72, T * (night ? 0.2 : 0.3));
+    if (W.weather === 'rain' || W.weather === 'snow') {
+      g.save();
+      rr(g, wx, wy, ww, wh, T * 0.1);
+      g.clip();
+      emoji(g, '☁️', wx + ww * 0.3, wy + wh * 0.25, T * 0.4);
+      emoji(g, '☁️', wx + ww * 0.75, wy + wh * 0.2, T * 0.35);
+      g.fillStyle = g.strokeStyle = W.weather === 'rain' ? 'rgba(66,165,245,0.8)' : '#ffffff';
+      g.lineWidth = Math.max(1, T * 0.025);
+      for (let i = 0; i < 10; i++) {
+        const px = wx + ((i * 0.37 * ww + W.time * (W.weather === 'rain' ? 0 : 6)) % ww);
+        const py = wy + ((i * 0.61 * wh + W.time * (W.weather === 'rain' ? 60 : 10)) % wh);
+        if (W.weather === 'rain') { g.beginPath(); g.moveTo(px, py); g.lineTo(px - T * 0.03, py + T * 0.12); g.stroke(); }
+        else { g.beginPath(); g.arc(px, py, T * 0.035, 0, Math.PI * 2); g.fill(); }
+      }
+      g.restore();
+    } else {
+      emoji(g, night ? '🌙' : '☀️', wx + ww * 0.27, wy + wh * 0.28, T * 0.32);
+      emoji(g, night ? '⭐' : '☁️', wx + ww * 0.72, wy + wh * 0.72, T * (night ? 0.2 : 0.3));
+    }
   }
   // reloj
   const cx = house.clock * T;

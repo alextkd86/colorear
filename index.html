@@ -124,7 +124,7 @@
         <button class="big-btn primary lc-go" id="lc-go">🏡 ¡A vivir!</button>
       </header>
       <div class="cr-body">
-        <div class="cr-stage"><div class="cr-preview lc-preview"><canvas id="lc-canvas" width="480" height="480"></canvas></div></div>
+        <div class="cr-stage"><div class="cr-preview lc-preview"><canvas id="lc-canvas" width="600" height="600"></canvas><button id="lc-turn" class="lc-turn" aria-label="Girar">🔄</button></div></div>
         <div class="cr-controls">
           <div id="lc-tabs" class="cr-tabs"></div>
           <div id="lc-options" class="cr-options"></div>
@@ -141,9 +141,14 @@
         <button class="icon-btn" id="life-music" aria-label="Música">🎵</button>
         <button class="icon-btn sound-btn" aria-label="Sonido">🔊</button>
       </header>
+      <div id="life-mini" class="life-mini" hidden></div>
       <div id="life-body" class="life-body">
         <div id="life-stage" class="life-stage">
           <canvas id="life-canvas"></canvas>
+          <button id="life-zoom" class="life-zoom" aria-label="Acercar o alejar">🔍</button>
+          <button id="life-missions" class="life-missions" aria-label="Misiones">🎯</button>
+          <button id="life-photo" class="life-photo" aria-label="Hacer una foto">📸</button>
+          <div id="life-flash" class="life-flash" hidden></div>
           <div id="life-menu" class="life-menu" hidden></div>
           <div id="life-toast" class="life-toast" hidden></div>
           <div id="life-tut" class="life-tut" hidden>
