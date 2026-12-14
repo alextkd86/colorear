@@ -497,6 +497,201 @@ Object.assign(DRAW, {
   },
 });
 
+
+// ---------- muebles nuevos: Navidad, castillo y casa del árbol ----------
+const XCOLS = ['#ff5252', '#ffd740', '#40c4ff', '#69f0ae', '#ff80ab'];
+function bulbs(g, T, pts, W, r = 0.055) {
+  pts.forEach(([px, py], i) => {
+    const lit = (Math.floor(W.time * 2.5) + i) % 3 !== 0;
+    const c = XCOLS[i % XCOLS.length];
+    if (lit) { g.fillStyle = c + '55'; g.beginPath(); g.arc(px, py, T * r * 2.2, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = lit ? c : shade(c, 0.55);
+    g.beginPath(); g.arc(px, py, T * r, 0, Math.PI * 2); g.fill();
+  });
+}
+
+Object.assign(DRAW, {
+  xmastree(g, x, y, T, it, W) {
+    const cx = x + T * 0.5;
+    box(g, x + T * 0.32, y + T * 0.55, T * 0.36, T * 0.3, T * 0.28, '#c62828', T, 0.08);
+    const base = y + T * 0.55 - T * 0.2;
+    const tiers = [[0.62, 0, 0.78], [0.5, 0.5, 0.72], [0.36, 0.98, 0.64]];
+    const pts = [];
+    for (const [hw, up, h] of tiers) {
+      g.beginPath();
+      g.moveTo(cx - T * hw, base - T * up);
+      g.quadraticCurveTo(cx, base - T * up + T * 0.16, cx + T * hw, base - T * up);
+      g.lineTo(cx + T * 0.04, base - T * (up + h));
+      g.lineTo(cx - T * 0.04, base - T * (up + h));
+      g.closePath();
+      paint(g, '#2e7d32', T);
+      g.fillStyle = 'rgba(255,255,255,0.12)';
+      g.beginPath(); g.moveTo(cx - T * 0.02, base - T * (up + h) + T * 0.05); g.lineTo(cx - T * hw * 0.6, base - T * up - T * 0.02); g.lineTo(cx - T * hw * 0.2, base - T * up); g.closePath(); g.fill();
+      for (let i = 0; i < 4; i++) {
+        const k = (i + 0.5) / 4;
+        pts.push([cx - T * hw * 0.85 + T * hw * 1.7 * k, base - T * up + T * 0.05 - Math.sin(k * Math.PI) * T * 0.06 - T * 0.06]);
+      }
+    }
+    // espumillón
+    g.strokeStyle = '#ffd54f'; g.lineWidth = Math.max(1, T * 0.035);
+    g.beginPath(); g.moveTo(cx - T * 0.45, base - T * 0.32); g.quadraticCurveTo(cx, base - T * 0.18, cx + T * 0.4, base - T * 0.55); g.stroke();
+    g.beginPath(); g.moveTo(cx - T * 0.32, base - T * 0.85); g.quadraticCurveTo(cx, base - T * 0.72, cx + T * 0.28, base - T * 1.05); g.stroke();
+    bulbs(g, T, pts, W);
+    // estrella
+    const sy = base - T * 1.66;
+    const tw = 1 + Math.sin(W.time * 4) * 0.08;
+    g.save(); g.translate(cx, sy); g.scale(tw, tw);
+    g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5; const r = T * (i % 2 ? 0.09 : 0.21); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); paint(g, '#ffd740', T);
+    g.restore();
+    if (W.xmasGifts) {
+      emoji(g, '🎁', x + T * 0.12, y + T * 0.72, T * 0.42);
+      emoji(g, '🎁', x + T * 0.9, y + T * 0.78, T * 0.36);
+      emoji(g, '🎁', x + T * 0.52, y + T * 0.95, T * 0.32);
+    }
+  },
+  snowman(g, x, y, T) {
+    const cx = x + T * 0.5;
+    const balls = [[y + T * 0.45, 0.36], [y - T * 0.12, 0.27], [y - T * 0.56, 0.2]];
+    for (const [by, r] of balls) { g.beginPath(); g.arc(cx, by, T * r, 0, Math.PI * 2); paint(g, '#ffffff', T); }
+    g.fillStyle = '#263238';
+    for (const by of [y - T * 0.2, y - T * 0.05, y + T * 0.35]) { g.beginPath(); g.arc(cx, by, T * 0.035, 0, Math.PI * 2); g.fill(); }
+    for (const dx of [-0.07, 0.07]) { g.beginPath(); g.arc(cx + T * dx, y - T * 0.6, T * 0.028, 0, Math.PI * 2); g.fill(); }
+    g.beginPath(); g.moveTo(cx, y - T * 0.54); g.lineTo(cx + T * 0.2, y - T * 0.5); g.lineTo(cx, y - T * 0.49); g.closePath(); g.fillStyle = '#ff9800'; g.fill();
+    rr(g, cx - T * 0.22, y - T * 0.36, T * 0.44, T * 0.09, T * 0.04); paint(g, '#e53935', T, false);
+    g.fillStyle = '#e53935'; g.fillRect(cx + T * 0.08, y - T * 0.32, T * 0.08, T * 0.2);
+    rr(g, cx - T * 0.2, y - T * 0.76, T * 0.4, T * 0.05, T * 0.02); paint(g, '#212121', T, false);
+    rr(g, cx - T * 0.13, y - T * 0.98, T * 0.26, T * 0.24, T * 0.03); paint(g, '#212121', T, false);
+    g.strokeStyle = '#6d4c41'; g.lineWidth = T * 0.04;
+    g.beginPath(); g.moveTo(cx - T * 0.25, y - T * 0.12); g.lineTo(cx - T * 0.5, y - T * 0.3); g.moveTo(cx + T * 0.25, y - T * 0.12); g.lineTo(cx + T * 0.5, y - T * 0.32); g.stroke();
+  },
+  fireplace(g, x, y, T, it, W) {
+    const w = 2 * T;
+    box(g, x + T * 0.05, y + T * 0.25, w - T * 0.1, T * 0.65, T * 1.3, '#bf6b5c', T, 0.05);
+    const top = y + T * 0.9 - T * 1.3;
+    // ladrillos
+    g.strokeStyle = 'rgba(80,30,20,0.35)'; g.lineWidth = Math.max(1, T * 0.02);
+    g.beginPath();
+    for (let r = 1; r < 6; r++) { const ly = top + r * T * 0.22; g.moveTo(x + T * 0.07, ly); g.lineTo(x + w - T * 0.07, ly); }
+    for (let r = 0; r < 6; r++) for (let k = 0; k < 5; k++) { const lx = x + T * (0.25 + k * 0.4 + (r % 2) * 0.2); g.moveTo(lx, top + r * T * 0.22); g.lineTo(lx, top + (r + 1) * T * 0.22); }
+    g.stroke();
+    rr(g, x + T * 0.45, y + T * 0.12, T * 1.1, T * 0.78, T * 0.35); paint(g, '#3e2723', T);
+    // fuego
+    const f = W.time * 6;
+    for (const [dx, s, c] of [[-0.22, 0.8, '#ff7043'], [0.2, 0.85, '#ff7043'], [0, 1, '#ffb300'], [0, 0.55, '#fff176']]) {
+      const hh = T * 0.5 * s * (1 + Math.sin(f + dx * 9) * 0.12);
+      const fx = x + T + dx * T;
+      const fy = y + T * 0.82;
+      g.beginPath(); g.moveTo(fx - T * 0.16 * s, fy); g.quadraticCurveTo(fx - T * 0.18 * s, fy - hh * 0.6, fx + Math.sin(f) * T * 0.03, fy - hh); g.quadraticCurveTo(fx + T * 0.18 * s, fy - hh * 0.6, fx + T * 0.16 * s, fy); g.closePath();
+      g.fillStyle = c; g.fill();
+    }
+    g.fillStyle = '#5d4037'; g.fillRect(x + T * 0.65, y + T * 0.8, T * 0.7, T * 0.08);
+    rr(g, x - T * 0.02, top - T * 0.08, w + T * 0.04, T * 0.14, T * 0.04); paint(g, '#795548', T);
+    if (W.xmas) {
+      for (const [sx, c] of [[0.45, '#e53935'], [1.55, '#43a047']]) {
+        const bx = x + T * sx;
+        const by = top + T * 0.06;
+        g.beginPath(); g.moveTo(bx - T * 0.1, by); g.lineTo(bx - T * 0.1, by + T * 0.3); g.quadraticCurveTo(bx - T * 0.1, by + T * 0.42, bx + T * 0.08, by + T * 0.42); g.lineTo(bx + T * 0.16, by + T * 0.38); g.lineTo(bx + T * 0.1, by + T * 0.26); g.lineTo(bx + T * 0.1, by); g.closePath();
+        paint(g, c, T);
+        rr(g, bx - T * 0.13, by - T * 0.02, T * 0.26, T * 0.09, T * 0.03); paint(g, '#ffffff', T, false);
+      }
+    } else emoji(g, '🕰️', x + T, top - T * 0.25, T * 0.35);
+  },
+  teddy(g, x, y, T) {
+    emoji(g, '🧸', x + T * 0.5, y + T * 0.15, T * 1.25);
+  },
+  rockinghorse(g, x, y, T, it, W) {
+    const rock = W.useId === it.uid ? Math.sin(W.time * 5) * 0.18 : 0;
+    g.save();
+    g.translate(x + T * 0.5, y + T * 0.75);
+    g.rotate(rock);
+    g.strokeStyle = '#8d6e63'; g.lineWidth = T * 0.09; g.lineCap = 'round';
+    g.beginPath(); g.arc(0, -T * 0.9, T * 0.95, Math.PI * 0.32, Math.PI * 0.68); g.stroke();
+    g.lineWidth = T * 0.05;
+    g.beginPath(); g.moveTo(-T * 0.22, -T * 0.06); g.lineTo(-T * 0.16, -T * 0.4); g.moveTo(T * 0.22, -T * 0.06); g.lineTo(T * 0.16, -T * 0.4); g.stroke();
+    emoji(g, '🐴', 0, -T * 0.62, T * 0.85);
+    g.restore();
+  },
+  throne(g, x, y, T, it) {
+    const c = it.color || '#c62828';
+    const cx = x + T * 0.5;
+    g.beginPath();
+    g.moveTo(x + T * 0.12, y + T * 0.2); g.lineTo(x + T * 0.12, y - T * 0.9);
+    g.quadraticCurveTo(cx, y - T * 1.55, x + T * 0.88, y - T * 0.9); g.lineTo(x + T * 0.88, y + T * 0.2); g.closePath();
+    paint(g, '#ffca28', T);
+    g.beginPath();
+    g.moveTo(x + T * 0.22, y + T * 0.1); g.lineTo(x + T * 0.22, y - T * 0.82);
+    g.quadraticCurveTo(cx, y - T * 1.35, x + T * 0.78, y - T * 0.82); g.lineTo(x + T * 0.78, y + T * 0.1); g.closePath();
+    paint(g, c, T, false);
+    emoji(g, '👑', cx, y - T * 1.4, T * 0.34);
+    g.fillStyle = '#ffe082';
+    for (const [dx, dy] of [[0.5, -0.9], [0.35, -0.55], [0.65, -0.55]]) { g.beginPath(); g.arc(x + T * dx, y + T * dy, T * 0.035, 0, Math.PI * 2); g.fill(); }
+    box(g, x + T * 0.08, y + T * 0.32, T * 0.84, T * 0.58, T * 0.36, '#ffca28', T, 0.1);
+    rr(g, x + T * 0.14, y - T * 0.05, T * 0.72, T * 0.4, T * 0.14); paint(g, c, T);
+    for (const sx of [x + T * 0.02, x + T * 0.78]) box(g, sx, y + T * 0.12, T * 0.2, T * 0.78, T * 0.5, '#ffb300', T, 0.12);
+  },
+  candelabra(g, x, y, T, it, W) {
+    const cx = x + T * 0.5;
+    g.beginPath(); g.ellipse(cx, y + T * 0.72, T * 0.24, T * 0.09, 0, 0, Math.PI * 2); paint(g, '#ffb300', T);
+    g.fillStyle = '#ffb300';
+    g.fillRect(cx - T * 0.04, y - T * 0.6, T * 0.08, T * 1.32);
+    g.strokeStyle = '#ffb300'; g.lineWidth = T * 0.06;
+    g.beginPath(); g.moveTo(cx - T * 0.3, y - T * 0.9); g.quadraticCurveTo(cx - T * 0.3, y - T * 0.6, cx, y - T * 0.6); g.quadraticCurveTo(cx + T * 0.3, y - T * 0.6, cx + T * 0.3, y - T * 0.9); g.stroke();
+    for (const dx of [-0.3, 0, 0.3]) {
+      const tx = cx + T * dx;
+      const ty = y - T * (dx === 0 ? 1.15 : 0.9);
+      if (dx === 0) { g.fillStyle = '#ffb300'; g.fillRect(cx - T * 0.03, y - T * 0.9, T * 0.06, T * 0.3); }
+      rr(g, tx - T * 0.05, ty - T * 0.22, T * 0.1, T * 0.22, T * 0.02); paint(g, '#fffde7', T, false);
+      if (W.lights) {
+        const fl = 1 + Math.sin(W.time * 9 + dx * 7) * 0.15;
+        g.fillStyle = 'rgba(255,213,79,0.35)'; g.beginPath(); g.arc(tx, ty - T * 0.3, T * 0.16, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#ff9800'; g.beginPath(); g.ellipse(tx, ty - T * 0.29, T * 0.04, T * 0.08 * fl, 0, 0, Math.PI * 2); g.fill();
+      }
+    }
+  },
+  telescope(g, x, y, T) {
+    const cx = x + T * 0.5;
+    g.strokeStyle = '#5d4037'; g.lineWidth = T * 0.05; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx, y - T * 0.25); g.lineTo(cx - T * 0.3, y + T * 0.75); g.moveTo(cx, y - T * 0.25); g.lineTo(cx + T * 0.3, y + T * 0.75); g.moveTo(cx, y - T * 0.25); g.lineTo(cx, y + T * 0.6); g.stroke();
+    g.save(); g.translate(cx, y - T * 0.35); g.rotate(-0.55);
+    rr(g, -T * 0.45, -T * 0.11, T * 0.9, T * 0.22, T * 0.06); paint(g, '#3949ab', T);
+    rr(g, T * 0.38, -T * 0.15, T * 0.16, T * 0.3, T * 0.05); paint(g, '#ffca28', T);
+    rr(g, -T * 0.52, -T * 0.07, T * 0.1, T * 0.14, T * 0.03); paint(g, '#212121', T, false);
+    g.restore();
+  },
+  hammock(g, x, y, T, it) {
+    const c = it.color || '#ef5350';
+    for (const px of [x + T * 0.12, x + T * 1.88]) { g.fillStyle = '#8d6e63'; rr(g, px - T * 0.06, y - T * 0.6, T * 0.12, T * 1.35, T * 0.04); paint(g, '#8d6e63', T); }
+    g.beginPath();
+    g.moveTo(x + T * 0.12, y - T * 0.35);
+    g.quadraticCurveTo(x + T, y + T * 0.65, x + T * 1.88, y - T * 0.35);
+    g.quadraticCurveTo(x + T, y + T * 0.25, x + T * 0.12, y - T * 0.35);
+    g.closePath();
+    paint(g, c, T);
+    g.save(); g.clip();
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    for (let i = 0; i < 6; i++) g.fillRect(x + T * (0.3 + i * 0.28), y - T * 0.5, T * 0.1, T * 1.2);
+    g.restore();
+  },
+  chest(g, x, y, T, it, W) {
+    const open = W.useId === it.uid;
+    box(g, x + T * 0.1, y + T * 0.3, T * 0.8, T * 0.6, T * 0.42, '#8d5524', T, 0.06);
+    const top = y + T * 0.3 - T * 0.42;
+    if (open) {
+      g.fillStyle = 'rgba(255,215,64,0.5)'; g.beginPath(); g.arc(x + T * 0.5, top, T * 0.4, Math.PI, 0); g.fill();
+      emoji(g, '🪙', x + T * 0.35, top - T * 0.05, T * 0.25); emoji(g, '💎', x + T * 0.62, top - T * 0.08, T * 0.25);
+      rr(g, x + T * 0.1, top - T * 0.55, T * 0.8, T * 0.4, T * 0.15); paint(g, '#a0522d', T);
+    } else {
+      g.beginPath(); g.moveTo(x + T * 0.1, top + T * 0.12); g.quadraticCurveTo(x + T * 0.5, top - T * 0.32, x + T * 0.9, top + T * 0.12); g.closePath(); paint(g, '#a0522d', T);
+    }
+    g.fillStyle = '#ffca28';
+    g.fillRect(x + T * 0.22, y + T * 0.3 - T * 0.42, T * 0.06, T * 0.6);
+    g.fillRect(x + T * 0.72, y + T * 0.3 - T * 0.42, T * 0.06, T * 0.6);
+    rr(g, x + T * 0.43, y + T * 0.38, T * 0.14, T * 0.16, T * 0.03); paint(g, '#ffca28', T);
+  },
+});
+
 // ---------- tipos ----------
 // use: sitio del personaje relativo al mueble (dx, dy en casillas), pose y orden de dibujo (sort relativo).
 // hide: el personaje no se dibuja (el mueble dibuja su cabeza: cama, bañera).
@@ -531,6 +726,16 @@ export const TYPES = {
   flowers: { name: 'Maceta de flores', emoji: '🌷', cat: 'decor', price: 40, w: 1, h: 1, tall: 0.9, draw: DRAW.flowers, acts: ['waterplant'] },
   flowerbed: { name: 'Jardinera', emoji: '🌼', cat: 'jardin', price: 50, w: 2, h: 1, tall: 0.6, draw: DRAW.flowerbed, acts: ['waterplant'] },
   tree: { name: 'Árbol', emoji: '🌳', cat: 'jardin', price: 120, w: 1, h: 1, tall: 2.0, draw: DRAW.tree, acts: [] },
+  xmastree: { name: 'Árbol de Navidad', emoji: '🎄', cat: 'decor', price: 150, w: 1, h: 1, tall: 2.0, draw: DRAW.xmastree, acts: ['xmaslook'], season: 'xmas' },
+  snowman: { name: 'Muñeco de nieve', emoji: '⛄', cat: 'jardin', price: 80, w: 1, h: 1, tall: 1.2, draw: DRAW.snowman, acts: ['snowplay'], season: 'xmas' },
+  fireplace: { name: 'Chimenea', emoji: '🔥', cat: 'salon', price: 450, w: 2, h: 1, tall: 1.5, draw: DRAW.fireplace, acts: ['warm'] },
+  teddy: { name: 'Osito gigante', emoji: '🧸', cat: 'diversion', price: 250, w: 1, h: 1, tall: 1.1, draw: DRAW.teddy, acts: ['hug'] },
+  rockinghorse: { name: 'Caballito de balancín', emoji: '🐴', cat: 'diversion', price: 300, w: 1, h: 1, tall: 1.0, draw: DRAW.rockinghorse, acts: ['ride'] },
+  throne: { name: 'Trono', emoji: '👑', cat: 'salon', price: 1200, w: 1, h: 1, tall: 1.6, draw: DRAW.throne, use: { dx: 0, dy: 0.3, pose: 'sit', sort: 1.05 }, acts: ['rest', 'royal'], colors: ['#c62828', '#7b1fa2', '#1565c0', '#ec407a'] },
+  candelabra: { name: 'Candelabro', emoji: '🕯️', cat: 'decor', price: 180, w: 1, h: 1, tall: 1.5, draw: DRAW.candelabra, acts: ['lights'], light: true },
+  telescope: { name: 'Telescopio', emoji: '🔭', cat: 'diversion', price: 500, w: 1, h: 1, tall: 1.0, draw: DRAW.telescope, acts: ['stars'] },
+  hammock: { name: 'Hamaca', emoji: '🏝️', cat: 'jardin', price: 280, w: 2, h: 1, tall: 0.8, draw: DRAW.hammock, use: { dx: 0.5, dy: 0.1, pose: 'sit', sort: 1.05 }, acts: ['hammock'], colors: ['#ef5350', '#42a5f5', '#66bb6a'] },
+  chest: { name: 'Cofre del tesoro', emoji: '💰', cat: 'decor', price: 350, w: 1, h: 1, tall: 0.7, draw: DRAW.chest, acts: ['treasure'] },
 };
 for (const [k, t] of Object.entries(TYPES)) t.id = k;
 
@@ -599,6 +804,38 @@ const MANSION_MAP = [
   'fggggggggpggwwwwwggf',
   'fffffffffEffffffffff',
 ];
+const TREE_MAP = [
+  '##################',
+  '#cccc#.......#,,,#',
+  '#cccc#.......#,,,#',
+  '#ccccD.......D,,,#',
+  '#cccc#.......#####',
+  '#cccc#.......,,,,#',
+  '#cccc#.......,,,,#',
+  '#########D########',
+  'fggggggggpgggggggf',
+  'fggggggggpgggggggf',
+  'fggggggggpgggggggf',
+  'fffffffffEffffffff',
+];
+const CASTLE_MAP = [
+  '######################',
+  '#cccccc#,,,,,,#,,,,,,#',
+  '#cccccc#,,,,,,#,,,,,,#',
+  '#ccccccD,,,,,,D,,,,,,#',
+  '#cccccc#,,,,,,#,,,,,,#',
+  '###D####,,,,,,########',
+  '#cccccc#,,,,,,#......#',
+  '#cccccc#,,,,,,D......#',
+  '#ccccccD,,,,,,#......#',
+  '#cccccc#,,,,,,#......#',
+  '#cccccc#,,,,,,#......#',
+  '##########D###########',
+  'fgggggggggpggggggggggf',
+  'fgggggggggpggwwwwwgggf',
+  'fgggggggggpggwwwwwgggf',
+  'ffffffffffEfffffffffff',
+];
 const I = (type, x, y, color) => ({ type, x, y, ...(color ? { color } : {}) });
 
 export const HOUSES = [
@@ -633,6 +870,26 @@ export const HOUSES = [
       I('fridge', 18, 6), I('stove', 18, 7), I('sink', 18, 8), I('dining', 15, 8),
       I('tree', 1, 12), I('flowerbed', 2, 14), I('slide', 5, 12), I('tree', 18, 12), I('flowers', 10, 14), I('doghouse', 7, 13)],
   },
+  {
+    id: 'treehouse', name: 'Casa del árbol', emoji: '🌲', price: 3000, map: TREE_MAP, wall: '#c8a27a', carpet: '#aed581', theme: 'tree',
+    windows: [8.2, 14.9], clock: 2.4, pic: 10.6,
+    items: [I('bed', 1, 1, '#81c784'), I('nightstand', 3, 1), I('wardrobe', 4, 1, '#bc8f6a'), I('desk', 1, 5), I('toybox', 4, 6, '#aed581'),
+      I('sofa', 7, 1, '#ffb74d'), I('bookshelf', 10, 1), I('bigplant', 12, 1), I('tv', 7, 3), I('telescope', 12, 4), I('rug', 8, 4, '#ffcc80'),
+      I('sink', 14, 1), I('shower', 15, 1),
+      I('sink', 14, 5), I('stove', 15, 5), I('fridge', 16, 5), I('dining', 7, 5),
+      I('tree', 1, 8), I('hammock', 2, 9, '#42a5f5'), I('flowerbed', 5, 8), I('trampoline', 12, 8, '#66bb6a'), I('tree', 16, 8), I('chest', 15, 10), I('flowers', 7, 10)],
+  },
+  {
+    id: 'castle', name: 'Castillo de princesa', emoji: '🏰', price: 10000, map: CASTLE_MAP, wall: '#ede7f6', carpet: '#f8bbd0', theme: 'castle',
+    windows: [10.35, 17.2], clock: 4.6, pic: 2.4,
+    items: [I('bedroyal', 1, 1, '#f48fb1'), I('nightstand', 3, 1), I('wardrobe', 4, 1, '#ffffff'), I('bookshelf', 5, 1), I('candelabra', 1, 4), I('rug', 3, 2, '#ce93d8'),
+      I('candelabra', 8, 1), I('throne', 9, 1, '#c62828'), I('throne', 12, 1, '#7b1fa2'), I('candelabra', 13, 1), I('rug', 9, 2, '#f48fb1'),
+      I('bigplant', 8, 4), I('fireplace', 12, 4), I('sofa', 9, 6, '#ec407a'), I('tv', 9, 8), I('piano', 8, 10), I('aquarium', 12, 10),
+      I('bathtub', 15, 1), I('sink', 17, 1), I('shower', 19, 1), I('flowers', 20, 4),
+      I('fridge', 20, 6), I('stove', 20, 7), I('sink', 20, 8), I('dining', 16, 8), I('chest', 15, 10), I('floorlamp', 15, 6),
+      I('toybox', 1, 6), I('easel', 2, 6), I('teddy', 4, 6), I('telescope', 6, 6), I('rockinghorse', 1, 8), I('trampoline', 1, 9, '#ef5350'), I('desk', 5, 9),
+      I('tree', 1, 12), I('flowerbed', 2, 14), I('slide', 6, 12), I('flowers', 9, 14), I('tree', 20, 12), I('hammock', 18, 14, '#ef5350'), I('doghouse', 12, 14)],
+  },
 ];
 export const houseById = (id) => HOUSES.find((h) => h.id === id) || HOUSES[0];
 
@@ -647,6 +904,74 @@ const FLOOR = {
   p: ['#d7ccc8', '#cfc2bd'],
   E: ['#a5d6a7', '#a5d6a7'],
 };
+
+// número fijo por casilla (para que los detalles no bailen)
+const hash = (x, y, k = 0) => {
+  let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+// Texturas del suelo: tablas de madera, juntas de baldosa, hierba, piedras...
+function floorDetail(g, T, c, x, y, house) {
+  const X = x * T;
+  const Y = y * T;
+  if (c === '.' || c === 'D') {
+    g.strokeStyle = 'rgba(120,80,40,0.22)';
+    g.lineWidth = Math.max(0.6, T * 0.025);
+    g.beginPath();
+    for (let i = 1; i < 3; i++) { g.moveTo(X, Y + (T * i) / 3); g.lineTo(X + T, Y + (T * i) / 3); }
+    for (let i = 0; i < 3; i++) {
+      const jx = X + T * ((i % 2 ? 0.35 : 0.8) + (y % 2) * 0.1);
+      g.moveTo(jx, Y + (T * i) / 3); g.lineTo(jx, Y + (T * (i + 1)) / 3);
+    }
+    g.stroke();
+    if (hash(x, y) < 0.35) {
+      g.fillStyle = 'rgba(120,80,40,0.14)';
+      g.beginPath(); g.ellipse(X + T * (0.2 + hash(x, y, 1) * 0.6), Y + T * (0.17 + Math.floor(hash(x, y, 2) * 3) / 3), T * 0.05, T * 0.025, 0, 0, Math.PI * 2); g.fill();
+    }
+  } else if (c === ',') {
+    g.strokeStyle = 'rgba(120,144,156,0.28)';
+    g.lineWidth = Math.max(0.6, T * 0.025);
+    g.strokeRect(X + 0.5, Y + 0.5, T - 1, T - 1);
+    g.fillStyle = 'rgba(255,255,255,0.45)';
+    g.beginPath(); g.moveTo(X + T * 0.12, Y + T * 0.12); g.lineTo(X + T * 0.4, Y + T * 0.12); g.lineTo(X + T * 0.12, Y + T * 0.4); g.closePath(); g.fill();
+  } else if (c === 'c') {
+    g.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(X + T * hash(x, y, i), Y + T * hash(x, y, i + 5), T * 0.03, 0, Math.PI * 2); g.fill(); }
+  } else if (c === 'g') {
+    g.strokeStyle = 'rgba(56,142,60,0.55)';
+    g.lineWidth = Math.max(0.6, T * 0.03);
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const bx = X + T * (0.15 + hash(x, y, i) * 0.7);
+      const by = Y + T * (0.3 + hash(x, y, i + 3) * 0.6);
+      g.moveTo(bx - T * 0.05, by); g.lineTo(bx - T * 0.08, by - T * 0.12);
+      g.moveTo(bx, by); g.lineTo(bx, by - T * 0.15);
+      g.moveTo(bx + T * 0.05, by); g.lineTo(bx + T * 0.08, by - T * 0.12);
+    }
+    g.stroke();
+    if (hash(x, y, 9) < 0.12) emoji(g, hash(x, y, 10) < 0.5 ? '🌼' : '🌸', X + T * 0.5, Y + T * 0.5, T * 0.28);
+  } else if (c === 'p') {
+    g.fillStyle = '#bcaaa4';
+    g.strokeStyle = 'rgba(93,64,55,0.35)';
+    g.lineWidth = Math.max(0.6, T * 0.02);
+    g.beginPath(); g.ellipse(X + T * 0.5, Y + T * 0.5, T * 0.36, T * 0.28, hash(x, y) - 0.5, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+}
+
+// Sombra suave debajo de un mueble.
+export function furnitureShadow(g, T, it, t) {
+  if (t.flat || t.noShadow) return;
+  const x = it.x * T;
+  const y = it.y * T;
+  const w = t.w * T;
+  const d = t.h * T;
+  g.fillStyle = 'rgba(40,25,20,0.13)';
+  rr(g, x + T * 0.06, y + T * 0.16, w - T * 0.02, d - T * 0.08, T * 0.25);
+  g.fill();
+}
 
 // Suelo, piscina y pared del fondo.
 export function drawRoom(g, T, house, W) {
@@ -668,9 +993,32 @@ export function drawRoom(g, T, house, W) {
         continue;
       } else g.fillStyle = (FLOOR[c] || FLOOR['.'])[(x + y) % 2];
       g.fillRect(x * T, y * T, T + 0.5, T + 0.5);
+      floorDetail(g, T, c, x, y, house);
       if (c === 'E') emoji(g, '🚪', x * T + T * 0.5, y * T + T * 0.55, T * 0.5);
     }
   }
+  // luz que entra por las ventanas (de día)
+  if (W.darkness < 0.3 && W.weather !== 'rain' && W.weather !== 'snow') {
+    const a = 0.22 * (1 - W.darkness / 0.3);
+    for (const wxT of house.windows) {
+      const x0 = wxT * T;
+      const ww = T * 1.3;
+      const gr = g.createLinearGradient(0, T, 0, T * 4.2);
+      gr.addColorStop(0, `rgba(255,248,214,${a})`);
+      gr.addColorStop(1, 'rgba(255,248,214,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(x0 + T * 0.05, T); g.lineTo(x0 + ww - T * 0.05, T);
+      g.lineTo(x0 + ww + T * 0.9, T * 4.2); g.lineTo(x0 + T * 0.6, T * 4.2);
+      g.closePath(); g.fill();
+    }
+  }
+  // sombra suave al pie de la pared del fondo
+  const sh = g.createLinearGradient(0, T, 0, T * 1.35);
+  sh.addColorStop(0, 'rgba(60,40,30,0.16)');
+  sh.addColorStop(1, 'rgba(60,40,30,0)');
+  g.fillStyle = sh;
+  g.fillRect(0, T, map[0].length * T, T * 0.35);
   // borde de la piscina
   g.strokeStyle = '#e0e0e0';
   g.lineWidth = T * 0.12;
@@ -687,14 +1035,53 @@ export function drawRoom(g, T, house, W) {
   // pared del fondo
   const cols = map[0].length;
   const wallH = W.wallH;
+  const theme = house.theme;
+  const wy0 = T - wallH;
   g.fillStyle = house.wall;
-  g.fillRect(0, T - wallH, cols * T, wallH);
-  g.fillStyle = 'rgba(255,255,255,0.35)';
-  for (let x = 0; x < cols * 2; x++) if (x % 2) g.fillRect(x * T * 0.5, T - wallH, T * 0.5, wallH);
-  g.fillStyle = '#a1887f';
+  g.fillRect(0, wy0, cols * T, wallH);
+  if (theme === 'castle') {
+    // piedras
+    const bh = T * 0.34;
+    g.strokeStyle = 'rgba(110,90,140,0.25)';
+    g.lineWidth = Math.max(1, T * 0.025);
+    g.beginPath();
+    for (let r = 0; r * bh < wallH; r++) {
+      const ly = wy0 + r * bh;
+      g.moveTo(0, ly); g.lineTo(cols * T, ly);
+      for (let k = (r % 2) * 0.35; k < cols; k += 0.7) { g.moveTo(k * T, ly); g.lineTo(k * T, Math.min(T, ly + bh)); }
+    }
+    g.stroke();
+  } else if (theme === 'tree') {
+    // tablas de madera
+    const bh = T * 0.28;
+    for (let r = 0; r * bh < wallH; r++) {
+      g.fillStyle = r % 2 ? 'rgba(255,255,255,0.12)' : 'rgba(90,60,30,0.08)';
+      g.fillRect(0, wy0 + r * bh, cols * T, bh);
+    }
+    g.strokeStyle = 'rgba(90,60,30,0.3)';
+    g.lineWidth = Math.max(1, T * 0.025);
+    g.beginPath();
+    for (let r = 1; r * bh < wallH; r++) { g.moveTo(0, wy0 + r * bh); g.lineTo(cols * T, wy0 + r * bh); }
+    g.stroke();
+  } else {
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let x = 0; x < cols * 2; x++) if (x % 2) g.fillRect(x * T * 0.5, wy0, T * 0.5, wallH);
+  }
+  g.fillStyle = theme === 'castle' ? '#9575cd' : '#a1887f';
   g.fillRect(0, T - T * 0.12, cols * T, T * 0.12);
-  g.fillStyle = '#8d6e63';
-  g.fillRect(0, T - wallH - T * 0.12, cols * T, T * 0.14);
+  g.fillStyle = theme === 'castle' ? '#b39ddb' : '#8d6e63';
+  g.fillRect(0, wy0 - T * 0.12, cols * T, T * 0.14);
+  if (theme === 'castle') {
+    // almenas
+    g.fillStyle = '#b39ddb';
+    for (let k = 0; k < cols; k += 0.8) g.fillRect(k * T, wy0 - T * 0.34, T * 0.42, T * 0.24);
+  } else if (theme === 'tree') {
+    // hojas por encima
+    for (let k = 0; k < cols * 2; k++) {
+      g.fillStyle = k % 3 ? '#66bb6a' : '#43a047';
+      g.beginPath(); g.arc(k * T * 0.5 + T * 0.25, wy0 - T * 0.12, T * (0.26 + (k % 2) * 0.06), 0, Math.PI * 2); g.fill();
+    }
+  }
   const night = W.darkness > 0.3;
   for (const wxT of house.windows) {
     const wx = wxT * T;
@@ -750,17 +1137,40 @@ export function drawRoom(g, T, house, W) {
   // cuadro
   rr(g, house.pic * T, T - wallH + T * 0.3, T * 0.9, T * 0.65, T * 0.05);
   paint(g, '#fff8e1', T);
-  emoji(g, '🌈', house.pic * T + T * 0.45, T - wallH + T * 0.63, T * 0.45);
+  emoji(g, theme === 'castle' ? '🦄' : theme === 'tree' ? '🦉' : '🌈', house.pic * T + T * 0.45, T - wallH + T * 0.63, T * 0.45);
+  // banderines del castillo
+  if (theme === 'castle') {
+    const fy = wy0 + T * 0.04;
+    g.strokeStyle = '#7e57c2'; g.lineWidth = Math.max(1, T * 0.02);
+    g.beginPath(); g.moveTo(0, fy); g.lineTo(cols * T, fy); g.stroke();
+    const fc = ['#f48fb1', '#ce93d8', '#ffd54f', '#80deea'];
+    for (let k = 0, i = 0; k < cols; k += 0.55, i++) {
+      g.beginPath(); g.moveTo(k * T, fy); g.lineTo((k + 0.45) * T, fy); g.lineTo((k + 0.225) * T, fy + T * 0.3); g.closePath();
+      g.fillStyle = fc[i % fc.length]; g.fill();
+    }
+  }
+  // guirnalda de Navidad
+  if (W.xmas) {
+    const gy = wy0 + T * (theme === 'castle' ? 0.42 : 0.1);
+    g.strokeStyle = '#2e7d32'; g.lineWidth = T * 0.11; g.lineCap = 'round';
+    g.beginPath();
+    for (let k = 0; k < cols; k += 1.5) { g.moveTo(k * T, gy); g.quadraticCurveTo((k + 0.75) * T, gy + T * 0.32, (k + 1.5) * T, gy); }
+    g.stroke();
+    const pts = [];
+    for (let k = 0; k < cols; k += 0.5) { const f = (k % 1.5) / 1.5; pts.push([k * T, gy + Math.sin(f * Math.PI) * T * 0.24]); }
+    bulbs(g, T, pts, W, 0.05);
+    for (let k = 0.75; k < cols; k += 3) emoji(g, '🎀', k * T, gy + T * 0.2, T * 0.26);
+  }
 }
 
 // Un trozo de pared bajita (o de valla) en la casilla (x, y). Se dibuja ordenado con los muebles.
-export function drawWallTile(g, T, map, x, y) {
+export function drawWallTile(g, T, map, x, y, theme) {
   const c = map[y][x];
   const fence = c === 'f';
   const isW = (dx, dy) => { const k = map[y + dy]?.[x + dx]; return k === (fence ? 'f' : '#'); };
   const th = T * (fence ? 0.18 : 0.42);
-  const hz = T * (fence ? 0.45 : 0.32);
-  const col = fence ? '#ffffff' : '#bcaaa4';
+  const hz = T * (fence ? 0.45 : theme === 'castle' ? 0.4 : 0.32);
+  const col = fence ? (theme === 'tree' ? '#a1887f' : '#ffffff') : theme === 'castle' ? '#c5b8e0' : theme === 'tree' ? '#a1887f' : '#bcaaa4';
   const cx = x * T + T / 2;
   const cy = y * T + T / 2;
   // brazos hacia las paredes vecinas
@@ -769,6 +1179,7 @@ export function drawWallTile(g, T, map, x, y) {
   if (isW(0, -1) && y > 1) box(g, cx - th / 2, y * T, th, T / 2, hz, col, T, 0);
   if (isW(0, 1)) box(g, cx - th / 2, cy, th, T / 2 + 0.5, hz, col, T, 0);
   box(g, cx - th / 2, cy - th / 2, th, th, hz * (fence ? 1.25 : 1), col, T, 0);
+  if (theme === 'castle' && !fence && (x + y) % 2 === 0) box(g, cx - th * 0.35, cy - th * 0.35, th * 0.7, th * 0.7, hz * 1.35, '#d1c4e9', T, 0);
 }
 
 // Casa completa: suelo, paredes y muebles ordenados de atrás a delante. extra = [{ s, d() }] (personaje...).
@@ -779,6 +1190,10 @@ export function drawHouse(g, T, house, items, W, extra = [], opt = {}) {
   for (const it of items) {
     const t = TYPES[it.type];
     if (t.flat) { const p = pos(it); t.draw(g, p.x * T, p.y * T, T, it, W); }
+  }
+  for (const it of items) {
+    const t = TYPES[it.type];
+    if (!t.flat) furnitureShadow(g, T, pos(it), t);
   }
   opt.afterFloor?.();
   const ents = [...extra];
@@ -793,7 +1208,7 @@ export function drawHouse(g, T, house, items, W, extra = [], opt = {}) {
   for (let y = 1; y < map.length; y++) {
     for (let x = 0; x < map[y].length; x++) {
       const c = map[y][x];
-      if (c === '#' || c === 'f') ents.push({ s: y + 0.5, d: () => drawWallTile(g, T, map, x, y) });
+      if (c === '#' || c === 'f') ents.push({ s: y + 0.5, d: () => drawWallTile(g, T, map, x, y, house.theme) });
     }
   }
   ents.sort((a, b) => a.s - b.s);

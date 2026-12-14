@@ -1,5 +1,7 @@
 // Mi Vida: el barrio (sitios para visitar), amigos, mascotas, habilidades, objetivos y diario.
 import { $, el, show, tone, sfx } from './common.js';
+import { albumView, stickerCount, STICKERS } from './life-stickers.js';
+import { xmasInfo } from './life-xmas.js';
 import { drawAvatar, seededAvatar } from './life-avatar.js';
 
 export const FRIENDS = [
@@ -55,6 +57,13 @@ export const GOALS = [
   { id: 'swim', emoji: '🏊', name: 'Nada en la piscina', reward: 50 },
   { id: 'skill10', emoji: '🏆', name: 'Sube una habilidad a nivel 10', reward: 200 },
   { id: 'mansion', emoji: '🏰', name: 'Vive en la mansión', reward: 300 },
+  { id: 'stickers10', emoji: '🌟', name: 'Consigue 10 pegatinas', reward: 50 },
+  { id: 'treehouse', emoji: '🌲', name: 'Vive en la casa del árbol', reward: 150 },
+  { id: 'stickers25', emoji: '📔', name: 'Consigue 25 pegatinas', reward: 150 },
+  { id: 'castle', emoji: '👑', name: 'Vive en el castillo de princesa', reward: 500 },
+  { id: 'stickersall', emoji: '🏆', name: '¡Completa el álbum de pegatinas!', reward: 500 },
+  { id: 'advent', emoji: '📅', name: 'Abre una puerta del calendario de Adviento', reward: 30, season: true },
+  { id: 'xmasgifts', emoji: '🎅', name: 'Abre los regalos de Navidad', reward: 50, season: true },
 ];
 
 const PLACES = [
@@ -385,8 +394,9 @@ export async function openDiary(api) {
       el('span', { className: 'diary-mid' }, el('b', { textContent: S.pet.name }), el('span', { className: 'shop-owned', textContent: `🍖 ${Math.round(S.pet.food)}% · ❤️ ${Math.round(S.pet.love)}%` })))
     : el('p', { className: 'hint', textContent: 'Aún no tienes mascota. Adopta una en la tienda de Mascotas del barrio 🐾' });
   // objetivos
-  const done = GOALS.filter((g) => S.goals[g.id]).length;
-  const goals = el('div', { className: 'diary-list' }, ...GOALS.map((g) => el('div', { className: `diary-goal ${S.goals[g.id] ? 'done' : ''}` },
+  const shown = GOALS.filter((g) => !g.season || S.goals[g.id] || xmasInfo().on);
+  const done = shown.filter((g) => S.goals[g.id]).length;
+  const goals = el('div', { className: 'diary-list' }, ...shown.map((g) => el('div', { className: `diary-goal ${S.goals[g.id] ? 'done' : ''}` },
     el('span', { className: 'diary-check', textContent: S.goals[g.id] ? '✅' : '⬜' }),
     el('span', { className: 'need-emoji', textContent: g.emoji }),
     el('span', { className: 'diary-mid', textContent: g.name }),
@@ -402,7 +412,7 @@ export async function openDiary(api) {
       return im;
     }))
     : el('p', { className: 'hint', textContent: 'Aún no hay fotos. Toca 📸 en tu casa para hacer una.' });
-  body.replaceChildren(help, mini, sec(`📸 Álbum de fotos (${album.length})`), photos, sec(`🏆 Objetivos (${done} de ${GOALS.length})`), goals, sec('🌟 Habilidades'), skills, sec('👫 Amigos'), friends, sec('🐾 Mascota'), pet);
+  body.replaceChildren(help, mini, sec(`📸 Álbum de fotos (${album.length})`), photos, sec(`🌟 Álbum de pegatinas (${stickerCount(S)} de ${STICKERS.length})`), albumView(S), sec(`🏆 Objetivos (${done} de ${shown.length})`), goals, sec('🌟 Habilidades'), skills, sec('👫 Amigos'), friends, sec('🐾 Mascota'), pet);
   show('life-diary');
   body.scrollTop = 0;
 }

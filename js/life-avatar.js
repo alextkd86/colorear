@@ -1,3 +1,4 @@
+import { HAIR_BOY, HAIR_GIRL, hairId, frontBack, frontCap, backHead, backOver, sideBehind, sideCap } from './life-hair.js';
 // Mi Vida: el personaje. Dibujado con canvas en "unidades" (0 = suelo, -100 = arriba de la cabeza).
 // Se puede ver de frente, de espaldas y de lado (izquierda / derecha), andando, de pie o sentado.
 // Todo es original: formas sencillas, sin personajes conocidos.
@@ -6,10 +7,9 @@ export const SKINS = ['#ffe0cc', '#f6cba9', '#e8b38a', '#c98e62', '#9c6942', '#6
 export const HAIR_COLORS = ['#2a1c13', '#553521', '#8a5a2e', '#c4894a', '#e9c46f', '#c4532b', '#ef7fb4', '#8e6bd1', '#4a9ae6', '#3fbfa8'];
 export const EYE_COLORS = ['#5b3a29', '#2f7fd6', '#3f9a4f', '#8d6e63', '#7e57c2', '#212121'];
 export const CLOTH_COLORS = ['#ef5350', '#ff9800', '#ffd54f', '#66bb6a', '#26a69a', '#29b6f6', '#3949ab', '#ab47bc', '#f06292', '#ffffff', '#9e9e9e', '#37474f'];
-export const HAIR_STYLES = [
-  ['corto', 'Corto'], ['flequillo', 'Flequillo'], ['rizado', 'Rizado'], ['rapado', 'Rapado'], ['melena', 'Melena'],
-  ['largo', 'Largo'], ['ondas', 'Ondas'], ['coleta', 'Coleta'], ['coletas', 'Dos coletas'], ['trenza', 'Trenza'], ['mono', 'Moño'],
-];
+export { HAIR_BOY, HAIR_GIRL, hairId } from './life-hair.js';
+export const HAIR_STYLES = [...HAIR_BOY, ...HAIR_GIRL];
+export const hairFor = (gender) => (gender === 'chico' ? HAIR_BOY : HAIR_GIRL);
 export const TOPS = [['camiseta', 'Camiseta'], ['larga', 'Manga larga'], ['sudadera', 'Sudadera'], ['camisa', 'Camisa'], ['vestido', 'Vestido']];
 export const BOTTOMS = [['pantalon', 'Pantalón'], ['corto', 'Pantalón corto'], ['falda', 'Falda']];
 export const ACCESSORIES = [['nada', 'Nada'], ['gafas', 'Gafas'], ['gorra', 'Gorra'], ['lazo', 'Lazo'], ['diadema', 'Diadema']];
@@ -17,11 +17,11 @@ export const ACCESSORIES = [['nada', 'Nada'], ['gafas', 'Gafas'], ['gorra', 'Gor
 export const SPECIAL_TOPS = [
   ['princesa', 'Vestido de princesa'], ['hada', 'Vestido de hada'], ['karate', 'Traje de kárate'], ['superheroe', 'Traje de superhéroe'],
   ['astronauta', 'Traje de astronauta'], ['pirata', 'Ropa de pirata'], ['dino', 'Disfraz de dinosaurio'], ['chef', 'Chaqueta de chef'],
+  ['jersey', 'Jersey de Navidad'],
 ];
 export const SPECIAL_BOTTOMS = [['tutu', 'Tutú']];
-export const SPECIAL_ACCS = [['corona', 'Corona'], ['tiara', 'Tiara'], ['orejas', 'Orejas de gato'], ['sombrero', 'Sombrero'], ['panuelo', 'Pañuelo pirata'], ['gorrochef', 'Gorro de chef'], ['casco', 'Casco espacial']];
+export const SPECIAL_ACCS = [['corona', 'Corona'], ['tiara', 'Tiara'], ['orejas', 'Orejas de gato'], ['sombrero', 'Sombrero'], ['panuelo', 'Pañuelo pirata'], ['gorrochef', 'Gorro de chef'], ['casco', 'Casco espacial'], ['gorronavidad', 'Gorro de Papá Noel'], ['renos', 'Cuernos de reno']];
 
-const LONG = new Set(['largo', 'ondas']);
 
 export function defaultAvatar(gender = 'chica') {
   return gender === 'chico'
@@ -36,7 +36,7 @@ export function randomAvatar(gender) {
   return {
     ...defaultAvatar(g),
     skin: pick(SKINS),
-    hair: pick(girl ? ['melena', 'largo', 'ondas', 'coleta', 'coletas', 'trenza', 'mono', 'rizado'] : ['corto', 'flequillo', 'rizado', 'rapado', 'melena']),
+    hair: pick((girl ? HAIR_GIRL : HAIR_BOY).map((h) => h[0])),
     hairColor: pick(HAIR_COLORS.slice(0, 6)),
     eyes: pick(EYE_COLORS),
     freckles: Math.random() < 0.3,
@@ -59,7 +59,7 @@ export function seededAvatar(seed, gender) {
   return {
     ...defaultAvatar(gender),
     skin: pick(SKINS),
-    hair: pick(girl ? ['melena', 'largo', 'ondas', 'coleta', 'coletas', 'trenza', 'mono', 'rizado'] : ['corto', 'flequillo', 'rizado', 'rapado', 'corto']),
+    hair: pick((girl ? HAIR_GIRL : HAIR_BOY).map((h) => h[0])),
     hairColor: pick(HAIR_COLORS.slice(0, 6)),
     eyes: pick(EYE_COLORS),
     freckles: r() < 0.3,
@@ -139,6 +139,7 @@ function palette(av, opt) {
   if (top === 'astronauta') { bottom = 'pantalon'; bottomColor = '#eceff1'; }
   if (top === 'dino') { bottom = 'pantalon'; bottomColor = topColor; }
   if (top === 'chef') { bottom = 'pantalon'; bottomColor = '#37474f'; }
+  if (top === 'jersey' && bottom === 'falda') bottom = 'falda';
   const acc = pj ? 'nada' : top === 'astronauta' ? 'casco' : av.acc;
   const realTop = top === 'karate' ? '#fafafa' : top === 'chef' ? '#ffffff' : top === 'astronauta' ? '#eceff1' : topColor;
   const shoes = pj ? '#f8bbd0' : top === 'astronauta' ? '#90a4ae' : av.shoes;
@@ -165,7 +166,7 @@ function palette(av, opt) {
   };
 }
 
-const LONG_SLEEVE = new Set(['larga', 'sudadera', 'camisa', 'pijama', 'superheroe', 'astronauta', 'dino', 'chef', 'pirata']);
+const LONG_SLEEVE = new Set(['larga', 'sudadera', 'camisa', 'pijama', 'superheroe', 'astronauta', 'dino', 'chef', 'pirata', 'jersey']);
 const FULL_SKIRT = new Set(['princesa']);
 const DRESS = new Set(['vestido', 'princesa', 'hada']);
 
@@ -173,166 +174,6 @@ const DRESS = new Set(['vestido', 'princesa', 'hada']);
 const HX = 0;
 const HY = -84;
 const HR = 12;
-
-function hairCap(g, P, av) {
-  // casquete de pelo (vista de frente)
-  const st = av.hair;
-  g.beginPath();
-  if (st === 'rapado') {
-    g.moveTo(-11.6, -84);
-    g.bezierCurveTo(-12, -95, -5, -97, 0, -97);
-    g.bezierCurveTo(5, -97, 12, -95, 11.6, -84);
-    g.quadraticCurveTo(8, -92, 0, -92.5);
-    g.quadraticCurveTo(-8, -92, -11.6, -84);
-    g.globalAlpha = 0.75;
-    fs(g, P.hair, null);
-    g.globalAlpha = 1;
-    return;
-  }
-  g.moveTo(-12.4, -78);
-  g.bezierCurveTo(-14, -94, -7, -99.5, 0, -99.5);
-  g.bezierCurveTo(7, -99.5, 14, -94, 12.4, -78);
-  if (st === 'flequillo') {
-    g.lineTo(11.3, -84);
-    g.quadraticCurveTo(10, -88.5, 7, -88.8);
-    for (let i = 0; i < 4; i++) { const x0 = 7 - i * 3.5; g.quadraticCurveTo(x0 - 1.75, -87, x0 - 3.5, -88.8); }
-    g.quadraticCurveTo(-10, -88.5, -11.3, -84);
-  } else if (st === 'corto') {
-    g.lineTo(11.5, -85);
-    g.quadraticCurveTo(10, -90.5, 5, -91);
-    g.quadraticCurveTo(-1, -91.5, -4, -88.5);
-    g.quadraticCurveTo(-8, -86.5, -11.5, -84);
-  } else if (st === 'rizado') {
-    g.lineTo(11.5, -84);
-    g.quadraticCurveTo(10.5, -89, 7, -89);
-    g.quadraticCurveTo(5.5, -91.5, 3, -89.6);
-    g.quadraticCurveTo(0, -92, -3, -89.6);
-    g.quadraticCurveTo(-5.5, -91.5, -7, -89);
-    g.quadraticCurveTo(-10.5, -89, -11.5, -84);
-  } else if (LONG.has(st) || st === 'melena') {
-    g.lineTo(11.6, -80);
-    g.quadraticCurveTo(10, -88, 4.5, -90.5);
-    g.quadraticCurveTo(1.5, -92, 0, -94);
-    g.quadraticCurveTo(-1.5, -92, -4.5, -90.5);
-    g.quadraticCurveTo(-10, -88, -11.6, -80);
-  } else {
-    // recogido (coleta, coletas, trenza, moño): frente despejada
-    g.lineTo(11.8, -83);
-    g.quadraticCurveTo(9, -91, 0, -92.2);
-    g.quadraticCurveTo(-9, -91, -11.8, -83);
-  }
-  g.closePath();
-  fs(g, P.hair, P.hairL, 0.7);
-  // brillo
-  g.beginPath();
-  g.moveTo(-6, -96.2);
-  g.quadraticCurveTo(-1, -98, 4, -96.6);
-  g.strokeStyle = P.hairH;
-  g.lineWidth = 1.2;
-  g.lineCap = 'round';
-  g.stroke();
-}
-
-function braid(g, P, x0, y0, x1, y1) {
-  const n = 7;
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1);
-    const x = x0 + (x1 - x0) * t;
-    const y = y0 + (y1 - y0) * t;
-    ell(g, x + (i % 2 ? 0.7 : -0.7), y, 2.6 - t * 0.6, 2.4, (i % 2 ? 0.5 : -0.5));
-    fs(g, P.hair, P.hairL, 0.6);
-  }
-  ell(g, x1, y1 + 2.4, 1.6, 1.1);
-  fs(g, P.accColor, shade(P.accColor, 0.6), 0.5);
-}
-
-// Pelo de detrás (de frente se pinta antes que el cuerpo: así cae por la espalda)
-function hairBackFront(g, P, av) {
-  const st = av.hair;
-  if (st === 'largo' || st === 'ondas') {
-    g.beginPath();
-    g.moveTo(-12.6, -86);
-    if (st === 'ondas') {
-      g.bezierCurveTo(-16, -74, -12.5, -66, -16, -58);
-      g.quadraticCurveTo(-17, -52, -13, -50);
-      g.quadraticCurveTo(0, -46, 13, -50);
-      g.quadraticCurveTo(17, -52, 16, -58);
-      g.bezierCurveTo(12.5, -66, 16, -74, 12.6, -86);
-    } else {
-      g.bezierCurveTo(-15, -74, -14.6, -62, -14.4, -52);
-      g.quadraticCurveTo(0, -47, 14.4, -52);
-      g.bezierCurveTo(14.6, -62, 15, -74, 12.6, -86);
-    }
-    g.closePath();
-    fs(g, P.hairS, P.hairL, 0.7);
-  } else if (st === 'melena') {
-    g.beginPath();
-    g.moveTo(-12.6, -87);
-    g.quadraticCurveTo(-14.5, -78, -13.8, -73);
-    g.quadraticCurveTo(0, -70, 13.8, -73);
-    g.quadraticCurveTo(14.5, -78, 12.6, -87);
-    g.closePath();
-    fs(g, P.hairS, P.hairL, 0.7);
-  } else if (st === 'rizado') {
-    for (let i = 0; i < 11; i++) {
-      const a = Math.PI * 0.95 + (i / 10) * Math.PI * 1.1;
-      ell(g, Math.cos(a) * 12, -86 + Math.sin(a) * 12, 4.2, 4.2);
-      fs(g, P.hairS, P.hairL, 0.6);
-    }
-    for (const s of [-1, 1]) { ell(g, s * 12.5, -80, 4, 4.4); fs(g, P.hairS, P.hairL, 0.6); }
-  } else if (st === 'coleta') {
-    g.beginPath();
-    g.moveTo(7, -95);
-    g.bezierCurveTo(17, -95, 19, -84, 17, -74);
-    g.quadraticCurveTo(15.5, -66, 13, -64);
-    g.quadraticCurveTo(15, -74, 12.5, -84);
-    g.closePath();
-    fs(g, P.hairS, P.hairL, 0.7);
-  } else if (st === 'coletas') {
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(s * 10, -89);
-      g.bezierCurveTo(s * 19, -88, s * 20, -78, s * 18, -70);
-      g.quadraticCurveTo(s * 16.5, -65, s * 14, -64);
-      g.quadraticCurveTo(s * 16, -74, s * 11.5, -82);
-      g.closePath();
-      fs(g, P.hairS, P.hairL, 0.7);
-    }
-  } else if (st === 'mono') {
-    ell(g, 0, -100, 5.6, 5);
-    fs(g, P.hair, P.hairL, 0.7);
-    g.beginPath(); g.arc(0, -100, 3.2, Math.PI * 1.1, Math.PI * 1.7); g.strokeStyle = P.hairH; g.lineWidth = 0.9; g.stroke();
-  }
-}
-
-// Mechones de delante (caen por los lados de la cara, sobre los hombros)
-function hairFrontLocks(g, P, av) {
-  const st = av.hair;
-  if (st === 'largo' || st === 'ondas' || st === 'melena') {
-    const end = st === 'melena' ? -74 : -57;
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(s * 12.6, -84);
-      if (st === 'ondas') {
-        g.bezierCurveTo(s * 15.5, -76, s * 11.5, -70, s * 14.6, end + 4);
-        g.quadraticCurveTo(s * 13.5, end, s * 10.5, end + 1);
-        g.bezierCurveTo(s * 11.6, end + 6, s * 8.6, -70, s * 9.6, -79);
-      } else {
-        g.bezierCurveTo(s * 14.6, -78, s * 14.2, end + 8, s * 13.4, end + 1);
-        g.quadraticCurveTo(s * 12, end - 0.5, s * 10.4, end + 1.5);
-        g.bezierCurveTo(s * 10.6, end + 8, s * 9.4, -74, s * 9.8, -80);
-      }
-      g.closePath();
-      fs(g, P.hair, P.hairL, 0.7);
-    }
-  } else if (st === 'trenza') {
-    braid(g, P, -9.5, -80, -10.5, -56);
-  } else if (st === 'coletas') {
-    for (const s of [-1, 1]) { ell(g, s * 10.6, -88.5, 1.8, 1.4); fs(g, P.accColor, shade(P.accColor, 0.6), 0.5); }
-  } else if (st === 'coleta') {
-    ell(g, 10.5, -92, 1.8, 1.4); fs(g, P.accColor, shade(P.accColor, 0.6), 0.5);
-  }
-}
 
 function faceFront(g, P, av, opt) {
   const closed = opt.eyesClosed || opt.blink;
@@ -379,7 +220,7 @@ function faceFront(g, P, av, opt) {
     g.beginPath();
     g.moveTo(s * 2, -87.4 + (sad ? -0.6 : lift));
     g.quadraticCurveTo(s * 4.4, -89 + lift, s * 6.6, -87.6 + (sad ? 1 : lift));
-    g.strokeStyle = av.hair === 'rapado' ? P.hairS : P.hairL; g.lineWidth = 0.95; g.stroke();
+    g.strokeStyle = hairId(av) === 'rapado' ? P.hairS : P.hairL; g.lineWidth = 0.95; g.stroke();
   }
   // nariz
   g.beginPath();
@@ -396,7 +237,12 @@ function faceFront(g, P, av, opt) {
   }
   // boca
   const my = -76.4;
-  if (opt.mouth === 'open' || opt.mood === 'surprised') {
+  if (opt.mouth === 'yawn') {
+    ell(g, 0, my + 0.2, 2.3, 2.9);
+    fs(g, '#7a2323', null);
+    ell(g, 0, my + 1.6, 1.4, 0.8);
+    fs(g, '#ef8a8a', null);
+  } else if (opt.mouth === 'open' || opt.mood === 'surprised') {
     ell(g, 0, my, 1.8, 1.5);
     fs(g, '#8e2b2b', null);
     ell(g, 0, my + 0.7, 1.1, 0.6);
@@ -426,8 +272,7 @@ function headFront(g, P, av, opt) {
   fs(g, P.skin, P.skinL, 0.7);
   faceFront(g, P, av, opt);
   if (P.top === 'dino') { dinoHood(g, P, 'front'); return; }
-  hairCap(g, P, av);
-  hairFrontLocks(g, P, av);
+  frontCap(g, P, av);
 }
 
 function headBack(g, P, av) {
@@ -435,85 +280,12 @@ function headBack(g, P, av) {
   ell(g, 0, -84.5, 11.2, 12);
   fs(g, P.skin, P.skinL, 0.7);
   if (P.top === 'dino') { dinoHood(g, P, 'back'); return; }
-  const st = av.hair;
-  if (st === 'rapado') { g.globalAlpha = 0.75; ell(g, 0, -86, 11.4, 11); fs(g, P.hair, null); g.globalAlpha = 1; return; }
-  if (st === 'rizado') {
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ell(g, Math.cos(a) * 10, -86 + Math.sin(a) * 10, 4.6, 4.6); fs(g, P.hair, P.hairL, 0.6); }
-    ell(g, 0, -86, 10, 10); fs(g, P.hair, null);
-    return;
-  }
-  g.beginPath();
-  g.moveTo(-12.4, -80);
-  g.bezierCurveTo(-14, -95, -7, -99.5, 0, -99.5);
-  g.bezierCurveTo(7, -99.5, 14, -95, 12.4, -80);
-  g.quadraticCurveTo(0, -73, -12.4, -80);
-  g.closePath();
-  fs(g, P.hair, P.hairL, 0.7);
-  g.beginPath(); g.moveTo(0, -99); g.lineTo(0, -80); g.strokeStyle = P.hairS; g.lineWidth = 0.6; g.stroke();
-}
-
-// Pelo por la espalda (vista de espaldas: se pinta encima del cuerpo)
-function hairBackOverBody(g, P, av) {
-  const st = av.hair;
-  if (P.top === 'dino') return;
-  if (st === 'largo' || st === 'ondas') {
-    g.beginPath();
-    g.moveTo(-12.6, -84);
-    g.bezierCurveTo(-14.5, -72, -14, -60, -13.6, -52);
-    g.quadraticCurveTo(0, -47, 13.6, -52);
-    g.bezierCurveTo(14, -60, 14.5, -72, 12.6, -84);
-    g.closePath();
-    fs(g, P.hair, P.hairL, 0.7);
-    g.strokeStyle = P.hairS; g.lineWidth = 0.6;
-    for (const x of [-6, 0, 6]) { g.beginPath(); g.moveTo(x, -80); g.quadraticCurveTo(x + 1.5, -64, x, -52); g.stroke(); }
-  } else if (st === 'melena') {
-    g.beginPath();
-    g.moveTo(-12.6, -86);
-    g.quadraticCurveTo(-14.2, -77, -13.6, -73);
-    g.quadraticCurveTo(0, -70, 13.6, -73);
-    g.quadraticCurveTo(14.2, -77, 12.6, -86);
-    g.closePath();
-    fs(g, P.hair, P.hairL, 0.7);
-  } else if (st === 'coleta') {
-    g.beginPath();
-    g.moveTo(-3, -92); g.bezierCurveTo(-5, -82, -4, -70, 0, -62); g.bezierCurveTo(4, -70, 5, -82, 3, -92); g.closePath();
-    fs(g, P.hair, P.hairL, 0.7);
-    ell(g, 0, -91, 2.2, 1.4); fs(g, P.accColor, null);
-  } else if (st === 'coletas') {
-    for (const s of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(s * 10, -89); g.bezierCurveTo(s * 19, -88, s * 20, -78, s * 18, -70); g.quadraticCurveTo(s * 16.5, -65, s * 14, -64); g.quadraticCurveTo(s * 16, -74, s * 11.5, -82); g.closePath();
-      fs(g, P.hair, P.hairL, 0.7);
-      ell(g, s * 10.6, -88.5, 1.8, 1.4); fs(g, P.accColor, null);
-    }
-  } else if (st === 'trenza') {
-    braid(g, P, 0, -80, 0, -54);
-  } else if (st === 'mono') {
-    ell(g, 0, -98, 5.6, 5); fs(g, P.hair, P.hairL, 0.7);
-  }
+  backHead(g, P, av);
 }
 
 function headSide(g, P, av, opt) {
   // mirando a la derecha (+x)
-  const st = av.hair;
-  if (P.top !== 'dino') {
-    if (st === 'largo' || st === 'ondas') {
-      g.beginPath(); g.moveTo(-3, -96); g.bezierCurveTo(-14, -92, -14, -70, -11, -52); g.quadraticCurveTo(-6, -50, -4, -54); g.bezierCurveTo(-5, -66, -3, -78, 2, -86); g.closePath();
-      fs(g, P.hairS, P.hairL, 0.7);
-    } else if (st === 'melena') {
-      g.beginPath(); g.moveTo(-3, -96); g.bezierCurveTo(-14, -92, -14, -78, -11, -73); g.quadraticCurveTo(-4, -71, -2, -75); g.closePath();
-      fs(g, P.hairS, P.hairL, 0.7);
-    } else if (st === 'coleta' || st === 'coletas') {
-      g.beginPath(); g.moveTo(-8, -93); g.bezierCurveTo(-19, -92, -19, -78, -15, -66); g.quadraticCurveTo(-13, -72, -10, -84); g.closePath();
-      fs(g, P.hairS, P.hairL, 0.7);
-    } else if (st === 'trenza') {
-      braid(g, P, -9, -84, -10, -58);
-    } else if (st === 'mono') {
-      ell(g, -5, -98, 5.2, 4.8); fs(g, P.hair, P.hairL, 0.7);
-    } else if (st === 'rizado') {
-      for (let i = 0; i < 8; i++) { const a = Math.PI * 0.6 + (i / 7) * Math.PI * 1.2; ell(g, -1 + Math.cos(a) * 11, -86 + Math.sin(a) * 11, 4.4, 4.4); fs(g, P.hairS, P.hairL, 0.6); }
-    }
-  }
+  if (P.top !== 'dino') sideBehind(g, P, av);
   g.beginPath();
   g.moveTo(-9.5, -86);
   g.bezierCurveTo(-10, -95, -4, -96.5, 1.5, -96.5);
@@ -543,24 +315,7 @@ function headSide(g, P, av, opt) {
   if (opt.mouth === 'open') { ell(g, 8.6, -76.4, 1.1, 1.3); fs(g, '#8e2b2b', null); }
   else { g.beginPath(); g.moveTo(7.2, -76.8); g.quadraticCurveTo(8.4, -75.6, 9.4, -76.6); g.strokeStyle = '#8e3b3b'; g.lineWidth = 0.8; g.stroke(); }
   if (P.top === 'dino') { dinoHood(g, P, 'side'); return; }
-  g.beginPath();
-  if (st === 'rapado') {
-    g.globalAlpha = 0.75;
-    g.moveTo(-9.6, -84); g.bezierCurveTo(-10, -95, -3, -97, 2, -97); g.bezierCurveTo(7, -97, 9.6, -94, 9.4, -91); g.quadraticCurveTo(0, -92, -9.6, -84);
-    fs(g, P.hair, null);
-    g.globalAlpha = 1;
-    return;
-  }
-  const front = st === 'flequillo' ? -88.5 : st === 'corto' ? -90.5 : LONG.has(st) || st === 'melena' ? -90 : -92;
-  g.moveTo(-10.6, -78);
-  g.bezierCurveTo(-11.6, -95, -4, -99.6, 2, -99.6);
-  g.bezierCurveTo(8, -99.6, 11.4, -95, 10.8, front);
-  g.quadraticCurveTo(6, front - 1.2, 2.5, front + 0.8);
-  g.quadraticCurveTo(0, -86, -3.6, -84);
-  g.quadraticCurveTo(-6, -80, -6.5, -76);
-  g.closePath();
-  fs(g, P.hair, P.hairL, 0.7);
-  g.beginPath(); g.moveTo(-4, -97); g.quadraticCurveTo(1, -98.6, 5, -97.2); g.strokeStyle = P.hairH; g.lineWidth = 1.2; g.stroke();
+  sideCap(g, P, av);
 }
 
 function dinoHood(g, P, view) {
@@ -661,6 +416,33 @@ function accessory(g, P, view) {
     rrect(g, -8, -100, 16, 8, 1); fs(g, '#ffffff', '#bdbdbd', 0.7);
     for (const dx of [-5, 0, 5]) { ell(g, dx, -102, 5, 4.6); fs(g, '#ffffff', '#bdbdbd', 0.7); }
     g.fillStyle = '#ffffff'; g.fillRect(-7.4, -102, 14.8, 6);
+  } else if (a === 'gorronavidad') {
+    const tip = side ? [-12, -96] : back ? [-10, -100] : [11, -100];
+    g.beginPath();
+    g.moveTo(-12, -91);
+    g.bezierCurveTo(-10, -104, 6, -108, tip[0] * 0.4, -106);
+    g.quadraticCurveTo(tip[0] * 0.9, -106, tip[0], tip[1]);
+    g.quadraticCurveTo(tip[0] * 0.6, -101, 12, -91);
+    g.closePath();
+    fs(g, '#e53935', '#8e1b1b', 0.7);
+    rrect(g, -13, -93.2, 26, 4.2, 2.1); fs(g, '#ffffff', '#cfd8dc', 0.6);
+    ell(g, tip[0], tip[1], 2.6, 2.6); fs(g, '#ffffff', '#cfd8dc', 0.6);
+  } else if (a === 'renos') {
+    g.beginPath();
+    if (side) g.ellipse(1, -86, 10.6, 12.6, 0, Math.PI * 1.2, Math.PI * 1.75);
+    else g.ellipse(0, -86, 12.3, 12.5, 0, Math.PI * 1.08, Math.PI * 1.92);
+    g.strokeStyle = '#6d4c41'; g.lineWidth = 1.6; g.stroke();
+    g.strokeStyle = '#8d6e63'; g.lineWidth = 1.8; g.lineCap = 'round';
+    for (const sx of side ? [0.6] : [-1, 1]) {
+      const bx = side ? -1 : sx * 6;
+      const dir = side ? -1 : sx;
+      g.beginPath();
+      g.moveTo(bx, -96); g.quadraticCurveTo(bx + dir * 2, -103, bx + dir * 6, -107);
+      g.moveTo(bx + dir * 1.6, -101); g.lineTo(bx - dir * 1.6, -105);
+      g.moveTo(bx + dir * 4, -104.4); g.lineTo(bx + dir * 4.4, -108.4);
+      g.stroke();
+    }
+    if (!back) for (const sx of side ? [-2] : [-11, 11]) { ell(g, sx, -93, 2.2, 1.4, sx < 0 ? 0.6 : -0.6); fs(g, '#a1887f', '#6d4c41', 0.5); }
   } else if (a === 'casco') {
     ell(g, side ? 1 : 0, -85, 15.5, 15.5);
     g.fillStyle = 'rgba(178,235,242,0.28)'; g.fill();
@@ -691,6 +473,16 @@ function torsoPath(g, view) {
   g.closePath();
 }
 
+// franja de rombos blancos del jersey de Navidad
+function jerseyBand(g, x0, x1) {
+  g.fillStyle = '#ffffff';
+  g.fillRect(x0, -67.2, x1 - x0, 1.1);
+  g.fillRect(x0, -48.6, x1 - x0, 1.1);
+  for (let x = x0 + 1.4; x < x1 - 0.6; x += 2.8) {
+    g.beginPath(); g.moveTo(x, -65.6); g.lineTo(x + 1, -64.6); g.lineTo(x, -63.6); g.lineTo(x - 1, -64.6); g.closePath(); g.fill();
+  }
+}
+
 function topDetails(g, P, view) {
   const t = P.top;
   const L = P.topL;
@@ -702,9 +494,11 @@ function topDetails(g, P, view) {
     if (t === 'karate') { g.fillStyle = P.accentColor; g.fillRect(-10.4, -50, 20.8, 3.2); }
     if (t === 'superheroe') { g.fillStyle = '#ffd54f'; g.fillRect(-10.3, -50, 20.6, 2.8); }
     if (t === 'pirata') { g.strokeStyle = '#e53935'; g.lineWidth = 1.6; for (const y of [-66, -61, -56, -51]) { g.beginPath(); g.moveTo(-9.5, y); g.lineTo(9.5, y); g.stroke(); } }
+    if (t === 'jersey') jerseyBand(g, -9.8, 9.8);
     return;
   }
   if (view === 'side') {
+    if (t === 'jersey') jerseyBand(g, -5.8, 7);
     if (t === 'karate') { g.fillStyle = P.accentColor; g.fillRect(-6.5, -50, 14, 3.2); }
     if (t === 'superheroe') { ell(g, 4, -62, 2.6, 2.6); fs(g, '#ffd54f', '#c49000', 0.5); }
     if (t === 'pirata') { g.strokeStyle = '#e53935'; g.lineWidth = 1.6; for (const y of [-66, -61, -56, -51]) { g.beginPath(); g.moveTo(-6, y); g.lineTo(7, y); g.stroke(); } }
@@ -746,6 +540,14 @@ function topDetails(g, P, view) {
   } else if (t === 'chef') {
     g.fillStyle = '#bdbdbd'; for (const [x, y] of [[-3, -64], [3, -64], [-3, -58], [3, -58], [-3, -52], [3, -52]]) { ell(g, x, y, 0.7, 0.7); g.fill(); }
     g.beginPath(); g.moveTo(-4.5, -71.4); g.lineTo(0, -66.5); g.lineTo(4.5, -71.4); g.closePath(); fs(g, '#e53935', '#8e1b1b', 0.5);
+  } else if (t === 'jersey') {
+    jerseyBand(g, -9.8, 9.8);
+    // arbolito
+    g.beginPath(); g.moveTo(0, -60); g.lineTo(-3.6, -53.5); g.lineTo(3.6, -53.5); g.closePath(); fs(g, '#2e7d32', null);
+    g.beginPath(); g.moveTo(0, -62.4); g.lineTo(-2.6, -57.6); g.lineTo(2.6, -57.6); g.closePath(); fs(g, '#388e3c', null);
+    ell(g, 0, -62.6, 0.9, 0.9); fs(g, '#ffd54f', null);
+    g.fillStyle = '#ffffff'; for (const [x, y] of [[-6.5, -57], [6.5, -56], [-6, -51.5], [6.2, -51]]) { ell(g, x, y, 0.7, 0.7); g.fill(); }
+    g.beginPath(); g.moveTo(-4, -71.3); g.quadraticCurveTo(0, -67.6, 4, -71.3); g.strokeStyle = '#ffffff'; g.lineWidth = 1.4; g.stroke();
   } else if (t === 'vestido' || t === 'princesa' || t === 'hada') {
     g.beginPath(); g.moveTo(-4, -71.3); g.quadraticCurveTo(0, -67.6, 4, -71.3); g.strokeStyle = P.topL; g.lineWidth = 0.8; g.stroke();
     g.fillStyle = shade(P.topColor, 0.82); g.fillRect(-10.3, -50.5, 20.6, 2.2);
@@ -866,7 +668,8 @@ function arm(g, P, pts, dark, longSleeve) {
 
 // ---------- dibujo completo ----------
 // (x, y) = punto entre los pies, h = altura en píxeles.
-// opt: { dir: front|back|left|right, pose: stand|walk|sit, step, blink, eyesClosed, mood, mouth, hold, pajama, look }
+// opt: { dir: front|back|left|right, pose: stand|walk|sit, step, blink, eyesClosed, mood, mouth, hold, pajama, look,
+//        breath (segundos: respirar), arms: wave|cheer|yawn, armT (segundos) }
 export function drawAvatar(g, av, x, y, h, opt = {}) {
   const u = h / 100;
   const P = palette(av, opt);
@@ -932,6 +735,9 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
     if (opt.hold) {
       arm(g, P, [[0.5, -68], [6, -58], [11, -60]], false, longSleeve);
       emoji(g, opt.hold, 13, -63, 11);
+    } else if (opt.arms === 'cheer' || opt.arms === 'wave') {
+      const w = Math.sin((opt.armT || 0) * 13);
+      arm(g, P, [[0.5, -68], [5, -79], [6.5 + w * 2.5, -91]], false, longSleeve);
     } else arm(g, P, armPts(1), false, longSleeve);
     g.restore();
     return;
@@ -943,7 +749,7 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
     if (P.top === 'superheroe') cape(g, 'front', capeColor);
     if (P.top === 'hada') wings(g, 'front');
     if (P.top === 'dino') tail(g, P, 'front');
-    if (P.top !== 'dino') hairBackFront(g, P, av);
+    if (P.top !== 'dino') frontBack(g, P, av);
   }
   // piernas
   for (const s of [-1, 1]) {
@@ -973,6 +779,8 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
       fs(g, c, dress ? P.topL : P.bottomL, 0.8);
     } else skirt(g, P, 'front');
   }
+  // respirar (de pie y quieto): sube y baja un poco el cuerpo
+  if (opt.breath != null && !walking && !sit) g.translate(0, -(Math.sin(opt.breath * 2.4) + 1) * 0.4);
   limb(g, [[0, -76], [0, -69]], 6, P.skinS, P.skinL);
   torsoPath(g, 'front');
   fs(g, P.topColor, P.topL, 0.8);
@@ -982,18 +790,33 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
   if (back && P.top === 'hada') wings(g, 'back');
   if (back && P.top === 'dino') tail(g, P, 'back');
   // brazos
+  const gest = opt.arms;
+  const at = opt.armT || 0;
   for (const s of [-1, 1]) {
     if (opt.hold && s > 0 && !back) continue;
-    const swing = sw * (s > 0 ? 1 : -1) * 2.2;
-    arm(g, P, [[s * 11.6, -68], [s * 13.8, -56 + swing * 0.3], [s * 13.2 + swing * 0.4, -45.5 + swing]], false, longSleeve);
+    if (gest === 'yawn' && s < 0 && !back) continue; // la mano va a la boca (se pinta después)
+    if (gest === 'cheer') {
+      const w = Math.sin(at * 14 + (s > 0 ? 0 : 1.5)) * 1.6;
+      arm(g, P, [[s * 11.6, -68], [s * 17.5, -78 + w * 0.4], [s * 19 + w * 0.5, -90 + w]], false, longSleeve);
+      continue;
+    }
+    if (gest === 'wave' && s > 0 && !back) {
+      const w = Math.sin(at * 13);
+      arm(g, P, [[11.6, -68], [18.6, -75], [18.5 + w * 3.6, -87.5 + Math.abs(w) * 0.6]], false, longSleeve);
+      continue;
+    }
+    // al andar de frente los brazos se mueven más
+    const swing = sw * (s > 0 ? 1 : -1) * 3.4;
+    arm(g, P, [[s * 11.6, -68], [s * 13.8, -56 + swing * 0.3], [s * 13.2 + swing * 0.5, -45.5 + swing]], false, longSleeve);
   }
   if (back) {
     headBack(g, P, av);
-    hairBackOverBody(g, P, av);
+    if (P.top !== 'dino') backOver(g, P, av);
     accessory(g, P, 'back');
   } else {
-    headFront(g, P, av, opt);
+    headFront(g, P, av, gest === 'yawn' ? { ...opt, mouth: 'yawn', eyesClosed: true } : opt);
     accessory(g, P, 'front');
+    if (gest === 'yawn') arm(g, P, [[-11.6, -68], [-13.5, -60], [-3.2, -75]], false, longSleeve);
     if (opt.hold) {
       arm(g, P, [[11.6, -68], [14.6, -57], [8.5, -53]], false, longSleeve);
       emoji(g, opt.hold, 8.5, -58, 11);
@@ -1013,7 +836,7 @@ export function drawHead(g, av, hx, hy, r, opt = {}) {
   g.lineCap = 'round';
   const a2 = { ...av };
   if (P.top === 'dino') P.top = 'pijama';
-  hairBackFront(g, P, a2);
+  frontBack(g, P, a2);
   headFront(g, P, a2, { eyesClosed: opt.eyesClosed !== false, mood: 'happy' });
   g.restore();
 }

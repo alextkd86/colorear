@@ -9,7 +9,17 @@ const MODES = {
   night: { beat: 0.45, wave: 'sine', mel: 0.35, oct: 0.5, vol: 0.8 },
   town: { beat: 0.25, wave: 'triangle', mel: 0.65, oct: 1, vol: 1 },
   party: { beat: 0.19, wave: 'triangle', mel: 0.8, oct: 1, vol: 1.15 },
+  xmas: { beat: 0.21, wave: 'triangle', mel: 0.5, oct: 1, vol: 1, song: true },
 };
+
+// Villancico de dominio público (Jingle Bells, J. L. Pierpont, 1857). [nota, corcheas]; 0 = silencio
+const N = { C: 523.25, D: 587.33, E: 659.25, F: 698.46, G: 783.99 };
+const HALF = [['E', 2], ['E', 2], ['E', 4], ['E', 2], ['E', 2], ['E', 4], ['E', 2], ['G', 2], ['C', 3], ['D', 1], ['E', 8],
+  ['F', 2], ['F', 2], ['F', 3], ['F', 1], ['F', 2], ['E', 2], ['E', 2], ['E', 1], ['E', 1]];
+const SONG = [...HALF, ['E', 2], ['D', 2], ['D', 2], ['E', 2], ['D', 4], ['G', 4], ...HALF, ['G', 2], ['G', 2], ['F', 2], ['D', 2], ['C', 8]];
+const SONG_AT = new Map();
+{ let p = 0; for (const [n, d] of SONG) { SONG_AT.set(p, [N[n], d]); p += d; } SONG_AT.len = p; }
+const BASS = [0, 0, 0, 0, 3, 0, 4, 4, 0, 0, 0, 0, 3, 0, 4, 0]; // Do Do Do Do Fa Do Sol Sol...
 
 let M = null;
 
@@ -33,8 +43,25 @@ function tick() {
   while (M.next < ac.currentTime + 0.4) {
     const t = M.next;
     const b = M.beat;
-    const chord = PROG[Math.floor(b / 8) % 4];
     const v = md.vol;
+    // Navidad: el villancico y luego un rato de música tranquila
+    if (md.song && Math.floor(b / SONG_AT.len) % 2 === 0) {
+      const p = b % SONG_AT.len;
+      const ev = SONG_AT.get(p);
+      if (ev) {
+        note(ac, M.out, ev[0], t, md.beat * ev[1] * 0.95, 'sine', 0.05 * v);
+        note(ac, M.out, ev[0] * 2, t, 0.12, 'triangle', 0.012 * v);
+      }
+      if (p % 4 === 0) {
+        const root = C[BASS[Math.floor(p / 8) % 16]] / 2;
+        note(ac, M.out, p % 8 === 0 ? root : root * 1.5, t, md.beat * 3.5, 'sine', 0.07 * v);
+      }
+      if (p % 2 === 1) note(ac, M.out, 2637, t, 0.05, 'square', 0.003 * v);
+      M.beat++;
+      M.next += md.beat;
+      continue;
+    }
+    const chord = PROG[Math.floor(b / 8) % 4];
     if (b % 8 === 0) note(ac, M.out, (C[chord[0]] / 2) * md.oct, t, md.beat * 7, 'sine', 0.09 * v);
     if (b % 4 === 0) for (const k of chord) note(ac, M.out, C[k] * md.oct, t, md.beat * 3.5, md.wave, 0.018 * v);
     if (Math.random() < md.mel) {

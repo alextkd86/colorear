@@ -2,6 +2,10 @@
 import { $, el, show, tone } from './common.js';
 import { TYPES, CATEGORIES, HOUSES, drawHouse, worldSize } from './life-furniture.js';
 import { drawAvatar, SPECIAL_TOPS, SPECIAL_BOTTOMS, SPECIAL_ACCS } from './life-avatar.js';
+import { xmasInfo } from './life-xmas.js';
+
+const XMAS_CLOTHES = new Set(['jersey', 'gorronavidad', 'renos']);
+const inSeason = (season) => !season || (season === 'xmas' && xmasInfo().on);
 
 export const SUPER = [
   { id: 'food', emoji: '🥕', name: 'Comida para cocinar (6 platos)', price: 30 },
@@ -13,18 +17,19 @@ export const SUPER = [
 ];
 
 // Ropa y disfraces
-const CLOTH_PRICES = { princesa: 120, hada: 100, karate: 80, superheroe: 120, astronauta: 150, pirata: 90, dino: 110, chef: 60, tutu: 50, corona: 80, tiara: 60, orejas: 40, sombrero: 40, panuelo: 30, gorrochef: 30, casco: 70 };
+const CLOTH_PRICES = { princesa: 120, hada: 100, karate: 80, superheroe: 120, astronauta: 150, pirata: 90, dino: 110, chef: 60, tutu: 50, corona: 80, tiara: 60, orejas: 40, sombrero: 40, panuelo: 30, gorrochef: 30, casco: 70, jersey: 70, gorronavidad: 40, renos: 40 };
 export const CLOTHES = [
   ...SPECIAL_TOPS.map(([id, name]) => ({ kind: 'top', id, name })),
   ...SPECIAL_BOTTOMS.map(([id, name]) => ({ kind: 'bottom', id, name })),
   ...SPECIAL_ACCS.map(([id, name]) => ({ kind: 'acc', id, name })),
-].map((c) => ({ ...c, price: CLOTH_PRICES[c.id] || 50 }));
+].map((c) => ({ ...c, price: CLOTH_PRICES[c.id] || 50, season: XMAS_CLOTHES.has(c.id) ? 'xmas' : undefined }));
 
 export function wearing(av, c) {
   const a = { ...av, [c.kind]: c.id };
   if (c.kind === 'top' && c.id === 'princesa' && a.acc === 'nada') a.acc = 'corona';
   if (c.kind === 'top' && c.id === 'chef' && a.acc === 'nada') a.acc = 'gorrochef';
   if (c.kind === 'top' && c.id === 'pirata' && a.acc === 'nada') a.acc = 'panuelo';
+  if (c.kind === 'top' && c.id === 'jersey' && !['#ef5350', '#66bb6a', '#3949ab', '#ffffff'].includes(a.topColor)) a.topColor = '#ef5350';
   return a;
 }
 
@@ -133,7 +138,7 @@ function priceBtn(price, S, onClick, label) {
 
 function furnitureList(S) {
   const grid = el('div', { className: 'shop-grid' });
-  for (const e of CATALOG.filter((c) => c.cat === ST.tab)) {
+  for (const e of CATALOG.filter((c) => c.cat === ST.tab && inSeason(TYPES[c.type].season))) {
     const t = TYPES[e.type];
     const owned = Object.values(S.houses).reduce((a, h) => a + h.items.filter((i) => i.type === e.type).length, 0) + S.storage.filter((i) => i.type === e.type).length;
     grid.append(el('div', { className: 'shop-card' },
@@ -149,6 +154,7 @@ function clothesList(S) {
   const grid = el('div', { className: 'shop-grid' });
   for (const c of CLOTHES) {
     const have = S.wardrobe.includes(`${c.kind}:${c.id}`);
+    if (!have && !inSeason(c.season)) continue;
     grid.append(el('div', { className: 'shop-card' },
       clothThumb(S.av, c),
       el('div', { className: 'shop-name', textContent: c.name }),
