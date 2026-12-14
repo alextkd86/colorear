@@ -12,6 +12,7 @@ import { xmasInfo, openAdvent, closeAdvent, ADVENT, SANTA, REYES } from './life-
 import { pickSticker, addSticker, stickerPopup, stickerCount, STICKERS } from './life-stickers.js';
 import { openTown, openDiary, stopPlace, FRIENDS, friendById, friendWord, hearts, PETS, SKILLS, GOALS, skillLevel } from './life-town.js';
 import { JOBS, startJob, stopJob, levelFromShifts } from './life-jobs.js';
+import { giftReady, openGift } from './life-gift.js';
 
 const NEEDS = [
   { id: 'hunger', name: 'Comida', emoji: '🍔', decay: 6, sleep: 2, say: '¡Tengo hambre!' },
@@ -59,7 +60,7 @@ export function initLife() {
   window.addEventListener('resize', () => { if (G) resize(); });
   window.__life = () => ({ S, G });
   window.__lifeAct = (n, u) => startAction(n, !!u);
-  window.__lifeFns = { addXP, surprise, startParty, birthday, ev, openMissions, burstConfetti, sticker, xmasSetup, openXmasCal, openXmasGifts, setXM: (d) => { XM = xmasInfo(d); updateXmasBtn(); }, XM: () => XM, tickle };
+  window.__lifeFns = { addXP, showGift, giveGift, surprise, startParty, birthday, ev, openMissions, burstConfetti, sticker, xmasSetup, openXmasCal, openXmasGifts, setXM: (d) => { XM = xmasInfo(d); updateXmasBtn(); }, XM: () => XM, tickle };
   document.addEventListener('visibilitychange', () => { if (document.hidden && G) save(); });
 }
 
@@ -378,6 +379,7 @@ function openGame() {
     critter: null,
     pkg: false,
     fx: [],
+    parts: [],
     out: false,
     callFriend: null,
     ch: { x: 1, y: 1, dir: 'front', faceT: 0, pose: 'stand', step: 0, path: [], queue: [], cur: null, at: null, from: null, hold: null, anim: null, bubble: null, blinkT: 2, label: '' },
@@ -403,6 +405,9 @@ function openGame() {
   say(`¡Hola! Soy ${S.av.name}`);
   G.gest = { kind: 'wave', until: 1.6 };
   updateLvl();
+  $('#life-giftbtn').onclick = (e) => { e.stopPropagation(); showGift(); };
+  updateGiftBtn();
+  if (S.tutorial && giftReady(S)) setTimeout(() => { if (G && giftReady(S)) { note('🎁 ¡Tienes un regalo del día! Toca 🎁'); say('¡Tienes un regalo!'); } }, 2600);
   refreshMusicBtn();
   if (!S.tutorial) setTimeout(() => { if (G && !G.tut) startTut(); }, 900);
   else toast('Toca los muebles para hacer cosas');
@@ -545,7 +550,7 @@ function update(dt) {
   S.t += dmin;
   if (before < 7 * 60 && clockMin() >= 7 * 60) dayStart();
   for (const n of NEEDS) {
-    const rate = sleeping ? n.sleep : n.decay;
+    const rate = (sleeping ? n.sleep : n.decay) * (S.easy ? 0.5 : 1);
     S.needs[n.id] = clamp(S.needs[n.id] - (rate / 60) * dmin);
   }
   S.plantWater = Math.max(0, S.plantWater - dmin / 60);
@@ -596,7 +601,7 @@ function update(dt) {
   G.floats = G.floats.filter((f) => f.t < 1.6);
   if (G.toastT > 0) { G.toastT -= dt; if (G.toastT <= 0) $('#life-toast').hidden = true; }
   G.saveT += dt;
-  if (G.saveT > 8) { G.saveT = 0; save(); }
+  if (G.saveT > 8) { G.saveT = 0; save(); updateGiftBtn(); }
   updatePanel();
 }
 
@@ -945,7 +950,11 @@ function finishStep() {
   endStep(s, true);
   ch.cur = null;
   if (!ch.queue.length) {
-    if (s.type === 'act' && ch.label) addXP(ch.userAct ? 2 : 1);
+    if (s.type === 'act' && ch.label) {
+      addXP(ch.userAct ? 2 : 1);
+      if (S.today) S.today.acts = (S.today.acts || 0) + 1;
+      doneBurst(s);
+    }
     ch.label = '';
     ch.facing = false;
     if (s.type === 'act') ch.hold = null;
@@ -1396,13 +1405,145 @@ function tickle() {
   addFloat('🎈 +4');
 }
 
+function jump() {
+  closeMenu();
+  if (G.sleeper) { toast('😴 ¡Shhh! Está durmiendo'); return; }
+  G.gest = { kind: 'cheer', until: G.time + 1.3, jump: true };
+  [330, 440, 330, 494].forEach((f, i) => tone(f, 0.1, 'sine', i * 0.2, 0.08, f * 1.8));
+  sayLine(pick(['¡Boing, boing!', '¡Mira qué alto!', '¡Hasta el techo!']));
+  S.needs.fun = clamp(S.needs.fun + 2);
+}
+
+function sing() {
+  closeMenu();
+  if (G.sleeper) { toast('😴 ¡Shhh! Está durmiendo'); return; }
+  G.gest = { kind: 'wave', until: G.time + 2.2 };
+  G.ch.talking = true;
+  setTimeout(() => { if (G) G.ch.talking = false; }, 2200);
+  sayLine(pick(['🎵 ¡La, la, la!', '🎵 ¡Tralarí, tralará!', '🎶 ¡Do, re, mi, fa, sol!']));
+  [523, 587, 659, 698, 784, 698, 659, 523].forEach((f, i) => tone(f, 0.2, 'triangle', i * 0.22, 0.06));
+  for (let i = 0; i < 6; i++) setTimeout(() => { if (G) emitParts(i % 2 ? '🎶' : '🎵', 1); }, i * 330);
+  S.needs.fun = clamp(S.needs.fun + 3);
+}
+
+// partículas (emojis) que salen del personaje
+function emitParts(emoji, n = 6) {
+  const ch = G.ch;
+  for (let i = 0; i < n; i++) {
+    G.parts.push({ e: emoji, x: ch.x + 0.5 + (Math.random() - 0.5) * 0.5, y: ch.y - 1.3 + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 1.6, vy: -1 - Math.random() * 0.8, t: 0, life: 1.2 + Math.random() * 0.5, s: 0.34 + Math.random() * 0.16 });
+  }
+}
+const BURST = { hunger: '😋', energy: '⚡', hygiene: '🫧', fun: '⭐', social: '💖' };
+function doneBurst(s) {
+  let best = null;
+  let bv = 0;
+  for (const [k, v] of Object.entries(s.gain || {})) if (v > bv && BURST[k]) { bv = v; best = k; }
+  const e = best ? BURST[best] : '✨';
+  emitParts(e, 4);
+  emitParts('✨', 3);
+  tone(1318, 0.08, 'sine', 0, 0.05);
+  tone(1760, 0.12, 'sine', 0.07, 0.05);
+}
+function drawParts() {
+  const { g, T } = G;
+  if (!G.parts.length) return;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const q of G.parts) {
+    const k = q.t / q.life;
+    g.globalAlpha = k < 0.15 ? k / 0.15 : Math.max(0, 1 - (k - 0.5) / 0.5);
+    g.font = `${T * q.s * (0.8 + Math.min(1, k * 4) * 0.2)}px system-ui, "Apple Color Emoji", sans-serif`;
+    g.fillText(q.e, q.x * T, q.y * T);
+  }
+  g.globalAlpha = 1;
+}
+
+// Día perfecto: una vez al día, si todo está muy alto después de cuidarle
+function checkPerfect() {
+  const t = S.today;
+  if (!t || t.perfect || G.sleeper || (t.acts || 0) < 3) return;
+  if (!NEEDS.every((n) => S.needs[n.id] >= 85)) return;
+  t.perfect = true;
+  S.money += 25;
+  G.cheerT = 2;
+  burstConfetti();
+  sfx.win();
+  note(`🌟 ¡Día perfecto! ${S.av.name} está súper feliz · +25 🪙`);
+  say('¡Día perfecto!');
+  addXP(5);
+  ev('perfect');
+}
+
+// ---------- regalo del día ----------
+const GIFT_CLOTH = {
+  chica: [['top', 'princesa'], ['top', 'hada'], ['bottom', 'tutu'], ['acc', 'tiara'], ['acc', 'corona'], ['acc', 'orejas'], ['acc', 'sombrero']],
+  chico: [['top', 'superheroe'], ['top', 'astronauta'], ['top', 'pirata'], ['top', 'dino'], ['top', 'karate'], ['acc', 'sombrero'], ['acc', 'panuelo'], ['acc', 'casco']],
+};
+function giftCloth() {
+  const list = GIFT_CLOTH[S.av.gender === 'chico' ? 'chico' : 'chica'].filter(([k, id]) => !S.wardrobe.includes(`${k}:${id}`));
+  if (!list.length) return null;
+  const [k, id] = pick(list);
+  const names = k === 'top' ? AV.SPECIAL_TOPS : k === 'bottom' ? AV.SPECIAL_BOTTOMS : AV.SPECIAL_ACCS;
+  return { key: `${k}:${id}`, name: names.find(([x]) => x === id)?.[1] || id };
+}
+function giveGift(p, streak) {
+  let text = '';
+  if (/^c\d+$/.test(p.id)) {
+    const n = Number(p.id.slice(1));
+    S.money += n;
+    ev('earn', n);
+    text = `¡Has ganado ${n} 🪙!`;
+  } else if (p.id === 'sticker') {
+    text = '¡Una pegatina para tu álbum!';
+    setTimeout(() => { if (G) sticker(); }, 1300);
+  } else if (p.id === 'treat') {
+    S.pantry.icecream = (S.pantry.icecream || 0) + 1;
+    text = '¡Un helado! Está en la nevera 🍦';
+  } else if (p.id === 'stars') {
+    addXP(10);
+    text = '¡10 estrellas ⭐!';
+  } else if (p.id === 'cloth') {
+    const c = giftCloth();
+    if (c) { S.wardrobe.push(c.key); text = `¡Ropa nueva para tu armario: ${c.name}!`; } else { S.money += 80; text = '¡Has ganado 80 🪙!'; }
+  } else if (p.id === 'furni') {
+    const f = pick(['teddy', 'flowers', 'bigplant', 'rockinghorse', 'plant']);
+    S.storage.push({ type: f });
+    text = `¡${TYPES[f].emoji} ${TYPES[f].name}! Está en el almacén (🛠️ Decorar)`;
+  }
+  if (streak === 7) {
+    S.money += 150;
+    text += '\n🌟 ¡7 días seguidos! Súper regalo: +150 🪙';
+    setTimeout(() => { if (G) burstConfetti(); }, 300);
+  }
+  if (G) G.cheerT = 1.6;
+  save();
+  updateGiftBtn();
+  return text;
+}
+function showGift() {
+  closeMenu();
+  tone(988, 0.08, 'triangle');
+  if (!giftReady(S)) { note('🎁 Ya has abierto el regalo de hoy. ¡Vuelve mañana!'); return; }
+  openGift($('#life-gift'), S, giveGift);
+}
+function updateGiftBtn() {
+  const b = $('#life-giftbtn');
+  if (!b || !S) return;
+  b.hidden = !S.tutorial || !giftReady(S);
+  b.style.top = XM.on ? '92px' : '50px';
+}
+
 function openCharMenu(px, py) {
   const low = lowestNeed();
   const m = Math.round(mood());
   openMenu(`${moodEmoji()} ${S.av.name}`, [
     { emoji: '💃', label: 'Bailar', onClick: () => startAction('dance') },
+    { emoji: '🦘', label: 'Saltar', onClick: () => jump() },
+    { emoji: '🎤', label: 'Cantar', onClick: () => sing() },
     { emoji: '👋', label: 'Saludar', onClick: () => startAction('hello') },
     { emoji: '🤭', label: 'Cosquillas', onClick: () => tickle() },
+    ...(has('wardrobe') ? [{ emoji: '👗', label: 'Cambiarse de ropa', onClick: () => startAction('dress', true) }] : []),
+    ...(S.pet && G.pet ? [{ emoji: PETS[S.pet.kind].emoji, label: `Jugar con ${S.pet.name}`, onClick: () => startAction('petplay', true) }] : []),
     { emoji: '🤔', label: '¿Qué necesitas?', onClick: () => { closeMenu(); sayLine(S.needs[low.id] < 60 ? low.say : m > 70 ? '¡Estoy feliz!' : '¡Estoy bien!'); } },
   ], px, py);
 }
@@ -1563,7 +1704,7 @@ function passTime(mins, gains = {}) {
   const dm = mins / steps;
   for (let i = 0; i < steps; i++) {
     S.t += dm;
-    for (const n of NEEDS) S.needs[n.id] = clamp(S.needs[n.id] - (n.decay / 60) * dm);
+    for (const n of NEEDS) S.needs[n.id] = clamp(S.needs[n.id] - ((n.decay * (S.easy ? 0.5 : 1)) / 60) * dm);
     for (const [k, v] of Object.entries(gains)) S.needs[k] = clamp(S.needs[k] + v / steps);
     S.plantWater = Math.max(0, S.plantWater - dm / 60);
     if (S.pet) { S.pet.food = Math.max(0, S.pet.food - (4 / 60) * dm); S.pet.love = Math.max(0, S.pet.love - (2 / 60) * dm); }
@@ -1597,6 +1738,8 @@ function townApi() {
     deletePhoto,
     minis: () => S.minis !== false,
     toggleMinis: () => { S.minis = S.minis === false; save(); return S.minis; },
+    easy: () => !!S.easy,
+    toggleEasy: () => { S.easy = !S.easy; save(); return S.easy; },
     music: () => S.music,
     sticker,
   };
@@ -2369,6 +2512,7 @@ function autoPlace(type) {
 }
 
 function updateXmasBtn() {
+  updateGiftBtn();
   const b = $('#life-xmas');
   if (!b) return;
   b.hidden = !XM.on;
@@ -2581,6 +2725,9 @@ function updateSurprises(dt, dmin) {
     if (f.kind === 'conf') f.r += f.vr * dt;
   }
   G.fx = G.fx.filter((f) => f.t < f.life);
+  for (const q of G.parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1.2 * dt; }
+  G.parts = G.parts.filter((q) => q.t < q.life);
+  checkPerfect();
   // en fiesta, si no hace nada, baila
   if (partyOn() && !G.ch.cur && !G.ch.queue.length && G.idle > 1.5 && G.guests.length) startAction('dance');
 }
@@ -2788,6 +2935,7 @@ function tutEnd() {
   S.tutorial = true;
   save();
   hideTut();
+  updateGiftBtn();
 }
 
 function hideTut() {
@@ -2871,6 +3019,7 @@ function render() {
     }
   }
   drawNeedHint();
+  drawParts();
   // noche
   const dk = W.darkness;
   if (dk > 0 && !G.decor) {

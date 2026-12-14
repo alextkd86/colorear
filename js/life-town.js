@@ -405,6 +405,8 @@ export async function openDiary(api) {
   help.onclick = () => A.tutorial();
   const mini = el('button', { className: 'big-btn diary-help', textContent: `🎮 Minijuegos al cocinar, ducharse…: ${A.minis() ? 'Sí' : 'No'}` });
   mini.onclick = () => { const on = A.toggleMinis(); mini.textContent = `🎮 Minijuegos al cocinar, ducharse…: ${on ? 'Sí' : 'No'}`; };
+  const easy = el('button', { className: 'big-btn diary-help', textContent: `👶 Modo peque (todo baja más despacio): ${A.easy() ? 'Sí' : 'No'}` });
+  easy.onclick = () => { const on = A.toggleEasy(); easy.textContent = `👶 Modo peque (todo baja más despacio): ${on ? 'Sí' : 'No'}`; };
   const photos = album.length
     ? el('div', { className: 'diary-album' }, ...album.map((ph) => {
       const im = el('img', { className: 'diary-photo', src: ph.data, alt: `Foto del día ${ph.day}` });
@@ -412,7 +414,7 @@ export async function openDiary(api) {
       return im;
     }))
     : el('p', { className: 'hint', textContent: 'Aún no hay fotos. Toca 📸 en tu casa para hacer una.' });
-  body.replaceChildren(help, mini, sec(`📸 Álbum de fotos (${album.length})`), photos, sec(`🌟 Álbum de pegatinas (${stickerCount(S)} de ${STICKERS.length})`), albumView(S), sec(`🏆 Objetivos (${done} de ${shown.length})`), goals, sec('🌟 Habilidades'), skills, sec('👫 Amigos'), friends, sec('🐾 Mascota'), pet);
+  body.replaceChildren(help, mini, easy, sec(`📸 Álbum de fotos (${album.length})`), photos, sec(`🌟 Álbum de pegatinas (${stickerCount(S)} de ${STICKERS.length})`), albumView(S), sec(`🏆 Objetivos (${done} de ${shown.length})`), goals, sec('🌟 Habilidades'), skills, sec('👫 Amigos'), friends, sec('🐾 Mascota'), pet);
   show('life-diary');
   body.scrollTop = 0;
 }
