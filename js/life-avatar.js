@@ -4,7 +4,10 @@ import { HAIR_BOY, HAIR_GIRL, hairId, frontBack, frontCap, backHead, backOver, s
 // ropa con sombras y detalles. Se ve de frente, de espaldas y de lado, andando, de pie o sentado.
 // Todo es original: formas sencillas, sin personajes conocidos.
 
-export const SKINS = ['#ffe0cc', '#f6cba9', '#e8b38a', '#c98e62', '#9c6942', '#6b4429'];
+export const SKINS = ['#ffe0cc', '#f6cba9', '#e8b38a', '#c98e62', '#9c6942', '#6b4429', '#fff1e6', '#d9a066', '#4a2c1a'];
+// en el creador, de más clara a más oscura
+export const SKINS_UI = ['#fff1e6', '#ffe0cc', '#f6cba9', '#e8b38a', '#d9a066', '#c98e62', '#9c6942', '#6b4429', '#4a2c1a'];
+const BASE_SKINS = SKINS.slice(0, 6); // los vecinos siguen teniendo el mismo tono
 export const HAIR_COLORS = ['#2a1c13', '#553521', '#8a5a2e', '#c4894a', '#e9c46f', '#c4532b', '#ef7fb4', '#8e6bd1', '#4a9ae6', '#3fbfa8', '#f3e0a8', '#7b2e22'];
 const NATURAL_HAIR = ['#2a1c13', '#553521', '#8a5a2e', '#c4894a', '#e9c46f', '#c4532b', '#f3e0a8', '#7b2e22'];
 export const EYE_COLORS = ['#5b3a29', '#2f7fd6', '#3f9a4f', '#8d6e63', '#7e57c2', '#212121', '#7f9bb0'];
@@ -63,7 +66,7 @@ function makeAvatar(gender, r) {
   if (top === 'vestido' || top === 'vestidolargo') bottom = 'pantalon';
   return {
     ...defaultAvatar(g),
-    skin: pick(SKINS),
+    skin: pick(BASE_SKINS),
     hair: pick(hairFor(g))[0],
     hairColor: pick(NATURAL_HAIR),
     eyes: pick(EYE_COLORS),
@@ -192,11 +195,13 @@ const FULL_SKIRT = new Set(['princesa', 'vestidolargo']);
 const COVER_LEGS = new Set(['pantalon', 'chandal', 'mallas']);
 
 const BODY = {
-  chico: { sh: 10, ax: 8.6, ch: 8.8, wa: 7.9, hp: 8.3, lx: 4.1, up: 2.05, fo: 1.7, wr: 1.3, th: 3.7, kn: 2.55, ca: 2.8, an: 1.55, neck: 2.35, foot: 2.6, hand: 1 },
-  chica: { sh: 8.9, ax: 7.7, ch: 8.0, wa: 6.6, hp: 8.6, lx: 4.0, up: 1.8, fo: 1.5, wr: 1.15, th: 3.7, kn: 2.4, ca: 2.65, an: 1.4, neck: 2.05, foot: 2.35, hand: 0.92 },
+  chico: { sh: 10.4, ax: 9.1, ch: 9.3, wa: 8.6, hp: 8.9, lx: 4.5, up: 2.45, fo: 2.1, wr: 1.5, th: 4.3, kn: 3.0, ca: 3.25, an: 1.8, neck: 2.6, foot: 2.95, hand: 1.12 },
+  chica: { sh: 9.5, ax: 8.3, ch: 8.7, wa: 7.6, hp: 9.0, lx: 4.35, up: 2.2, fo: 1.85, wr: 1.32, th: 4.2, kn: 2.85, ca: 3.1, an: 1.62, neck: 2.3, foot: 2.7, hand: 1.04 },
 };
-const KNEE_Y = -25.6;
+const KNEE_Y = -24.8;
 const ANKLE_Y = -5;
+// Todo lo de la cintura para arriba se dibuja UP unidades más abajo: piernas algo más cortas, como un niño.
+const UP = 2;
 
 function palette(av, opt) {
   const pj = opt.pajama;
@@ -248,6 +253,27 @@ function palette(av, opt) {
 }
 
 // ---------------------------------------------------------------- cabeza
+// En el cuerpo, la cabeza se dibuja un 10 % más grande (proporciones de niño) con la barbilla en CHIN_AT.
+const HK = 1.15;
+const CHIN = -79.5;
+const CHIN_AT = -78.3;
+function inHead(g, fn) {
+  g.save();
+  g.translate(0, CHIN_AT);
+  g.scale(HK, HK);
+  g.translate(0, -CHIN);
+  fn();
+  g.restore();
+}
+// colorete suave
+function blush(g, x, y, rx, ry, a) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, rx);
+  gr.addColorStop(0, `rgba(255,110,120,${a})`);
+  gr.addColorStop(1, 'rgba(255,110,120,0)');
+  g.fillStyle = gr;
+  ell(g, x, y, rx, ry);
+  g.fill();
+}
 const HX = 0;
 const HY = -89.6;
 const HR = 10.2;
@@ -292,6 +318,13 @@ function ear(g, P, x, flip) {
 function eye(g, P, ex, ey, s, opt) {
   const closed = opt.eyesClosed || opt.blink;
   g.lineCap = 'round';
+  // ojos de risa (al celebrar o con cosquillas): arcos hacia arriba
+  if (opt.laugh && !opt.eyesClosed) {
+    g.beginPath(); g.moveTo(ex - s * 1.6, ey + 0.5); g.quadraticCurveTo(ex + s * 0.1, ey - 1.7, ex + s * 1.7, ey + 0.4);
+    g.strokeStyle = '#3b2a22'; g.lineWidth = P.girl ? 0.75 : 0.65; g.stroke();
+    if (P.lashes) { g.beginPath(); g.moveTo(ex + s * 1.6, ey + 0.2); g.lineTo(ex + s * 2.3, ey - 0.3); g.lineWidth = 0.4; g.stroke(); }
+    return;
+  }
   if (closed) {
     g.beginPath(); g.moveTo(ex - s * 1.7, ey); g.quadraticCurveTo(ex, ey + 1, ex + s * 1.8, ey - 0.1);
     g.strokeStyle = '#3b2a22'; g.lineWidth = P.girl ? 0.6 : 0.5; g.stroke();
@@ -323,6 +356,8 @@ function eye(g, P, ex, ey, s, opt) {
   ell(g, lx, ey - 0.1, ir, ir);
   g.fillStyle = gr;
   g.fill();
+  ell(g, lx, ey - 0.1, ir, ir);
+  g.strokeStyle = shade(P.eyes, 0.5); g.lineWidth = 0.2; g.stroke();
   ell(g, lx, ey - 0.1, ir * 0.48, ir * 0.48);
   g.fillStyle = '#141414';
   g.fill();
@@ -346,6 +381,8 @@ function eye(g, P, ex, ey, s, opt) {
     g.moveTo(ex + s * 1.25, ey - 0.85); g.lineTo(ex + s * 1.8, ey - 1.55);
     g.stroke();
   }
+  // pliegue del párpado
+  if (!sleepy) { g.beginPath(); g.moveTo(ex - s * 1.3, ey - 1.75); g.quadraticCurveTo(ex + s * 0.2, ey - top - 0.85, ex + s * 1.6, ey - 1.25); g.strokeStyle = 'rgba(120,70,60,0.18)'; g.lineWidth = 0.22; g.stroke(); }
   // párpado de abajo
   g.beginPath(); g.moveTo(ex - s * 1.2, ey + 0.75); g.quadraticCurveTo(ex, ey + 1.25, ex + s * 1.3, ey + 0.45);
   g.strokeStyle = 'rgba(120,70,60,0.3)'; g.lineWidth = 0.3; g.stroke();
@@ -406,15 +443,24 @@ function mouth(g, P, opt) {
 }
 
 function faceFront(g, P, av, opt) {
-  for (const s of [-1, 1]) eye(g, P, s * 3.05, -89, s, opt);
+  for (const s of [-1, 1]) {
+    const ex = s * 3.05;
+    g.save(); g.translate(ex, -89); g.scale(1.08, 1.08); g.translate(-ex, 89);
+    eye(g, P, ex, -89, s, opt);
+    g.restore();
+  }
   brows(g, P, av, opt);
   // nariz
+  ell(g, 0.75, -87.2, 0.75, 1.6); g.fillStyle = 'rgba(150,80,60,0.1)'; g.fill();
+  ell(g, -0.25, -86.6, 0.5, 0.3); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fill();
   g.beginPath(); g.moveTo(0.4, -88.4); g.quadraticCurveTo(1, -86.6, 0.1, -86); g.strokeStyle = P.skinL; g.lineWidth = 0.4; g.stroke();
   g.fillStyle = 'rgba(120,60,50,0.28)';
   for (const s of [-1, 1]) { ell(g, s * 0.6, -86.15, 0.3, 0.17); g.fill(); }
   // mofletes
-  g.fillStyle = P.girl ? 'rgba(255,105,120,0.3)' : 'rgba(255,105,120,0.18)';
-  for (const s of [-1, 1]) { ell(g, s * 4.7, -85.6, 1.6, 0.85); g.fill(); }
+  for (const s of [-1, 1]) blush(g, s * 4.6, -85.5, 2.2, 1.3, P.girl ? 0.42 : 0.26);
+  // luz en la frente y sombra bajo el labio
+  ell(g, -1.6, -94.6, 2.6, 1.2); g.fillStyle = 'rgba(255,255,255,0.13)'; g.fill();
+  ell(g, 0, -81.9, 1.1, 0.35); g.fillStyle = 'rgba(150,80,60,0.12)'; g.fill();
   if (P.freckles) {
     g.fillStyle = shade(P.skin, 0.7);
     for (const [fx, fy] of [[-4.4, -86.6], [-3.4, -86], [-5.1, -85.8], [4.4, -86.6], [3.4, -86], [5.1, -85.8], [-1.4, -87.2], [1.4, -87.2], [-2.3, -86.4], [2.3, -86.4]]) { ell(g, fx, fy, 0.22, 0.22); g.fill(); }
@@ -475,8 +521,7 @@ function headSide(g, P, av, opt) {
   }
   g.beginPath(); g.moveTo(3.6, -91.8); g.quadraticCurveTo(5.4, -92.9 + (opt.mood === 'surprised' ? -0.8 : 0), 7, -92.1);
   g.strokeStyle = P.hairL; g.lineWidth = P.girl ? 0.55 : 0.85; g.stroke();
-  g.fillStyle = P.girl ? 'rgba(255,105,120,0.3)' : 'rgba(255,105,120,0.18)';
-  ell(g, 4.4, -85.6, 1.6, 0.85); g.fill();
+  blush(g, 4.4, -85.5, 2.1, 1.2, P.girl ? 0.42 : 0.26);
   if (P.freckles) { g.fillStyle = shade(P.skin, 0.7); for (const [fx, fy] of [[4, -86.6], [5.2, -86], [3.4, -85.8]]) { ell(g, fx, fy, 0.22, 0.22); g.fill(); } }
   if (opt.mouth === 'open' || opt.mouth === 'yawn') { ell(g, 7, -83.4, 0.8, 1); fs(g, '#8e2b2b', null); }
   else { g.beginPath(); g.moveTo(6.2, -83.6); g.quadraticCurveTo(6.9, -82.9, 7.4, -83.4); g.strokeStyle = '#9a4040'; g.lineWidth = 0.5; g.stroke(); }
@@ -876,8 +921,8 @@ function skirt(g, P, view, sit) {
   let hem;
   let w;
   const long = FULL_SKIRT.has(t) || (!dress && P.bottom === 'faldalarga');
-  if (t === 'princesa') { hem = -2; w = 19; }
-  else if (t === 'vestidolargo' || P.bottom === 'faldalarga') { hem = -10; w = 13.4; }
+  if (t === 'princesa') { hem = -2 - UP; w = 19; }
+  else if (t === 'vestidolargo' || P.bottom === 'faldalarga') { hem = -10 - UP; w = 13.4; }
   else if (t === 'hada') { hem = -32; w = 14; }
   else if (dress) { hem = -33; w = 13.2; }
   else if (P.bottom === 'tutu') { hem = -38.6; w = 16.4; }
@@ -1096,7 +1141,12 @@ function legDraw(g, P, pts, dark, shin) {
   const skin = dark ? P.skinS : P.skin;
   const pc = dark ? shade(P.bottomColor, 0.88) : P.bottomColor;
   const covered = !dress && COVER_LEGS.has(b);
-  if (!covered) limb(g, pts, [B.th, B.kn, B.ca, B.an], skin, P.skinL);
+  if (!covered) {
+    limb(g, pts, [B.th, B.kn, B.ca, B.an], skin, P.skinL);
+    const k = pts[1];
+    g.beginPath(); g.moveTo(k[0] - B.kn * 0.5, k[1] + 0.5); g.quadraticCurveTo(k[0], k[1] + 1.4, k[0] + B.kn * 0.5, k[1] + 0.5);
+    g.strokeStyle = 'rgba(120,60,50,0.18)'; g.lineWidth = 0.3; g.stroke();
+  }
   if (dress || b === 'nada' || (shin && b === 'corto')) return;
   if (b === 'pantalon') {
     const ws = P.girl ? [B.th + 0.45, B.kn + 0.7, B.ca + 0.45, B.an + 1.05] : [B.th + 0.6, B.kn + 1.05, B.ca + 0.6, B.an + 1.65];
@@ -1205,10 +1255,10 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
     const sw = walking ? Math.sin(step) : 0;
     const legPts = (k) => {
       const a = sw * 0.5 * k;
-      const hip = [0.2, -47.4];
-      const knee = [hip[0] + Math.sin(a) * 21.6, hip[1] + Math.cos(a) * 21.6];
+      const hip = [0.2, -47.4 + UP];
+      const knee = [hip[0] + Math.sin(a) * 20.6, hip[1] + Math.cos(a) * 20.6];
       const bend = Math.max(0, -k * sw) * 0.7;
-      const ank = [knee[0] + Math.sin(a - bend) * 20.6, Math.min(knee[1] + Math.cos(a - bend) * 20.6, -4.6)];
+      const ank = [knee[0] + Math.sin(a - bend) * 19.8, Math.min(knee[1] + Math.cos(a - bend) * 19.8, -4.6)];
       return [hip, knee, lerp(knee, ank, 0.45), ank];
     };
     const armPts = (k) => {
@@ -1218,30 +1268,34 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
       const w = [e[0] + Math.sin(a + 0.25) * 11, e[1] + Math.cos(a + 0.25) * 11];
       return [s, e, w];
     };
+    g.save();
+    g.translate(0, UP);
     if (P.top === 'superheroe') cape(g, 'side', capeColor);
     if (P.top === 'hada') wings(g, 'side');
     if (P.top === 'astronauta') backpack(g, 'side');
     if (P.top === 'dino') tail(g, P, 'side');
     if (!opt.hold) armDraw(g, P, armPts(-1), true, { thumb: 1 });
+    g.restore();
     for (const k of [-1, 1]) {
       const lp = legPts(k);
       if (!fullSkirt) legDraw(g, P, lp, k < 0);
       shoeSide(g, P, lp[3][0], lp[3][1], k < 0);
     }
+    g.translate(0, UP);
     // cadera de perfil
     if (COVER_LEGS.has(P.bottom) || P.bottom === 'corto') {
-      if (!dress) { rrect(g, -5.2, -52, 10, 8.4, 3); shaded(g, P.bottomColor, -5, 5, P.bottomL); }
+      if (!dress) { rrect(g, -5.8, -52, 11.2, 8.6, 3.2); shaded(g, P.bottomColor, -5.8, 5.4, P.bottomL); }
     }
     if (hasSkirt) skirt(g, P, 'side');
     // cuello y torso de perfil
-    limb(g, [[0.6, -81.2], [0.6, -74.4]], [B.neck * 0.85, B.neck], P.skinS, P.skinL);
-    const fr = P.girl ? 3.8 : 4.6;
+    limb(g, [[0.6, -80.2], [0.6, -74.4]], [B.neck * 0.9, B.neck * 1.05], P.skinS, P.skinL);
+    const fr = P.girl ? 4.5 : 5.2;
     const hemY = dress ? -55.6 : -46.8;
     g.beginPath();
     g.moveTo(-3.6, -75.2);
-    g.quadraticCurveTo(-5.4, -72.6, -5, -66);
-    g.quadraticCurveTo(-4.2, -59.6, P.girl ? -4 : -4.4, -56.4);
-    g.quadraticCurveTo(P.girl ? -5.8 : -5.2, -51, -5.2, hemY);
+    g.quadraticCurveTo(-6, -72.6, -5.6, -66);
+    g.quadraticCurveTo(-4.8, -59.6, P.girl ? -4.6 : -5, -56.4);
+    g.quadraticCurveTo(P.girl ? -6.4 : -5.8, -51, -5.8, hemY);
     g.lineTo(fr - 0.2, hemY);
     g.quadraticCurveTo(fr, -51, fr - (P.girl ? 0.8 : 0.4), -56.4);
     g.quadraticCurveTo(fr + 0.2, -61, fr + 0.4, -65.6);
@@ -1258,8 +1312,9 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
     if (P.top === 'karate') { g.fillStyle = P.accentColor; g.fillRect(-5, -50.6, fr + 5, 2.4); }
     if (P.top === 'pirata') { g.save(); g.clip(); stripes(g, '#e53935', -6, 6, -72, -46, 3.2); g.restore(); }
     if (P.print === 'rayas' && PRINTABLE.has(P.top)) { g.save(); g.beginPath(); g.rect(-5.6, -76, fr + 6, 30); g.clip(); stripes(g, isLight(P.topColor) ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.35)', -6, 6, -72, -46); g.restore(); }
-    headSide(g, P, av, opt);
-    accessory(g, P, 'side');
+    g.save(); g.translate(0.4, 0.9);
+    inHead(g, () => { headSide(g, P, av, opt); accessory(g, P, 'side'); });
+    g.restore();
     if (opt.hold) {
       armDraw(g, P, [[0.4, -72.2], [5.4, -62], [10.6, -64]], false, { thumb: -1 });
       emoji(g, opt.hold, 12.6, -67, 10);
@@ -1273,11 +1328,15 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
 
   const back = view === 'back';
   const sw = walking ? Math.sin(step) : 0;
+  if (sit) g.translate(0, UP);
   if (!back) {
+    g.save();
+    if (!sit) g.translate(0, UP);
     if (P.top === 'superheroe') cape(g, 'front', capeColor);
     if (P.top === 'hada') wings(g, 'front');
     if (P.top === 'dino') tail(g, P, 'front');
-    if (P.top !== 'dino') frontBack(g, P, av);
+    if (P.top !== 'dino') inHead(g, () => frontBack(g, P, av));
+    g.restore();
   }
   // piernas
   for (const s of [-1, 1]) {
@@ -1304,24 +1363,25 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
       }
       continue;
     }
-    const hip = [hx, -47.6];
+    const hip = [hx, -47.6 + UP];
     const knee = [hx * 0.97, KNEE_Y - lift * 0.5];
     const ank = [hx * 0.95, ANKLE_Y - lift];
     legDraw(g, P, [hip, knee, lerp(knee, ank, 0.42), ank], false);
     shoeFront(g, P, ank[0], ank[1], s, false);
   }
+  if (!sit) g.translate(0, UP);
   if (!sit) hips(g, P);
   if (hasSkirt) skirt(g, P, 'front', sit && !fullSkirt);
   // respirar (de pie y quieto): sube y baja un poco el cuerpo
   if (opt.breath != null && !walking && !sit) g.translate(0, -(Math.sin(opt.breath * 2.4) + 1) * 0.35);
   // cuello
-  limb(g, [[0, -81.6], [0, -74.6]], [B.neck, B.neck + 0.35], P.skinS, P.skinL);
-  ell(g, 0, -80.4, B.neck + 0.2, 1); g.fillStyle = 'rgba(90,40,30,0.15)'; g.fill();
+  limb(g, [[0, -80.4], [0, -74.6]], [B.neck, B.neck + 0.4], P.skinS, P.skinL);
+  ell(g, 0, -77.6, B.neck + 0.3, 1.4); g.fillStyle = 'rgba(90,40,30,0.18)'; g.fill();
   // brazos (detrás del torso: así el hombro queda natural)
   const gest = opt.arms;
   const at = opt.armT || 0;
   for (const s of [-1, 1]) {
-    const S = [s * (B.ax - 0.3), -72.4];
+    const S = [s * (B.ax - 0.9), -70.4];
     if (opt.hold && s > 0 && !back) continue;
     if (gest === 'yawn' && s < 0 && !back) continue; // la mano va a la boca (se pinta después)
     if (gest === 'cheer') {
@@ -1344,13 +1404,17 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
   if (back && P.top === 'hada') wings(g, 'back');
   if (back && P.top === 'dino') tail(g, P, 'back');
   if (back) {
-    headBack(g, P, av);
-    if (P.top !== 'dino') backOver(g, P, av);
-    accessory(g, P, 'back');
+    inHead(g, () => {
+      headBack(g, P, av);
+      if (P.top !== 'dino') backOver(g, P, av);
+      accessory(g, P, 'back');
+    });
   } else {
-    headFront(g, P, av, gest === 'yawn' ? { ...opt, mouth: 'yawn', eyesClosed: true } : opt);
-    accessory(g, P, 'front');
-    if (gest === 'yawn') armDraw(g, P, [[-B.ax, -72.2], [-B.ax - 2, -63], [-2.6, -79.4]], false, { thumb: 1 });
+    inHead(g, () => {
+      headFront(g, P, av, gest === 'yawn' ? { ...opt, mouth: 'yawn', eyesClosed: true } : gest === 'cheer' ? { ...opt, laugh: true, mouth: 'open' } : opt);
+      accessory(g, P, 'front');
+    });
+    if (gest === 'yawn') armDraw(g, P, [[-B.ax, -71.6], [-B.ax - 2, -63], [-2.4, -77.8]], false, { thumb: 1 });
     if (opt.hold) {
       armDraw(g, P, [[B.ax, -72.2], [B.ax + 2.6, -60.4], [B.ax - 2.2, -56.6]], false, { thumb: 1 });
       emoji(g, opt.hold, B.ax - 2.6, -59.6, 10);

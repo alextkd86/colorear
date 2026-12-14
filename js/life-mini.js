@@ -155,7 +155,7 @@ function wash(m) {
   const cx = st.W / 2;
   const foot = st.H * 0.97;
   // manchas por la cara, brazos, cuerpo y piernas (en unidades del personaje)
-  const zones = [[-4.8, -84.8, 0.55], [4.8, -84.8, 0.55], [0, -59, 1], [-4, -66, 0.9], [4.5, -51, 0.9], [-10.4, -56, 0.6], [10.4, -53, 0.6], [-4, -30, 0.8], [4, -36, 0.8], [-4, -15, 0.7], [4.2, -20, 0.7], [0, -97.4, 0.6]];
+  const zones = [[-5.3, -83.2, 0.55], [5.3, -83.2, 0.55], [0, -59, 1], [-4, -66, 0.9], [4.5, -51, 0.9], [-10.4, -56, 0.6], [10.4, -53, 0.6], [-4, -30, 0.8], [4, -36, 0.8], [-4, -15, 0.7], [4.2, -20, 0.7], [0, -96.6, 0.6]];
   for (const [ux, uy, k] of shuffle(zones).slice(0, st.left)) {
     st.spots.push({ x: cx + (ux / 100) * h, y: foot + (uy / 100) * h, r: h * (0.03 + Math.random() * 0.015) * k, alive: true });
   }

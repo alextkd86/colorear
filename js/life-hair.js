@@ -70,7 +70,7 @@ function lock(g, P, r, c1, c2, t, w, col, line = true) {
   g.bezierCurveTo(c2[0] - mx * w * 0.45, c2[1] - my * w * 0.45, c1[0] - nx * w * 0.85, c1[1] - ny * w * 0.85, r[0] - nx * w, r[1] - ny * w);
   // raíz redondeada
   const bx = -(c1[0] - r[0]); const by = -(c1[1] - r[1]); const bl = Math.hypot(bx, by) || 1;
-  g.quadraticCurveTo(r[0] + (bx / bl) * w * 1.1, r[1] + (by / bl) * w * 1.1, r[0] + nx * w, r[1] + ny * w);
+  g.quadraticCurveTo(r[0] + (bx / bl) * w * 0.6, r[1] + (by / bl) * w * 0.6, r[0] + nx * w, r[1] + ny * w);
   g.closePath();
   g.fillStyle = col;
   g.fill();
@@ -91,7 +91,7 @@ function strands(g, P, list, w = 0.32, col) {
   }
 }
 // brillo del pelo
-function shine(g, x0, y0, cx, cy, x1, y1, a = 0.38, w = 1.3) {
+function shine(g, x0, y0, cx, cy, x1, y1, a = 0.24, w = 1.3) {
   g.lineCap = 'round';
   g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1);
   g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.stroke();
@@ -111,6 +111,48 @@ function curl(g, P, x, y, r, col) {
   g.beginPath(); g.arc(x + r * 0.1, y + r * 0.1, r * 0.55, Math.PI * 0.9, Math.PI * 2.1);
   g.strokeStyle = P.hairS; g.lineWidth = 0.35; g.stroke();
 }
+// Mechón rizado: una cinta que ondula de (x, y0) a y1 y se estrecha al final.
+function ringlet(g, P, x, y0, y1, amp, w, col, ph = 0) {
+  const n = 48;
+  const L = [];
+  const R = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const y = y0 + (y1 - y0) * t;
+    const cx = x + Math.sin(t * Math.PI * 5 + ph) * amp * (0.4 + t * 0.6);
+    // empieza fino (nace bajo el pelo), se ensancha y acaba en punta
+    const ww = w * Math.min(1, Math.sqrt(t * 6)) * (1 - t * 0.5);
+    // la cinta "gira": se estrecha un poco en cada vuelta
+    const tw = ww * (0.78 + 0.22 * Math.abs(Math.cos(t * Math.PI * 5 + ph)));
+    L.push([cx - tw, y]);
+    R.push([cx + tw, y]);
+  }
+  const smooth = (arr) => {
+    for (let i = 1; i < arr.length - 1; i++) {
+      const m = [(arr[i][0] + arr[i + 1][0]) / 2, (arr[i][1] + arr[i + 1][1]) / 2];
+      g.quadraticCurveTo(arr[i][0], arr[i][1], m[0], m[1]);
+    }
+    g.lineTo(arr[arr.length - 1][0], arr[arr.length - 1][1]);
+  };
+  g.beginPath();
+  g.moveTo(L[0][0], L[0][1]);
+  smooth(L);
+  g.quadraticCurveTo((L[n][0] + R[n][0]) / 2, y1 + w * 0.8, R[n][0], R[n][1]);
+  smooth(R.slice().reverse());
+  g.closePath();
+  g.fillStyle = col;
+  g.fill();
+  g.strokeStyle = P.hairL; g.lineWidth = 0.28; g.stroke();
+  // brillo en cada vuelta
+  g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.35;
+  for (let k = 0; k < 5; k++) {
+    const t = (k + 0.25) / 5;
+    const y = y0 + (y1 - y0) * t;
+    const cx = x + Math.sin(t * Math.PI * 5 + ph) * amp * (0.4 + t * 0.6);
+    g.beginPath(); g.moveTo(cx - w * 0.4, y - 0.6); g.quadraticCurveTo(cx, y - 1.1, cx + w * 0.4, y - 0.3); g.stroke();
+  }
+}
+
 // trenza: segmentos que se cruzan, del punto a al b
 function braid(g, P, ax, ay, bx, by, n = 8, w = 1.9) {
   for (let i = 0; i < n; i++) {
@@ -209,11 +251,11 @@ function longBack(g, P, len, wave, curly, wide = 0) {
   g.closePath();
   fs(g, grad(g, P, -101, len, true), P.hairL, 0.4);
   if (curly) {
-    for (let i = 0; i < 9; i++) {
-      const t = i / 8;
-      for (const s of [-1, 1]) curl(g, P, s * (10.4 + Math.sin(t * 9) * 0.8 + wide), -88 + t * (len - -88 + 4), 2.2, i % 2 ? P.hairS : P.hair);
+    for (const s of [-1, 1]) {
+      ringlet(g, P, s * (10.2 + wide), -90, len + 3, 1.1, 2.2, P.hairS, s);
+      ringlet(g, P, s * (7.4 + wide * 0.5), -86, len + 4, 1, 2.1, P.hair, 1 + s);
     }
-    for (let i = 0; i < 6; i++) curl(g, P, -8 + i * 3.2, len + 3 + (i % 2), 2.3, P.hairS);
+    for (let i = 0; i < 3; i++) ringlet(g, P, -3 + i * 3, -82, len + 4.5, 0.9, 1.9, i % 2 ? P.hair : P.hairS, i);
   }
 }
 
@@ -221,12 +263,12 @@ function longBack(g, P, len, wave, curly, wide = 0) {
 function frontLocks(g, P, len, wave, sides = [-1, 1]) {
   for (const s of sides) {
     if (wave) {
-      lock(g, P, [s * 8.5, -93], [s * 11, -84], [s * 8.2, -74], [s * 10.4, len + 1], 2.2, P.hair);
-      lock(g, P, [s * 8.4, -90], [s * 9.6, -80], [s * 11.6, -72], [s * 9.4, len + 4], 1.6, P.hairS);
+      lock(g, P, [s * 7.4, -92], [s * 10.6, -84], [s * 8.2, -74], [s * 10.4, len + 1], 2.1, P.hair);
+      lock(g, P, [s * 7.8, -90], [s * 9.8, -80], [s * 11.6, -72], [s * 9.4, len + 4], 1.6, P.hairS);
       lock(g, P, [s * 10, len + 8], [s * 11.4, len + 5], [s * 10.6, len + 2], [s * 9.2, len + 1.4], 1, P.hair);
     } else {
-      lock(g, P, [s * 8.5, -93], [s * 10, -84], [s * 9.2, -72], [s * 9.8, len + 1], 2.1, P.hair);
-      lock(g, P, [s * 9.2, -90], [s * 10.8, -80], [s * 10.6, -70], [s * 11, len + 3.2], 1.4, P.hairS);
+      lock(g, P, [s * 7.4, -92], [s * 10.2, -84], [s * 9.2, -72], [s * 9.8, len + 1], 2.1, P.hair);
+      lock(g, P, [s * 7.8, -90], [s * 10.6, -80], [s * 10.6, -70], [s * 11, len + 3.2], 1.4, P.hairS);
     }
     strands(g, P, [[s * 8.2, -86, s * 9.2, -76, s * 9.3, len + 5]], 0.3);
   }
@@ -276,12 +318,19 @@ export function frontCap(g, P, av) {
   switch (id) {
     case 'corto':
       cap(g, P, { inner: (gg) => { gg.quadraticCurveTo(7.6, -93.4, 5, -95.6); gg.quadraticCurveTo(1, -97, -3, -96); gg.quadraticCurveTo(-7.2, -94.4, -7.3, -88.6); } });
-      // flequillo peinado hacia un lado
-      for (let i = 0; i < 4; i++) {
-        const x = 4.6 - i * 2.6;
-        lock(g, P, [x + 1.6, -99.8], [x - 0.4, -99], [x - 2.6, -97.2], [x - 4 + i * 0.2, -94.2 - (i % 2) * 0.6], 2.3, i % 2 ? P.hair : P.hairS);
-      }
-      strands(g, P, [[5, -99.6, 1, -98.4, -4.6, -95.6], [3, -100.4, -1, -99.4, -6, -96.2]], 0.3);
+      // flequillo peinado hacia un lado (masa suave con el borde ondulado)
+      g.beginPath();
+      g.moveTo(7.7, -94.2);
+      g.bezierCurveTo(6.4, -100.6, -2, -101.6, -6.6, -98.6);
+      g.quadraticCurveTo(-8.5, -96.8, -7.9, -93.4);
+      g.quadraticCurveTo(-6.6, -92.6, -5.4, -93.8);
+      g.quadraticCurveTo(-4, -93.1, -2.6, -94.4);
+      g.quadraticCurveTo(-1, -93.9, 0.4, -95.1);
+      g.quadraticCurveTo(2.2, -94.8, 3.8, -95.8);
+      g.quadraticCurveTo(5.8, -95.4, 7.7, -94.2);
+      g.closePath();
+      fs(g, grad(g, P, -101.5, -93), P.hairL, 0.35);
+      strands(g, P, [[6, -99.4, 1, -99.4, -5, -95], [4.4, -97.6, 0, -97.8, -2.6, -95], [7, -96.6, 4, -97.4, 1.6, -96]], 0.3);
       shine(g, -3.6, -99.6, 0, -100.8, 4, -99.4);
       break;
     case 'raya':
@@ -300,15 +349,15 @@ export function frontCap(g, P, av) {
       // parte de delante levantada y peinada hacia un lado
       g.beginPath();
       g.moveTo(-6.4, -95.4);
-      g.bezierCurveTo(-7.4, -100.4, -3.4, -103.6, 1.6, -103.4);
-      g.bezierCurveTo(5.6, -103.2, 8, -100.6, 7.4, -96.8);
+      g.bezierCurveTo(-7.2, -100, -3.4, -102.6, 1.6, -102.5);
+      g.bezierCurveTo(5.6, -102.4, 8, -100.2, 7.4, -96.8);
       g.quadraticCurveTo(5, -99, 1.2, -98.6);
       g.quadraticCurveTo(-2.6, -98.2, -4, -95.6);
       g.quadraticCurveTo(-5.2, -94.8, -6.4, -95.4);
       g.closePath();
       fs(g, grad(g, P, -103.6, -95), P.hairL, 0.4);
-      strands(g, P, [[-5.2, -96, -5.6, -101, 1.4, -102.6], [-2.8, -96.8, -2.4, -100.6, 4.4, -101.6], [0, -98.6, 3.6, -100.4, 6.6, -98.4]]);
-      shine(g, -4.4, -99.4, -2, -102.6, 2.6, -102.8, 0.42, 1.1);
+      strands(g, P, [[-5.2, -96, -5.6, -100.4, 1.4, -101.8], [-2.8, -96.8, -2.4, -100, 4.4, -101], [0, -98.6, 3.6, -100, 6.6, -98.4]]);
+      shine(g, -4.4, -99.2, -2, -101.8, 2.6, -102, 0.36, 1.1);
       break;
     case 'despeinado':
       cap(g, P, { top: -101.8 });
@@ -328,15 +377,21 @@ export function frontCap(g, P, av) {
       g.globalAlpha = 0.7;
       cap(g, P, { side: 8.2, top: -100.4, low: -89.4, burn: 0.9 });
       g.globalAlpha = 1;
+      // arriba más largo, peinado hacia arriba y un poco hacia delante, con el borde suave
       g.beginPath();
-      g.moveTo(-4.4, -96.2);
-      g.bezierCurveTo(-3.8, -100.6, -1.4, -104.6, 0.8, -104.6);
-      g.bezierCurveTo(2.6, -104.4, 4.6, -100.4, 4.4, -96.2);
-      g.quadraticCurveTo(0, -97.4, -4.4, -96.2);
+      g.moveTo(-5.2, -95.6);
+      g.quadraticCurveTo(-6, -100, -3.6, -101.8);
+      g.quadraticCurveTo(-2.6, -103.4, -0.8, -102.6);
+      g.quadraticCurveTo(0.6, -104.2, 2.4, -103);
+      g.quadraticCurveTo(4.6, -103, 5, -100.6);
+      g.quadraticCurveTo(6.6, -99, 5.6, -95.8);
+      g.quadraticCurveTo(4, -97.2, 2, -96.6);
+      g.quadraticCurveTo(0, -97.6, -1.8, -96.6);
+      g.quadraticCurveTo(-3.6, -97, -5.2, -95.6);
       g.closePath();
       fs(g, grad(g, P, -104, -96), P.hairL, 0.4);
-      strands(g, P, [[-3, -96.6, -3.4, -101, -0.6, -103.2], [0, -97, -0.4, -101.4, 1.6, -103.4], [2.8, -96.8, 3.4, -100.6, 3, -102.6]], 0.32);
-      shine(g, -2.6, -100.4, -1.2, -103, 1.2, -103.4, 0.38, 0.9);
+      strands(g, P, [[-3.8, -96.8, -4.2, -100, -2.4, -102.2], [-0.6, -97.2, -0.8, -100.6, 1, -102.6], [2.8, -97, 3.6, -100, 4.2, -101.4]], 0.32);
+      shine(g, -3.4, -100.2, -1, -102.6, 2.4, -102.2, 0.3, 0.9);
       break;
     case 'rizos':
       cap(g, P, { top: -101.6 });
@@ -389,16 +444,16 @@ export function frontCap(g, P, av) {
     case 'semirecogido': {
       const h = HAIR[id];
       frontLocks(g, P, h.len, h.wave);
-      cap(g, P, { low: -88, inner: partInner(0) });
+      cap(g, P, { low: -90.4, side: 9.8, burn: 2.1, inner: partInner(0) });
       if (id === 'rizada') {
         for (let i = 0; i < 8; i++) { const s = i < 4 ? -1 : 1; const k = i % 4; curl(g, P, s * (2 + k * 1.9), -100 + k * 1.8, 1.9, k % 2 ? P.hair : P.hairS); }
       } else {
         for (const s of [-1, 1]) {
-          lock(g, P, [s * 0.5, -100.8], [s * 4.6, -100.2], [s * 7.8, -96.4], [s * 8.4, -90.2], 2, P.hairH);
-          lock(g, P, [s * 2.4, -100.2], [s * 6.4, -98.6], [s * 8.8, -94], [s * 9, -88], 1.6, P.hair);
+          lock(g, P, [s * 0.5, -100.8], [s * 4.6, -100.2], [s * 7.8, -97], [s * 9.2, -92.6], 2, P.hairH);
+          lock(g, P, [s * 2.4, -100.2], [s * 6.4, -98.6], [s * 8.8, -95], [s * 9.6, -91], 1.6, P.hair);
         }
       }
-      if (id === 'rizada') for (const s of [-1, 1]) for (let i = 0; i < 6; i++) curl(g, P, s * (9.6 + (i % 2) * 0.8), -86 + i * 4.4, 1.9, i % 2 ? P.hairS : P.hair);
+      if (id === 'rizada') for (const s of [-1, 1]) { ringlet(g, P, s * 9.4, -91, -64, 1, 2.1, P.hair, s * 2); ringlet(g, P, s * 10.8, -88, -60, 0.9, 1.7, P.hairS, s); }
       if (id === 'semirecogido') { g.beginPath(); g.moveTo(-7.4, -96.2); g.quadraticCurveTo(0, -99.4, 7.4, -96.2); g.strokeStyle = P.hairL; g.lineWidth = 0.4; g.stroke(); }
       shine(g, -6, -97.6, -3.4, -100.4, -1, -100.6);
       shine(g, 1, -100.6, 3.4, -100.4, 6, -97.6, 0.3);
@@ -406,7 +461,7 @@ export function frontCap(g, P, av) {
     }
     case 'princesa':
       frontLocks(g, P, -52, true);
-      cap(g, P, { low: -88, inner: partInner(-3.4) });
+      cap(g, P, { low: -90.4, side: 9.8, burn: 2.1, inner: partInner(-3.4) });
       // flequillo de lado
       for (let i = 0; i < 4; i++) lock(g, P, [-3.4, -100 + i * 0.5], [0, -99.6 + i * 0.6], [5, -97 + i * 0.9], [8.4, -92 + i * 1.2], 1.7 - i * 0.15, i % 2 ? P.hair : P.hairH);
       lock(g, P, [-3.6, -100], [-6.4, -98.6], [-8.4, -94], [-8.6, -88.6], 1.6, P.hair);
@@ -420,20 +475,20 @@ export function frontCap(g, P, av) {
       break;
     case 'media':
       for (const s of [-1, 1]) {
-        lock(g, P, [s * 8, -93], [s * 9.6, -84], [s * 9.4, -77.6], [s * 11.4, -72], 2.3, P.hair);
-        lock(g, P, [s * 8.6, -89], [s * 10.2, -81], [s * 10.6, -76.4], [s * 12.4, -73.4], 1.4, P.hairS);
+        lock(g, P, [s * 7.4, -92], [s * 10, -84], [s * 9.4, -77.6], [s * 11.4, -72], 2.2, P.hair);
+        lock(g, P, [s * 7.8, -90], [s * 10.4, -81], [s * 10.6, -76.4], [s * 12.4, -73.4], 1.4, P.hairS);
       }
-      cap(g, P, { low: -88, inner: partInner(2.4) });
+      cap(g, P, { low: -90.4, side: 9.8, burn: 2.1, inner: partInner(2.4) });
       for (let i = 0; i < 4; i++) lock(g, P, [2.4, -100.4 + i * 0.4], [-1, -100 + i * 0.5], [-6, -96.8 + i * 0.8], [-8.4, -91.4 + i * 1.2], 1.7 - i * 0.15, i % 2 ? P.hair : P.hairH);
       lock(g, P, [2.6, -100.2], [5.6, -99.2], [8.2, -95.6], [8.6, -90], 1.7, P.hair);
       shine(g, -5, -98.6, -1, -101, 3, -100.4);
       break;
     case 'melena':
       for (const s of [-1, 1]) {
-        lock(g, P, [s * 8, -95], [s * 9.8, -89], [s * 10, -84], [s * 7.6, -80.8], 2.2, P.hair);
-        lock(g, P, [s * 9, -92], [s * 10.6, -87], [s * 10.6, -83], [s * 8.8, -80.6], 1.4, P.hairS);
+        lock(g, P, [s * 7.6, -92], [s * 10.2, -88], [s * 10.4, -84], [s * 9.6, -80.4], 2.1, P.hair);
+        lock(g, P, [s * 8, -90.5], [s * 10.6, -86.5], [s * 10.8, -83], [s * 10.4, -80.8], 1.4, P.hairS);
       }
-      cap(g, P, { low: -87, burn: 1.2, inner: (gg) => { gg.quadraticCurveTo(8, -93, 7, -93); gg.lineTo(-7, -93); gg.quadraticCurveTo(-8, -93, -8.6, -87.5); } });
+      cap(g, P, { low: -89.6, side: 9.8, burn: 2.1, inner: (gg) => { gg.quadraticCurveTo(8, -93, 7, -93); gg.lineTo(-7, -93); gg.quadraticCurveTo(-8, -93, -7.5, -90); } });
       fringe(g, P, -92.5, -7.4, 7.4, 0);
       shine(g, -4.6, -99, 0, -100.8, 4.6, -99);
       break;
@@ -495,7 +550,7 @@ export function backHead(g, P, av) {
     return;
   }
   const nape = h.long ? -85 : id === 'surfero' || id === 'melena' ? h.len + 1 : id === 'flequillo' ? -83.6 : -84.4;
-  g.globalAlpha = id === 'rapado' ? 0.75 : 1;
+  g.globalAlpha = id === 'rapado' ? 0.75 : id === 'cresta' ? 0.7 : 1;
   g.beginPath();
   g.moveTo(-8.9, -89);
   g.bezierCurveTo(-9.4, -97.4, -5.6, -101.2, 0, -101.2);
@@ -511,7 +566,7 @@ export function backHead(g, P, av) {
   g.globalAlpha = 1;
   if (id === 'rizos') for (let i = 0; i < 14; i++) curl(g, P, -7 + (i % 5) * 3.5, -98 + Math.floor(i / 5) * 4.6, 2, i % 2 ? P.hairS : P.hair);
   if (id === 'tupe') { g.beginPath(); g.moveTo(-5, -99); g.bezierCurveTo(-5, -105, 4, -106, 6, -100); g.quadraticCurveTo(0, -101.4, -5, -99); fs(g, P.hair, P.hairL, 0.4); }
-  if (id === 'cresta') { g.beginPath(); g.moveTo(-3.8, -86.6); g.bezierCurveTo(-4.6, -96, -3.6, -103.6, 0, -103.8); g.bezierCurveTo(3.6, -103.6, 4.6, -96, 3.8, -86.6); g.quadraticCurveTo(0, -85.6, -3.8, -86.6); g.closePath(); fs(g, grad(g, P, -104, -86), P.hairL, 0.4); }
+  if (id === 'cresta') { g.beginPath(); g.moveTo(-3.8, -88.6); g.bezierCurveTo(-4.6, -96, -3.6, -103.6, 0, -103.8); g.bezierCurveTo(3.6, -103.6, 4.6, -96, 3.8, -88.6); g.quadraticCurveTo(0, -87.4, -3.8, -88.6); g.closePath(); fs(g, grad(g, P, -104, -86), P.hairL, 0.4); }
   if (id !== 'rapado' && id !== 'rizos') {
     strands(g, P, [[0, -100.6, -0.3, -95, 0, -86.6], [-4, -100, -6.2, -95, -5.4, -86.4], [4, -100, 6.2, -95, 5.4, -86.4], [-7, -97, -8.6, -92, -7.8, -87.4], [7, -97, 8.6, -92, 7.8, -87.4]]);
     shine(g, -4.4, -99.6, 0, -101, 4.4, -99.6, 0.3);
@@ -530,6 +585,7 @@ export function backOver(g, P, av) {
   const h = HAIR[id];
   if (h.long) {
     longBack(g, P, h.len, h.wave, h.curly, id === 'rizada' ? 1.6 : 0);
+    if (h.curly) for (let i = 0; i < 9; i++) { const a = Math.PI * 1.1 + (i / 8) * Math.PI * 0.8; g.beginPath(); g.arc(Math.cos(a) * 6, -93 + Math.sin(a) * 5.4, 1.3, 0.2, Math.PI * 1.5); g.strokeStyle = P.hairS; g.lineWidth = 0.45; g.stroke(); }
     if (!h.curly) {
       const L = h.len;
       strands(g, P, [[-5, -96, -6.6, -80, -5, L + 3], [-1.2, -99, -1.8, -80, -1, L + 2.4], [2.8, -98, 3.4, -80, 2.6, L + 3], [6.4, -95, 7.6, -80, 6.6, L + 3]], 0.35);
@@ -577,8 +633,8 @@ export function sideBehind(g, P, av) {
     g.bezierCurveTo(-4, -70, -3.4, -80, -2.4, -84);
     g.closePath();
     fs(g, grad(g, P, -101, L, true), P.hairL, 0.4);
-    if (h.curly) for (let i = 0; i < 8; i++) curl(g, P, -8.6 + (i % 2) * 1.6, -86 + i * ((L + 88) / 8), 2.1, i % 2 ? P.hairS : P.hair);
-    strands(g, P, [[-6.6, -92, -8.6, -80, -8, L + 4], [-4.6, -88, -6.2, -76, -5.6, L + 3]], 0.35);
+    if (h.curly) { ringlet(g, P, -8.4, -90, L + 3, 1, 2.2, P.hairS, 0); ringlet(g, P, -5.6, -86, L + 4, 0.9, 2, P.hair, 1.5); }
+    if (!h.curly) strands(g, P, [[-6.6, -92, -8.6, -80, -8, L + 4], [-4.6, -88, -6.2, -76, -5.6, L + 3]], 0.35);
   } else if (id === 'surfero' || id === 'melena') {
     g.beginPath();
     g.moveTo(1, -101); g.bezierCurveTo(-6, -101, -9.6, -96, -9.4, -88);
@@ -610,29 +666,36 @@ export function sideCap(g, P, av) {
     return;
   }
   const longish = h.long || id === 'surfero' || id === 'melena';
-  g.globalAlpha = id === 'rapado' ? 0.75 : 1;
+  g.globalAlpha = id === 'rapado' ? 0.75 : id === 'cresta' ? 0.7 : 1;
+  const nape = longish ? -82 : -84.4;
   g.beginPath();
   g.moveTo(7.4, -93.4);
   g.bezierCurveTo(7.6, -98.2, 4, -101.2, -0.4, -101.2);
   g.bezierCurveTo(-5.8, -101.2, -9.4, -96.6, -8.8, -90);
-  g.quadraticCurveTo(-8.4, -86.4, -6.4, longish ? -82 : -84.4);
-  g.quadraticCurveTo(-3.6, -84, -2.2, -85);
-  g.quadraticCurveTo(-1.4, -88, -1.2, -91.2);
-  g.quadraticCurveTo(1.6, -92.4, 3.6, -93.6);
+  g.quadraticCurveTo(-8.4, -86.4, -6.4, nape);
+  if (!longish) { g.quadraticCurveTo(-5.4, nape + 0.6, -4.8, nape - 0.2); g.quadraticCurveTo(-4, nape + 0.4, -3.2, nape - 0.3); }
+  g.quadraticCurveTo(-2.6, -84.6, -2.2, -85.4);
+  g.quadraticCurveTo(-2.2, -88.6, -2, -90.8);
+  g.quadraticCurveTo(-0.4, -91.6, 1, -91.2);
+  // patilla delante de la oreja
+  g.quadraticCurveTo(1.5, -89.4, 1.4, -87.4);
+  g.quadraticCurveTo(2.2, -87.8, 2.5, -89.4);
+  g.quadraticCurveTo(2.8, -92, 3.8, -93.4);
   g.quadraticCurveTo(5.4, -94.2, 7.4, -93.4);
   g.closePath();
   fs(g, grad(g, P, -101.2, -84), P.hairL, 0.4);
   g.globalAlpha = 1;
   if (id === 'rapado') return;
-  if (id === 'tupe') { g.beginPath(); g.moveTo(-3, -100.8); g.bezierCurveTo(0, -104.6, 7, -105.4, 9.4, -101.6); g.quadraticCurveTo(9.4, -98.4, 7.4, -96.4); g.quadraticCurveTo(6.4, -100.2, -3, -100.8); fs(g, grad(g, P, -106, -96), P.hairL, 0.4); strands(g, P, [[-1, -101.6, 4, -103.6, 8.4, -101]]); }
-  else if (id === 'cresta') { g.beginPath(); g.moveTo(6.4, -97.4); g.bezierCurveTo(6.6, -102.4, 2, -104.6, -2.4, -104); g.bezierCurveTo(-6, -103.4, -8, -100.6, -8.2, -97); g.quadraticCurveTo(-1, -100.6, 6.4, -97.4); g.closePath(); fs(g, grad(g, P, -104.6, -97), P.hairL, 0.4); strands(g, P, [[5.4, -98.4, 2, -102.6, -3, -102.8], [3, -99.4, -1, -101.6, -6, -100.4]], 0.32); }
+  if (id === 'tupe') { g.beginPath(); g.moveTo(-3, -100.8); g.bezierCurveTo(0, -103.4, 6, -104, 8.6, -101.2); g.quadraticCurveTo(8.8, -98.6, 7.4, -96.4); g.quadraticCurveTo(6.4, -100, -3, -100.8); fs(g, grad(g, P, -104, -96), P.hairL, 0.4); strands(g, P, [[-1, -101.4, 4, -102.8, 7.8, -100.8]]); }
+  else if (id === 'cresta') { g.beginPath(); g.moveTo(6.2, -97.8); g.bezierCurveTo(6.8, -101.4, 4, -103.4, 0.4, -103.2); g.bezierCurveTo(-3.4, -103, -5.6, -101.4, -6.4, -99.4); g.quadraticCurveTo(0, -101, 6.2, -97.8); g.closePath(); fs(g, grad(g, P, -103.4, -98), P.hairL, 0.4); strands(g, P, [[5, -99, 2.4, -102.4, -2, -102.4]], 0.32); }
   else if (id === 'despeinado') { lock(g, P, [-5, -99.4], [-2, -101.2], [2, -100.8], [5.6, -98.6], 1.3, P.hair); lock(g, P, [3, -98.6], [5.4, -98], [7, -95.6], [7.4, -93], 1.4, P.hairH); }
   else if (id === 'rizos') for (let i = 0; i < 7; i++) curl(g, P, 5 - i * 2.4, -99.6 + Math.abs(i - 3) * 0.7, 2, i % 2 ? P.hairS : P.hair);
   else if (id === 'mono') { ell(g, -3.4, -102.6, 4, 3.4); fs(g, grad(g, P, -106, -99), P.hairL, 0.4); tie(g, P, -1.8, -100.2, 1.1); }
   else if (id === 'flequillo' || id === 'melena') lock(g, P, [3, -100], [5.6, -98.6], [7.4, -95.6], [7.8, -92.4], 1.8, P.hairH);
   else if (id === 'princesa') { lock(g, P, [0, -100.6], [4.6, -99.6], [7.8, -96], [8.2, -91.6], 1.7, P.hairH); for (let i = 0; i <= 6; i++) { ell(g, 5.4 - i * 2.2, -98.6 + Math.abs(i - 3) * 0.5, 1.3, 0.9, 0.4); fs(g, i % 2 ? P.hairS : P.hair, P.hairL, 0.25); } }
   else if (!['coleta', 'lateral', 'trenza', 'trenzas', 'coletas', 'semirecogido'].includes(id)) lock(g, P, [1, -100.6], [4.6, -99.8], [6.8, -97.4], [8.2, -93.6], 1.6, P.hairH);
-  if (longish) lock(g, P, [-1.6, -90], [-2.6, -86], [-2.4, -83], [-3.6, -80], 1.4, P.hairS);
+  if (longish && !h.curly) lock(g, P, [-2.6, -93.4], [-3.2, -88], [-2.6, -84], [-3.8, -80], 1.4, P.hairS);
+  if (h.curly) ringlet(g, P, -3.2, -92, -72, 0.8, 1.6, P.hair, 0.5);
   strands(g, P, [[5, -99.6, 0, -99.2, -6.6, -94], [4, -97, -1, -96.6, -5.6, -89]], 0.35);
   shine(g, 4.4, -99.8, 1, -101.4, -3.6, -100.2, 0.32, 1.1);
 }

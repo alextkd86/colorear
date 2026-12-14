@@ -182,7 +182,7 @@ const CR = { mode: 'new', av: null, tab: 0, view: 0 };
 const VIEWS = ['front', 'right', 'back', 'left'];
 const CR_TABS = [
   { icon: '🙂', name: 'Tú', kind: 'me' },
-  { icon: '🎨', name: 'Piel', colors: AV.SKINS, key: 'skin', toggle: ['freckles', '🙂 Sin pecas', '😊 Con pecas'] },
+  { icon: '🎨', name: 'Piel', colors: AV.SKINS_UI, key: 'skin', toggle: ['freckles', '🙂 Sin pecas', '😊 Con pecas'] },
   { icon: '💇', name: 'Pelo', opts: (av) => AV.hairFor(av.gender), optKey: 'hair', colors: AV.HAIR_COLORS, key: 'hairColor' },
   { icon: '👀', name: 'Ojos', colors: AV.EYE_COLORS, key: 'eyes', toggle: ['lashes', 'Sin pestañas', 'Con pestañas'] },
   { icon: '👕', name: 'Ropa', opts: (av) => AV.topsFor(av.gender), special: AV.SPECIAL_TOPS, kindId: 'top', optKey: 'top', colors: AV.CLOTH_COLORS, key: 'topColor', wardrobe: true },
