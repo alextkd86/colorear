@@ -92,17 +92,39 @@ async function askNewLife() {
   if (r) openCreator('new');
 }
 
-function dialog({ text, buttons }) {
+let dlgChain = Promise.resolve();
+function dialogFree() {
+  return new Promise((res) => { const chk = () => ($('#dialog').hidden ? res() : setTimeout(chk, 200)); chk(); });
+}
+function queued(open) {
+  const p = dlgChain.then(dialogFree).then(open);
+  dlgChain = p.catch(() => {});
+  return p;
+}
+function dialog(opts) {
+  return queued(() => dialogNow(opts));
+}
+// Si otra ventana ocupa el sitio de esta, se da por cerrada (así la cola nunca se queda parada).
+function watchDialog(btns, finish) {
+  const id = setInterval(() => {
+    if ($('#dialog').hidden || !btns.every((b) => b.isConnected)) { clearInterval(id); finish(); }
+  }, 600);
+  return () => clearInterval(id);
+}
+function dialogNow({ text, buttons }) {
   return new Promise((resolve) => {
     const box = $('#dialog');
     $('#dlg-text').textContent = text;
     $('#dlg-input').hidden = true;
-    $('#dlg-buttons').replaceChildren(...buttons.map((b) => {
+    let stop = () => {};
+    const btns = buttons.map((b) => {
       const btn = el('button', { className: `big-btn ${b.danger ? 'danger' : ''}`, textContent: b.label });
-      btn.onclick = () => { box.hidden = true; resolve(b.value); };
+      btn.onclick = () => { stop(); box.hidden = true; resolve(b.value); };
       return btn;
-    }));
+    });
+    $('#dlg-buttons').replaceChildren(...btns);
     box.hidden = false;
+    stop = watchDialog(btns, () => resolve(undefined));
   });
 }
 
@@ -437,6 +459,7 @@ function stopGame() {
   setMusic(null);
   setWater(false);
   hideTut();
+  $('#life-toast').hidden = true;
   if (!G) return;
   cancelAnimationFrame(G.raf);
   save();
@@ -533,6 +556,7 @@ function frame(now) {
   const paused = scr !== 'screen-life' || document.hidden || !$('#rest').hidden;
   if (paused) return;
   G.time += dt;
+  if (G.toastT > 0) { G.toastT -= dt; if (G.toastT <= 0) $('#life-toast').hidden = true; }
   if (!G.decor && !G.mini) update(dt);
   if (G.zoomTo != null) {
     const z = G.zoom + (G.zoomTo - G.zoom) * Math.min(1, dt * 9);
@@ -599,7 +623,6 @@ function update(dt) {
   }
   for (const f of G.floats) f.t += dt;
   G.floats = G.floats.filter((f) => f.t < 1.6);
-  if (G.toastT > 0) { G.toastT -= dt; if (G.toastT <= 0) $('#life-toast').hidden = true; }
   G.saveT += dt;
   if (G.saveT > 8) { G.saveT = 0; save(); updateGiftBtn(); }
   updatePanel();
@@ -1648,7 +1671,10 @@ function invite(f) {
 }
 
 // ---------- barrio, objetivos y habilidades ----------
-function note(text) {
+function note(text, tries = 0) {
+  // los avisos de casa esperan si ahora mismo está en un trabajo o en otro juego
+  const scr = document.querySelector('.screen.active')?.id || '';
+  if (!scr.startsWith('screen-life') && tries < 120) { setTimeout(() => note(text, tries + 1), 500); return; }
   const n = $('#life-note');
   n.textContent = text;
   n.hidden = false;
@@ -1763,6 +1789,9 @@ function backHome() {
 }
 
 function askName(text, suggestion) {
+  return queued(() => askNameNow(text, suggestion));
+}
+function askNameNow(text, suggestion) {
   return new Promise((resolve) => {
     const box = $('#dialog');
     const inp = $('#dlg-input');
@@ -1771,13 +1800,15 @@ function askName(text, suggestion) {
     inp.setAttribute('inputmode', 'text');
     inp.maxLength = 12;
     inp.value = suggestion;
-    const done = (v) => { box.hidden = true; inp.hidden = true; inp.setAttribute('inputmode', 'numeric'); resolve(v); };
+    let stop = () => {};
+    const done = (v) => { stop(); box.hidden = true; inp.hidden = true; inp.setAttribute('inputmode', 'numeric'); resolve(v); };
     const ok = el('button', { className: 'big-btn primary', textContent: '✅ Vale' });
     ok.onclick = () => done(inp.value.trim() || suggestion);
     const no = el('button', { className: 'big-btn', textContent: 'Cancelar' });
     no.onclick = () => done(null);
     $('#dlg-buttons').replaceChildren(no, ok);
     box.hidden = false;
+    stop = watchDialog([no, ok], () => { inp.hidden = true; resolve(null); });
   });
 }
 
@@ -1809,8 +1840,9 @@ function updatePet(dt, dmin) {
   const sp = S.pet;
   if (!sp) return;
   if (!p) initPet();
-  sp.food = Math.max(0, sp.food - ((G.sleeper ? 1 : 4) / 60) * dmin);
-  sp.love = Math.max(0, sp.love - ((G.sleeper ? 0.5 : 2) / 60) * dmin);
+  const ez = S.easy ? 0.5 : 1;
+  sp.food = Math.max(0, sp.food - ((G.sleeper ? 1 : 4) * ez / 60) * dmin);
+  sp.love = Math.max(0, sp.love - ((G.sleeper ? 0.5 : 2) * ez / 60) * dmin);
   if (!G.pet || G.pet.hold || G.sleeper || G.out) return;
   const e = G.pet;
   if (e.path.length) { stepTo(e, dt, 3); return; }
@@ -1998,7 +2030,8 @@ function shopApi(onBack) {
         text: `¿Comprar ${h.name} por ${h.price} 🪙? Tus muebles de ahora se quedan en tu casa vieja.`,
         buttons: [{ label: 'No', value: false }, { label: `Sí, comprar`, value: true }],
       });
-      if (!r) return;
+      // vuelve a comprobar (por si se tocó dos veces)
+      if (!r || S.houses[h.id] || S.money < h.price) return;
       S.money -= h.price;
       S.houses[h.id] = { items: h.items.map((it) => ({ ...it, uid: S.nextUid++ })) };
       moveHouse(h, true);
@@ -2139,7 +2172,7 @@ async function sellSelected() {
   const t = TYPES[it.type];
   const n = Math.floor(t.price / 2);
   const r = await dialog({ text: `¿Vender ${t.name} por ${n} 🪙?`, buttons: [{ label: 'No', value: false }, { label: 'Sí, vender', value: true }] });
-  if (!r || !G) return;
+  if (!r || !G || !G.items.includes(it)) return;
   G.items.splice(G.items.indexOf(it), 1);
   if (S.plate && S.plate.id === it.uid) S.plate = null;
   S.money += n;
@@ -3248,10 +3281,17 @@ function drawGuest(gu) {
     blink: (G.time % 3.1) < 0.12, mouth: talking && Math.floor(G.time * 5) % 2 ? 'open' : undefined,
     breath: G.time + gu.x, arms: !dancing && !gu.path.length && talking ? 'wave' : undefined, armT: G.time,
   });
-  g.font = `800 ${T * 0.32}px system-ui, sans-serif`;
+  g.font = `800 ${T * 0.24}px system-ui, sans-serif`;
   g.textAlign = 'center';
-  g.fillStyle = 'rgba(43,35,64,0.85)';
-  g.fillText(gu.f.name, x, y + T * 0.35);
+  g.textBaseline = 'middle';
+  const nw = g.measureText(gu.f.name).width + T * 0.22;
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x - nw / 2, y + T * 0.16, nw, T * 0.32, T * 0.16); else g.rect(x - nw / 2, y + T * 0.16, nw, T * 0.32);
+  g.fill();
+  g.fillStyle = 'rgba(43,35,64,0.9)';
+  g.fillText(gu.f.name, x, y + T * 0.33);
+  g.textBaseline = 'alphabetic';
   if (talking) {
     g.font = `${T * 0.5}px system-ui, "Apple Color Emoji", sans-serif`;
     g.fillText(gu.bubble.text, x + T * 0.45, y - T * 2.3);

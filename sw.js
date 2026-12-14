@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // IMPORTANTE: al cambiar cualquier archivo, sube el número de VERSION.
-const VERSION = 'colorear-v24';
+const VERSION = 'colorear-v25';
 const DRAWINGS = [
   'luchador_punetazo',
   'batalla_punos',
