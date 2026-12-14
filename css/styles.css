@@ -913,3 +913,24 @@ button {
 .stk-cell.miss .stk-e { filter: grayscale(1) brightness(0) opacity(.18); }
 .stk-cell.miss .stk-n { color: var(--muted); }
 .stk-cell .stk-x { position: absolute; top: 2px; right: 4px; background: #ff7a59; color: #fff; border-radius: 10px; font-size: .7rem; font-weight: 900; padding: 0 5px; }
+
+/* Carreras: puesto, ayuda de salida y tabla de la copa */
+.rc-place { position: absolute; left: 10px; top: 44px; font-size: 2.6rem; font-weight: 900; color: #fff; -webkit-text-stroke: 2px #2b2340; text-shadow: 0 4px 0 rgba(0,0,0,.4); pointer-events: none; line-height: 1; }
+.rc-place.p1 { color: #ffd600; }
+.rc-place.p2 { color: #e0e0e0; }
+.rc-place.p3 { color: #ffab40; }
+.rc-hint { position: absolute; left: 10px; right: 10px; top: 52%; text-align: center; color: #fff; font-weight: 900; font-size: 1.05rem; text-shadow: 0 2px 0 #000, 0 0 8px #000; pointer-events: none; }
+.rc-board { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(20,14,40,.55); padding: 12px; }
+.rc-board-card { width: min(100%, 420px); background: #fff; border-radius: 22px; padding: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.35); animation: pop-in .35s cubic-bezier(.3,1.6,.6,1); }
+.rc-board-title { font-size: 1.4rem; font-weight: 900; text-align: center; }
+.rc-board-sub { text-align: center; font-weight: 800; color: var(--muted); margin: 2px 0 8px; }
+.rc-board-list { display: flex; flex-direction: column; gap: 4px; }
+.rc-board-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: #f4f1fa; font-weight: 800; }
+.rc-board-row.me { background: #fff59d; }
+.rc-board-pos { width: 2.2em; }
+.rc-board-emoji { font-size: 1.4rem; }
+.rc-board-name { flex: 1; }
+.rc-board-add { color: #43a047; font-size: .9rem; }
+.rc-board-pts { min-width: 2.2em; text-align: right; font-size: 1.15rem; }
+.rc-board-btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+@media (orientation: landscape) { .rc-board { overflow: auto; } .rc-board-card { width: min(100%, 680px); padding: 10px 14px; } .rc-board-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; } .rc-board-row { padding: 3px 10px; } .rc-board-title { font-size: 1.2rem; } .rc-board-btns { margin-top: 8px; } }
