@@ -739,6 +739,14 @@ button {
 .life-tools { grid-template-columns: repeat(4, 1fr); }
 .life-note { position: fixed; top: calc(76px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: #2b2340; color: #fff; padding: 10px 16px; border-radius: 16px; font-weight: 800; z-index: 8; width: max-content; max-width: 92vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.25); animation: note-in .35s ease-out; pointer-events: none; }
 .life-note[hidden] { display: none; }
+.life-note { white-space: pre-line; }
+/* nivel (estrellas) */
+.life-lvl { position: absolute; right: 8px; top: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 6px 12px 9px; border-radius: 16px; background: rgba(255,255,255,0.94); box-shadow: var(--shadow); font-weight: 900; font-size: 1rem; overflow: hidden; --p: 0%; }
+.life-lvl b { font-size: 1.05rem; }
+.life-lvl .lvl-bar { position: absolute; left: 10px; right: 10px; bottom: 4px; height: 4px; border-radius: 2px; background: #eee6f5; }
+.life-lvl .lvl-bar::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); border-radius: 2px; background: linear-gradient(90deg, #ffca28, #ff7a59); transition: width .4s; }
+.life-lvl.pop { animation: lvl-pop .5s ease-out; }
+@keyframes lvl-pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @keyframes note-in { from { transform: translate(-50%, -20px); opacity: 0; } }
 .town-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; align-content: start; padding-top: 10px;
   background: #c5e1a5 repeating-linear-gradient(0deg, transparent 0 128px, #bdbdbd 128px 142px); border-radius: 18px 18px 0 0; margin: 0 8px; }

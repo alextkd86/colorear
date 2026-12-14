@@ -23,7 +23,7 @@ const NEEDS = [
 const GAME_MIN_PER_SEC = 2; // 1 minuto del juego = medio segundo real (un día = 12 minutos)
 const START_MONEY = 200;
 const VIEW_ROWS = 11.1; // casillas de alto que se ven como mínimo
-const NAMES = ['Leo', 'Sol', 'Nico', 'Luna', 'Teo', 'Vera', 'Max', 'Mía', 'Dani', 'Alba'];
+const NAMES = { chico: ['Leo', 'Nico', 'Teo', 'Max', 'Dani', 'Hugo', 'Pablo', 'Marco'], chica: ['Sol', 'Luna', 'Vera', 'Mía', 'Alba', 'Lola', 'Noa', 'Carla'] };
 
 let S = null; // partida guardada
 let G = null; // estado mientras se juega
@@ -59,7 +59,7 @@ export function initLife() {
   window.addEventListener('resize', () => { if (G) resize(); });
   window.__life = () => ({ S, G });
   window.__lifeAct = (n, u) => startAction(n, !!u);
-  window.__lifeFns = { surprise, startParty, birthday, ev, openMissions, burstConfetti, sticker, xmasSetup, openXmasCal, openXmasGifts, setXM: (d) => { XM = xmasInfo(d); updateXmasBtn(); }, XM: () => XM, tickle };
+  window.__lifeFns = { addXP, surprise, startParty, birthday, ev, openMissions, burstConfetti, sticker, xmasSetup, openXmasCal, openXmasGifts, setXM: (d) => { XM = xmasInfo(d); updateXmasBtn(); }, XM: () => XM, tickle };
   document.addEventListener('visibilitychange', () => { if (document.hidden && G) save(); });
 }
 
@@ -164,6 +164,10 @@ function migrate(s) {
   }
   if (s.av.lashes === undefined) s.av.lashes = s.av.gender === 'chica';
   if (!AV.HAIR_STYLES.some(([id]) => id === s.av.hair)) s.av.hair = AV.hairId(s.av); // peinados antiguos
+  // ropa nueva: tipo de zapato y dibujo de la camiseta
+  if (!s.av.shoeType) s.av.shoeType = s.av.gender === 'chica' ? (['vestido', 'falda'].includes(s.av.top) || s.av.bottom === 'falda' ? 'bailarinas' : 'zapatillas') : 'zapatillas';
+  if (!s.av.print) s.av.print = 'nada';
+  if (!s.lvl) { s.lvl = 1; s.xp = 0; }
   s.v = 2;
 }
 
@@ -181,12 +185,13 @@ const CR_TABS = [
   { icon: '🎨', name: 'Piel', colors: AV.SKINS, key: 'skin', toggle: ['freckles', '🙂 Sin pecas', '😊 Con pecas'] },
   { icon: '💇', name: 'Pelo', opts: (av) => AV.hairFor(av.gender), optKey: 'hair', colors: AV.HAIR_COLORS, key: 'hairColor' },
   { icon: '👀', name: 'Ojos', colors: AV.EYE_COLORS, key: 'eyes', toggle: ['lashes', 'Sin pestañas', 'Con pestañas'] },
-  { icon: '👕', name: 'Ropa', opts: AV.TOPS, special: AV.SPECIAL_TOPS, kindId: 'top', optKey: 'top', colors: AV.CLOTH_COLORS, key: 'topColor', wardrobe: true },
-  { icon: '👖', name: 'Abajo', opts: AV.BOTTOMS, special: AV.SPECIAL_BOTTOMS, kindId: 'bottom', optKey: 'bottom', colors: AV.CLOTH_COLORS, key: 'bottomColor', wardrobe: true },
-  { icon: '👟', name: 'Zapatos', colors: AV.CLOTH_COLORS, key: 'shoes', wardrobe: true },
-  { icon: '🎀', name: 'Extras', opts: AV.ACCESSORIES, special: AV.SPECIAL_ACCS, kindId: 'acc', optKey: 'acc', colors: AV.CLOTH_COLORS, key: 'accColor', wardrobe: true },
+  { icon: '👕', name: 'Ropa', opts: (av) => AV.topsFor(av.gender), special: AV.SPECIAL_TOPS, kindId: 'top', optKey: 'top', colors: AV.CLOTH_COLORS, key: 'topColor', wardrobe: true },
+  { icon: '⭐', name: 'Dibujo', opts: (av) => AV.printsFor(av.gender), optKey: 'print', wardrobe: true, when: (av) => AV.canPrint(av.top) },
+  { icon: '👖', name: 'Abajo', opts: (av) => AV.bottomsFor(av.gender), special: AV.SPECIAL_BOTTOMS, kindId: 'bottom', optKey: 'bottom', colors: AV.CLOTH_COLORS, key: 'bottomColor', wardrobe: true, when: (av) => !['vestido', 'vestidolargo', 'princesa', 'karate', 'superheroe', 'astronauta', 'dino', 'chef'].includes(av.top) },
+  { icon: '👟', name: 'Zapatos', opts: (av) => AV.shoesFor(av.gender), optKey: 'shoeType', colors: AV.CLOTH_COLORS, key: 'shoes', wardrobe: true },
+  { icon: '🎀', name: 'Extras', opts: (av) => AV.accsFor(av.gender), special: AV.SPECIAL_ACCS, kindId: 'acc', optKey: 'acc', colors: AV.CLOTH_COLORS, key: 'accColor', wardrobe: true },
 ];
-const crTabs = () => (CR.mode === 'wardrobe' ? CR_TABS.filter((t) => t.wardrobe || t.name === 'Pelo') : CR_TABS);
+const crTabs = () => CR_TABS.filter((t) => (CR.mode !== 'wardrobe' || t.wardrobe || t.name === 'Pelo') && (!t.when || t.when(CR.av)));
 const owns = (kind, id) => !!S?.wardrobe?.includes(`${kind}:${id}`);
 
 function openCreator(mode) {
@@ -212,10 +217,17 @@ function turnPreview() {
 }
 
 // El personaje del creador está vivo: respira, parpadea y saluda si lo tocas.
-const crA = { raf: 0, t0: 0, gest: null, gestT: 0 };
+const crA = { raf: 0, t0: 0, gest: null, gestT: 0, zoom: 0, lastT: 0 };
+const FACE_TABS = ['Piel', 'Pelo', 'Ojos', 'Extras'];
 function crDraw() {
   const t = (performance.now() - crA.t0) / 1000;
-  const opt = { dir: VIEWS[CR.view], breath: t, blink: t % 3.4 < 0.13, mood: 'happy' };
+  // en las pestañas de la cara, la cámara se acerca
+  const want = FACE_TABS.includes(crTabs()[CR.tab]?.name) ? 1 : 0;
+  const dt = Math.min(0.1, Math.max(0, t - crA.lastT));
+  crA.lastT = t;
+  crA.zoom += (want - crA.zoom) * Math.min(1, dt * 7);
+  if (Math.abs(want - crA.zoom) < 0.004) crA.zoom = want;
+  const opt = { dir: VIEWS[CR.view], breath: t, blink: t % 3.4 < 0.13, mood: 'happy', zoom: crA.zoom };
   if (crA.gest && t - crA.gestT < 1.6) { opt.arms = crA.gest; opt.armT = t; if (crA.gest === 'cheer') opt.mouth = 'open'; }
   else crA.gest = null;
   AV.drawPortrait($('#lc-canvas'), CR.av, opt);
@@ -223,6 +235,7 @@ function crDraw() {
 function crStartAnim() {
   if (crA.raf) return;
   crA.t0 = performance.now();
+  crA.lastT = 0;
   const loop = () => {
     if (!document.getElementById('screen-life-create')?.classList.contains('active')) { crA.raf = 0; return; }
     crDraw();
@@ -261,7 +274,7 @@ function renderCreator() {
       const b = el('button', { className: `cr-opt ${av.gender === g ? 'active' : ''}`, textContent: label });
       b.onclick = () => {
         const d = AV.defaultAvatar(g);
-        Object.assign(av, { gender: g, hair: d.hair, top: d.top, bottom: d.bottom, acc: d.acc, lashes: d.lashes });
+        Object.assign(av, { gender: g, hair: d.hair, top: d.top, print: d.print, bottom: d.bottom, bottomColor: d.bottomColor, shoeType: d.shoeType, acc: d.acc, lashes: d.lashes });
         tone(g === 'chica' ? 760 : 520, 0.1, 'triangle');
         renderCreator();
       };
@@ -276,7 +289,8 @@ function renderCreator() {
   if (t.opts) {
     const base = typeof t.opts === 'function' ? t.opts(av) : t.opts;
     for (const [id, label] of base) list.push([id, label, false]);
-    if (t.optKey === 'hair' && !base.some(([id]) => id === av.hair)) list.unshift([av.hair, '✂️ El de antes', false]);
+    const isSpecial = t.special?.some(([id]) => id === av[t.optKey]);
+    if (!isSpecial && !base.some(([id]) => id === av[t.optKey])) list.unshift([av[t.optKey], t.optKey === 'hair' ? '✂️ El de antes' : '👕 El de antes', false]);
     if (t.special) for (const [id, label] of t.special) if (owns(t.kindId, id) || av[t.optKey] === id) list.push([id, `⭐ ${label}`, true]);
   }
   const buttons = list.map(([id, label, sp]) => {
@@ -297,8 +311,8 @@ function renderCreator() {
   }
   opts.hidden = !buttons.length;
   opts.replaceChildren(...buttons);
-  cols.hidden = false;
-  cols.replaceChildren(...t.colors.map((c) => {
+  cols.hidden = !t.colors;
+  cols.replaceChildren(...(t.colors || []).map((c) => {
     const b = el('button', { className: `swatch ${av[t.key] === c ? 'active' : ''}`, ariaLabel: c });
     b.style.background = c;
     b.onclick = () => { av[t.key] = c; tone(990, 0.05, 'sine'); renderCreator(); };
@@ -308,7 +322,7 @@ function renderCreator() {
 
 async function finishCreator() {
   const av = CR.av;
-  if (!av.name) av.name = NAMES[Math.floor(Math.random() * NAMES.length)];
+  if (!av.name) { const list = NAMES[av.gender] || NAMES.chica; av.name = list[Math.floor(Math.random() * list.length)]; }
   if (CR.mode === 'wardrobe' && S && G) {
     S.av = av;
     save();
@@ -377,6 +391,7 @@ function openGame() {
   G.canvas.onpointerup = onUp;
   G.canvas.onpointercancel = (e) => { G.ptr = null; G.pointers.delete(e.pointerId); G.pinch = null; if (G.decor) G.decor.drag = null; };
   $('#life-zoom').onclick = (e) => { e.stopPropagation(); toggleZoom(); };
+  $('#life-lvl').onclick = (e) => { e.stopPropagation(); showLvl(); };
   buildPanel();
   setDecorPanel(false);
   show('life');
@@ -386,6 +401,8 @@ function openGame() {
   xmasSetup();
   G.raf = requestAnimationFrame(frame);
   say(`¡Hola! Soy ${S.av.name}`);
+  G.gest = { kind: 'wave', until: 1.6 };
+  updateLvl();
   refreshMusicBtn();
   if (!S.tutorial) setTimeout(() => { if (G && !G.tut) startTut(); }, 900);
   else toast('Toca los muebles para hacer cosas');
@@ -928,6 +945,7 @@ function finishStep() {
   endStep(s, true);
   ch.cur = null;
   if (!ch.queue.length) {
+    if (s.type === 'act' && ch.label) addXP(ch.userAct ? 2 : 1);
     ch.label = '';
     ch.facing = false;
     if (s.type === 'act') ch.hold = null;
@@ -966,6 +984,7 @@ function miniDone(s, stars) {
   addFloat(`+${n} 🪙`);
   S.needs.fun = clamp(S.needs.fun + stars * 5);
   if (MINI_SKILL[s.mini]) addSkill(MINI_SKILL[s.mini], stars * 4);
+  addXP(stars * 2);
   if (s.mini === 'cook' && stars === 3) toast('👩‍🍳 ¡Plato de chef! Te ha salido riquísimo');
   if (stars === 3) { ev('star3'); goal('minigame'); if (Math.random() < 0.5) setTimeout(() => sticker(), 900); }
   save();
@@ -2178,6 +2197,73 @@ function rollDay() {
   updateMissionChip();
 }
 
+// ---------- nivel: cada cosa que haces da estrellas ⭐ ----------
+const LVL_MAX = 40;
+const lvlNeed = (l) => 10 + l * 4;
+// regalos de ropa especial al subir de nivel (van al armario)
+const LVL_GIFTS = {
+  2: { chico: ['acc', 'sombrero'], chica: ['acc', 'tiara'] },
+  4: { chico: ['top', 'superheroe'], chica: ['top', 'hada'] },
+  6: { chico: ['acc', 'panuelo'], chica: ['bottom', 'tutu'] },
+  8: { chico: ['top', 'astronauta'], chica: ['top', 'princesa'] },
+  10: { chico: ['top', 'pirata'], chica: ['acc', 'corona'] },
+  12: { chico: ['top', 'dino'], chica: ['acc', 'orejas'] },
+  15: { chico: ['acc', 'corona'], chica: ['top', 'superheroe'] },
+  18: { chico: ['top', 'karate'], chica: ['top', 'dino'] },
+};
+function lvlGift(l) {
+  const gft = LVL_GIFTS[l]?.[S.av.gender === 'chico' ? 'chico' : 'chica'];
+  if (!gft) return null;
+  const list = gft[0] === 'top' ? AV.SPECIAL_TOPS : gft[0] === 'bottom' ? AV.SPECIAL_BOTTOMS : AV.SPECIAL_ACCS;
+  return { key: `${gft[0]}:${gft[1]}`, name: list.find(([id]) => id === gft[1])?.[1] || gft[1] };
+}
+function addXP(n) {
+  if (!S || !n) return;
+  if (!S.lvl) { S.lvl = 1; S.xp = 0; }
+  S.xp += n;
+  if (G) addFloat(`+${n} ⭐`);
+  while (S.lvl < LVL_MAX && S.xp >= lvlNeed(S.lvl)) {
+    S.xp -= lvlNeed(S.lvl);
+    S.lvl++;
+    levelUp(S.lvl);
+  }
+  if (S.lvl >= LVL_MAX) S.xp = Math.min(S.xp, lvlNeed(S.lvl));
+  updateLvl(true);
+}
+function levelUp(l) {
+  const coins = 10 + l * 5;
+  S.money += coins;
+  const gift = lvlGift(l);
+  let extra = '';
+  if (gift && !S.wardrobe.includes(gift.key)) { S.wardrobe.push(gift.key); extra = `\n🎁 Regalo para tu armario: ${gift.name}`; }
+  setTimeout(() => {
+    if (!G) return;
+    note(`⭐ ¡Has subido al nivel ${l}! +${coins} 🪙${extra}`);
+    sfx.win();
+    burstConfetti();
+    G.cheerT = 2;
+    say(`¡Nivel ${l}!`);
+    if (l % 3 === 0) setTimeout(() => sticker(), 1600);
+  }, 700);
+  save();
+}
+function updateLvl(pop) {
+  const b = $('#life-lvl');
+  if (!b || !S) return;
+  const l = S.lvl || 1;
+  b.querySelector('.lvl-n').textContent = l;
+  b.style.setProperty('--p', `${Math.min(100, Math.round((100 * (S.xp || 0)) / lvlNeed(l)))}%`);
+  if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+}
+function showLvl() {
+  const l = S.lvl || 1;
+  const left = lvlNeed(l) - (S.xp || 0);
+  let next = '';
+  for (let k = l + 1; k <= LVL_MAX; k++) { const gft = lvlGift(k); if (gft && !S.wardrobe.includes(gft.key)) { next = `\n🎁 En el nivel ${k} te regalan: ${gft.name}`; break; } }
+  tone(990, 0.08, 'triangle');
+  note(l >= LVL_MAX ? `⭐ ¡Nivel ${l}! ¡Eres una estrella!` : `⭐ Nivel ${l} · te faltan ${left} estrellas para el nivel ${l + 1}.\nHaz cosas en casa, juega y trabaja para ganar más.${next}`);
+}
+
 function ev(name, n = 1) {
   if (!S?.today) return;
   for (const m of S.today.missions) {
@@ -2188,6 +2274,7 @@ function ev(name, n = 1) {
     if (m.p >= def.n) {
       m.done = true;
       S.money += MISSION_REWARD;
+      addXP(4);
       note(`🎯 ¡Misión cumplida! ${def.emoji} ${def.text} · +${MISSION_REWARD} 🪙`);
       sfx.win();
       if (G) G.cheerT = 1.8;
@@ -2647,6 +2734,7 @@ const TUT = [
   { text: () => `¡Hola! Soy ${S.av.name} y esta es mi casa. Toca la nevera para que coma algo.`, canvas: 'fridge', until: ['snack', 'cook'] },
   { text: () => '¡Muy bien! Estas barras dicen lo que necesito. Si una se pone roja, tócala y lo arreglo.', dom: ['#life-needs'], until: ['need'] },
   { text: () => 'Arriba tienes las misiones de hoy. ¡Si haces las tres ganas un cofre sorpresa!', dom: ['#life-missions'] },
+  { text: () => 'Todo lo que haces te da estrellas ⭐. ¡Sube de nivel y te regalan ropa especial para tu armario!', dom: ['#life-lvl'] },
   { text: () => 'Con la lupa ves la casa entera o de cerca. Con la cámara haces fotos para tu álbum.', dom: ['#life-zoom', '#life-photo'] },
   { text: () => 'Con Trabajar ganas monedas. Con ellas compras muebles, ropa en la Tienda, y hasta casas más grandes.', dom: ['#life-work', '#life-shop'] },
   { text: () => 'En el Barrio tienes amigos, un parque, mascotas y la tienda de ropa. ¡Y en el Diario hay objetivos y tu álbum de fotos!', dom: ['#life-town-btn', '#life-diary-btn'] },
@@ -2782,6 +2870,7 @@ function render() {
       g.fillText('👇', (it.x + t.w / 2) * T, (it.y - (t.tall || 0) - 0.4 - k * 0.2) * T);
     }
   }
+  drawNeedHint();
   // noche
   const dk = W.darkness;
   if (dk > 0 && !G.decor) {
@@ -2850,7 +2939,7 @@ function drawChar() {
   const ch = G.ch;
   const x = (ch.x + 0.5) * T;
   let y = (ch.y + 0.7) * T;
-  const h = T * 1.85;
+  const h = T * 2.15;
   const m = mood();
   if (ch.pose !== 'sit' && !ch.swim) {
     g.fillStyle = 'rgba(0,0,0,0.15)';
@@ -2874,7 +2963,7 @@ function drawChar() {
     const bob = Math.sin(G.time * 3) * T * 0.05;
     g.save();
     g.beginPath();
-    g.rect(x - T, y - T * 2.2, T * 2, T * 1.65 + bob);
+    g.rect(x - T, y - T * 2.5, T * 2, T * 1.9 + bob);
     g.clip();
     AV.drawAvatar(g, S.av, x, y + T * 0.2 + bob, h, { ...opt, dir: 'front', pose: 'walk', step: G.time * 6 });
     g.restore();
@@ -2922,6 +3011,48 @@ function drawChar() {
   }
 }
 
+// Si algo está en rojo y no hace nada, brilla el mueble que lo arregla (para los más pequeños).
+const HINT_GROUPS = { hunger: ['fridge', 'stove', 'dining'], energy: ['bed', 'seat'], hygiene: ['shower', 'tub', 'sink'], fun: ['tv', 'toybox', 'piano', 'easel', 'trampoline', 'slide'] };
+function drawNeedHint() {
+  const ch = G.ch;
+  if (G.decor || G.tut || G.sleeper || G.out || G.mini || ch.cur || ch.queue.length || G.idle < 2) return;
+  const low = lowestNeed();
+  if (S.needs[low.id] >= 30 || !HINT_GROUPS[low.id]) return;
+  let best = null;
+  let bd = 1e9;
+  for (const grp of HINT_GROUPS[low.id]) {
+    for (const it of G.items) {
+      if (!GROUPS[grp]?.includes(it.type)) continue;
+      const d = Math.hypot(it.x - ch.x, it.y - ch.y);
+      if (d < bd) { bd = d; best = it; }
+    }
+    if (best) break;
+  }
+  if (!best) return;
+  const { g, T } = G;
+  const t = TYPES[best.type];
+  const k = (Math.sin(G.time * 4) + 1) / 2;
+  const cx = (best.x + t.w / 2) * T;
+  const cy = (best.y + t.h / 2 - (t.tall || 0) / 2) * T;
+  g.save();
+  g.strokeStyle = `rgba(255,213,79,${0.55 + k * 0.45})`;
+  g.lineWidth = T * (0.07 + k * 0.05);
+  g.setLineDash([T * 0.18, T * 0.12]);
+  g.lineDashOffset = -G.time * T * 0.6;
+  g.beginPath();
+  g.ellipse(cx, cy, (t.w / 2 + 0.3) * T, ((t.h + (t.tall || 0)) / 2 + 0.3) * T, 0, 0, Math.PI * 2);
+  g.stroke();
+  g.setLineDash([]);
+  const by = (best.y - (t.tall || 0) - 0.45 - k * 0.2) * T;
+  g.fillStyle = 'rgba(255,255,255,0.92)';
+  g.beginPath(); g.arc(cx, by, T * 0.36, 0, Math.PI * 2); g.fill();
+  g.font = `${T * 0.45}px system-ui, "Apple Color Emoji", sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(low.emoji, cx, by + 1);
+  g.restore();
+}
+
 function drawPet() {
   const { g, T } = G;
   const e = G.pet;
@@ -2962,7 +3093,7 @@ function drawGuest(gu) {
   const dancing = (G.ch.anim === 'dance' || partyOn()) && !gu.path.length;
   if (dancing) y -= Math.abs(Math.sin(G.time * 6 + gu.x)) * T * 0.15;
   const talking = gu.bubble && G.time < gu.bubble.until;
-  AV.drawAvatar(g, gu.f.av, x, y, T * 1.8, {
+  AV.drawAvatar(g, gu.f.av, x, y, T * 2.1, {
     pose: gu.path.length || dancing ? 'walk' : 'stand', step: dancing ? G.time * 9 : gu.step || 0, mood: 'happy',
     dir: dancing ? ['front', 'left', 'back', 'right'][Math.floor(G.time * 2.2) % 4] : gu.path.length ? gu.dir : 'front',
     blink: (G.time % 3.1) < 0.12, mouth: talking && Math.floor(G.time * 5) % 2 ? 'open' : undefined,
@@ -2974,7 +3105,7 @@ function drawGuest(gu) {
   g.fillText(gu.f.name, x, y + T * 0.35);
   if (talking) {
     g.font = `${T * 0.5}px system-ui, "Apple Color Emoji", sans-serif`;
-    g.fillText(gu.bubble.text, x + T * 0.45, y - T * 2.0);
+    g.fillText(gu.bubble.text, x + T * 0.45, y - T * 2.3);
   }
 }
 
@@ -2982,7 +3113,7 @@ function drawBubbles() {
   const { g, T } = G;
   const ch = G.ch;
   let x = (ch.x + 0.5) * T;
-  let y = (ch.y + 0.7) * T - T * 2.05;
+  let y = (ch.y + 0.7) * T - T * 2.35;
   const hid = G.hideId != null && G.byUid.get(G.hideId);
   if (hid) { x = (hid.x + TYPES[hid.type].w / 2) * T; y = hid.y * T - T * 0.6; }
   if (ch.bubble && G.time > ch.bubble.until) ch.bubble = null;

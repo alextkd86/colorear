@@ -44,7 +44,7 @@ function clothThumb(av, c, size = 96) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const zoom = c.kind === 'acc';
   // los complementos se ven mejor de cerca (solo la cabeza y los hombros)
-  if (zoom) drawAvatar(g, wearing(av, c), size / 2, size * 2.15, size * 2.4, { dir: 'front', mood: 'happy' });
+  if (zoom) drawAvatar(g, wearing(av, c), size / 2, size * 1.85, size * 1.8, { dir: 'front', mood: 'happy' });
   else drawAvatar(g, wearing(av, c), size / 2, size * 0.98, size * 0.94, { dir: 'front', mood: 'happy' });
   return cv;
 }
