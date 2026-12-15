@@ -125,6 +125,7 @@ function emoji(g, ch, x, y, size) {
   g.font = `${size}px system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  g.fillStyle = '#000';
   g.fillText(ch, x, y);
 }
 // relleno con luz desde la izquierda
@@ -257,10 +258,40 @@ function palette(av, opt) {
 const HK = 1.15;
 const CHIN = -79.5;
 const CHIN_AT = -78.3;
+// Edades: los peques son más bajitos y con la cabeza más grande; los mayores, más altos y con el cuerpo más largo.
+// s = tamaño, sy = estirar el cuerpo (la cabeza no se estira), hk = tamaño de la cabeza.
+export const AGE_STAGES = [
+  { id: 'bebe', name: 'Bebé', min: 0, max: 1, s: 0.5, sy: 0.82, hk: 1.55 },
+  { id: 'chiqui', name: 'Chiquitín', min: 2, max: 3, s: 0.64, sy: 0.88, hk: 1.4 },
+  { id: 'peque', name: 'Peque', min: 4, max: 5, s: 0.84, sy: 0.95, hk: 1.24 },
+  { id: 'nino', name: 'Niño', min: 6, max: 8, s: 1, sy: 1, hk: HK },
+  { id: 'mayor', name: 'Mayor', min: 9, max: 11, s: 1.07, sy: 1.06, hk: 1.08 },
+  { id: 'teen', name: 'Adolescente', min: 12, max: 99, s: 1.13, sy: 1.1, hk: 1.02 },
+];
+export const DEFAULT_AGE = 7;
+export const MIN_AGE = 4;
+export const MAX_AGE = 14;
+export function ageStage(age) {
+  const a = age == null ? DEFAULT_AGE : age;
+  return AGE_STAGES.find((x) => a >= x.min && a <= x.max) || AGE_STAGES[3];
+}
+export const stageName = (age, gender) => {
+  const st = ageStage(age);
+  if (st.id === 'nino') return gender === 'chica' ? 'Niña' : 'Niño';
+  if (st.id === 'chiqui') return gender === 'chica' ? 'Chiquitina' : 'Chiquitín';
+  return st.name;
+};
+// altura de la cabeza (arriba del todo) respecto a la de un niño normal: sirve para poner bocadillos encima
+export function ageHeight(age) {
+  const st = ageStage(age);
+  return (st.s * (78.3 * st.sy + 21 * st.hk)) / (78.3 + 21 * HK);
+}
+let HKV = HK;
+let SYV = 1;
 function inHead(g, fn) {
   g.save();
   g.translate(0, CHIN_AT);
-  g.scale(HK, HK);
+  g.scale(HKV, HKV / SYV);
   g.translate(0, -CHIN);
   fn();
   g.restore();
@@ -1240,9 +1271,13 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
   const walking = pose === 'walk';
   const sit = pose === 'sit';
   const bob = walking ? Math.abs(Math.sin(step)) * 1.2 : 0;
+  const AG = ageStage(opt.age ?? av.age);
+  HKV = AG.hk;
+  SYV = AG.sy;
   g.save();
   g.translate(x, y);
   g.scale(dir === 'left' ? -u : u, u);
+  g.scale(AG.s, AG.s * AG.sy);
   g.translate(0, -bob);
   g.lineJoin = 'round';
   g.lineCap = 'round';
@@ -1452,8 +1487,10 @@ export function drawPortrait(canvas, av, opt = {}) {
   // zoom 0: de cuerpo entero; 1: de cerca (cara y pelo)
   const z = Math.max(0, Math.min(1, opt.zoom || 0));
   const e = z * z * (3 - 2 * z);
-  const h = H * (0.86 + (2.16 - 0.86) * e);
-  const foot = H * (0.95 + (2.28 - 0.95) * e);
+  const ah = ageHeight(opt.age ?? av.age);
+  const h = (H * (0.86 + (2.16 - 0.86) * e)) / (Math.max(1, ah) * (1 - e) + e);
+  // de cerca: la cara queda en el mismo sitio aunque sea más alto o más bajo
+  const foot = H * (0.95 + (2.28 - 0.95) * e) + e * (ah - 1) * h * 1.02;
   g.fillStyle = `rgba(0,0,0,${0.08 * (1 - e)})`;
   g.beginPath(); g.ellipse(W / 2, foot, W * 0.17, H * 0.025, 0, 0, Math.PI * 2); g.fill();
   drawAvatar(g, av, W / 2, foot, h, opt);

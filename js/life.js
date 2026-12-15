@@ -13,6 +13,8 @@ import { pickSticker, addSticker, stickerPopup, stickerCount, STICKERS } from '.
 import { openTown, openDiary, stopPlace, FRIENDS, friendById, friendWord, hearts, PETS, SKILLS, GOALS, skillLevel } from './life-town.js';
 import { JOBS, startJob, stopJob, levelFromShifts } from './life-jobs.js';
 import { giftReady, openGift } from './life-gift.js';
+import * as FAM from './life-family.js';
+import * as PL from './life-places.js';
 
 const NEEDS = [
   { id: 'hunger', name: 'Comida', emoji: '🍔', decay: 6, sleep: 2, say: '¡Tengo hambre!' },
@@ -36,7 +38,7 @@ export function initLife() {
   $('#lc-back').onclick = () => { if (CR.mode === 'wardrobe' && G) { show('life'); G.last = performance.now(); } else openEntry(); };
   $('#lc-turn').onclick = (e) => { e.stopPropagation(); turnPreview(); };
   $('#lc-canvas').onclick = () => crPoke();
-  $('#lc-random').onclick = () => { CR.av = { ...AV.randomAvatar(), name: CR.av.name }; tone(880, 0.08, 'triangle'); renderCreator(); };
+  $('#lc-random').onclick = () => { CR.av = { ...AV.randomAvatar(), name: CR.av.name, age: CR.av.age }; tone(880, 0.08, 'triangle'); renderCreator(); };
   $('#lc-go').onclick = finishCreator;
   $('#life-speed').onclick = toggleSpeed;
   $('#life-auto').onclick = toggleAuto;
@@ -157,6 +159,9 @@ function newLife(av) {
     stickers: {},
     xmas: null,
     chestDay: -1,
+    pets: [],
+    baby: null,
+    babyAsked: false,
   };
 }
 
@@ -165,6 +170,8 @@ function freshHouse(s, id) {
 }
 
 function migrate(s) {
+  // varias mascotas: S.pets tiene todas y S.pet es la que se está cuidando ahora (antes solo había S.pet)
+  if (!Array.isArray(s.pets)) s.pets = s.pet ? [s.pet] : [];
   const d = newLife(s.av);
   for (const k of Object.keys(d)) if (s[k] === undefined || (k === 'houses' && !s[k])) s[k] = d[k];
   if (!s.houses) s.houses = { studio: freshHouse(s, 'studio') };
@@ -191,6 +198,16 @@ function migrate(s) {
   if (!s.av.shoeType) s.av.shoeType = s.av.gender === 'chica' ? (['vestido', 'falda'].includes(s.av.top) || s.av.bottom === 'falda' ? 'bailarinas' : 'zapatillas') : 'zapatillas';
   if (!s.av.print) s.av.print = 'nada';
   if (!s.lvl) { s.lvl = 1; s.xp = 0; }
+  // edad (antes no había): todos empiezan con 7 años
+  if (s.av.age == null) s.av.age = AV.DEFAULT_AGE;
+  if (s.pet && !s.pets.includes(s.pet)) {
+    const same = s.pets.find((p) => p.name === s.pet.name && p.kind === s.pet.kind);
+    if (same) s.pet = same; else s.pets.unshift(s.pet); // nunca se pierde una mascota
+  }
+  if (!s.pet && s.pets.length) s.pet = s.pets[0];
+  for (const p of s.pets) if (!PETS[p.kind]) p.kind = 'dog';
+  if (s.baby && !s.baby.needs) s.baby.needs = { food: 80, sleep: 80, clean: 80, love: 80 };
+  PL.vegInit(s);
   s.v = 2;
 }
 
@@ -303,7 +320,26 @@ function renderCreator() {
       };
       return b;
     };
-    opts.replaceChildren(gb('chico', '👦 Chico'), gb('chica', '👧 Chica'), name);
+    // edad: más pequeño o más mayor (cambia el tamaño del cuerpo)
+    const age = av.age ?? AV.DEFAULT_AGE;
+    const ageBtn = (d, label) => {
+      const b = el('button', { className: 'cr-opt cr-age-btn', textContent: label });
+      b.disabled = age + d < AV.MIN_AGE || age + d > AV.MAX_AGE;
+      b.onclick = () => {
+        av.age = Math.max(AV.MIN_AGE, Math.min(AV.MAX_AGE, age + d));
+        tone(d > 0 ? 880 : 660, 0.08, 'triangle');
+        say(`${av.age} años`);
+        renderCreator();
+      };
+      return b;
+    };
+    const ageRow = el('div', { className: 'cr-age' },
+      el('span', { className: 'cr-age-label', textContent: '🎂 Edad' }),
+      ageBtn(-1, '➖'),
+      el('b', { className: 'cr-age-val', textContent: `${age} años · ${AV.stageName(age, av.gender)}` }),
+      ageBtn(1, '➕'));
+    opts.replaceChildren(gb('chico', '👦 Chico'), gb('chica', '👧 Chica'), name, ageRow);
+    opts.classList.add('wrap');
     opts.hidden = false;
     cols.hidden = true;
     return;
@@ -333,6 +369,7 @@ function renderCreator() {
     buttons.push(el('span', { className: 'cr-hint', textContent: '🛍️ Más ropa en la tienda de ropa del barrio' }));
   }
   opts.hidden = !buttons.length;
+  opts.classList.remove('wrap');
   opts.replaceChildren(...buttons);
   cols.hidden = !t.colors;
   cols.replaceChildren(...(t.colors || []).map((c) => {
@@ -396,6 +433,10 @@ function openGame() {
     pointers: new Map(),
     pinch: null,
     pet: null,
+    pets: [],
+    babyE: null,
+    stork: null,
+    growT: null,
     guests: [],
     party: null,
     critter: null,
@@ -446,6 +487,7 @@ function loadHouse() {
   G.ch.y = ey - 1;
   if (!G.walk[G.ch.y]?.[G.ch.x]) G.ch.y = ey;
   G.ch.at = null;
+  initBaby();
 }
 
 function rebuildWalk() {
@@ -586,6 +628,8 @@ function update(dt) {
   }
   runSteps(dt, dmin);
   updatePet(dt, dmin);
+  updateBaby(dt, dmin);
+  updateStork(dt);
   updateGuest(dt, dmin);
   updateSurprises(dt, dmin);
   if (S.money >= 500) goal('money500');
@@ -696,6 +740,32 @@ const ACTIONS = {
     },
   },
   eat: { label: 'Comer', emoji: '😋', steps: () => (S.plate && G.byUid.get(S.plate.id) ? eatAt(S.plate.id) : null) },
+  recipes: { label: 'Recetas del huerto', emoji: '📖', steps: () => { setTimeout(openRecipes, 0); return null; } },
+  vegcook: {
+    get label() { const r = PL.VEG_RECIPES.find((x) => x.id === G?.recipe); return r ? `Cocinar ${r.name.toLowerCase()}` : 'Cocinar'; }, emoji: '👩‍🍳',
+    steps: () => {
+      const r = PL.VEG_RECIPES.find((x) => x.id === G.recipe);
+      if (!r || missing('fridge', 'stove', 'dining')) return null;
+      if (!PL.canCook(r, S)) { toast(`🧺 Te faltan verduras: ${PL.needText(r)}. ¡Cultívalas en tu huerto!`); return null; }
+      let table = null;
+      return [go('fridge'), act({ mins: 4, hold: Object.keys(r.need).map((k) => PL.CROPS[k].emoji)[0] }),
+        fn(() => { for (const [k, n] of Object.entries(r.need)) S.veg.store[k] -= n; }),
+        go('stove', { hold: null }), act({ mins: 30, use: true, icon: r.emoji, mini: 'cook' }),
+        go('dining', { onArrive: (it) => { table = it; S.plate = { id: it.uid, food: r.emoji }; } }),
+        act({ mins: 20, gain: { ...r.gain, hunger: (r.gain.hunger || 0) + 2 * lvl('cooking') }, eat: true, icon: '😋' }),
+        fn(() => {
+          if (table) S.plate = null;
+          S.veg.book[r.id] = (S.veg.book[r.id] || 0) + 1;
+          addSkill('cooking', 12);
+          goal('firstmeal');
+          goal('recipe');
+          ev('cook');
+          ev('recipe');
+          if (PL.VEG_RECIPES.every((x) => S.veg.book[x.id])) goal('recipesall');
+          if (S.veg.book[r.id] === 1) { note(`📖 ¡Receta nueva en tu libro! ${r.emoji} ${r.name}`); if (Math.random() < 0.5) setTimeout(() => sticker('ricos'), 1500); }
+        })];
+    },
+  },
   wash: { label: 'Lavarse las manos', emoji: '🧼', steps: () => (missing('sink') ? null : [go('sink'), act({ mins: 5, use: true, gain: { hygiene: 10 } })]) },
   water: { label: 'Beber agua', emoji: '🥛', steps: () => (missing('sink') ? null : [go('sink'), act({ mins: 3, hold: '🥛', gain: { hunger: 3 } })]) },
   shower: { label: 'Ducharse', emoji: '🚿', steps: () => (missing('shower') ? null : [go('shower'), act({ mins: 30, use: true, gain: { hygiene: 85 }, icon: '🫧', song: true, water: true, mini: 'wash', end: () => ev('wash') })]) },
@@ -749,6 +819,32 @@ const ACTIONS = {
   petpet: { label: 'Acariciar', emoji: '💕', steps: () => [fn(() => { G.pet.hold = true; }), go('pet'), act({ mins: 5, gain: { fun: 5, social: 5 }, icon: '💕', end: () => { S.pet.love = Math.min(100, S.pet.love + 20); addFloat('💕'); ev('pet'); } }), fn(() => { G.pet.hold = false; })] },
   petplay: { label: 'Jugar con la pelota', emoji: '⚾', steps: () => [fn(() => { G.pet.hold = true; }), go('pet'), act({ mins: 15, anim: 'bounce', petPlay: true, mini: 'ball', gain: { fun: 15, energy: -3 }, icon: '⚾', end: () => { S.pet.love = Math.min(100, S.pet.love + 25); ev('pet'); } }), fn(() => { G.pet.hold = false; })] },
   petwalk: { label: 'Sacar a pasear', emoji: '🦮', steps: () => [go('exit'), act({ mins: 40, out: true, gain: { fun: 15, social: 5, energy: -5 }, end: () => { S.pet.love = Math.min(100, S.pet.love + 30); S.pet.food = Math.max(0, S.pet.food - 10); addSkill('sport', 5); } })] },
+  baby: {
+    get label() { return S?.baby ? `Cuidar a ${S.baby.name}` : 'Pedir un hermanito a la cigüeña'; }, emoji: '👶',
+    steps: () => { setTimeout(() => (S.baby ? openBabyMenu() : askBaby(true)), 0); return null; },
+  },
+  babyfeed: {
+    get label() { return babySt() >= 2 ? 'Dar de comer' : 'Dar el biberón'; }, get emoji() { return S?.baby && babySt() >= 2 ? '🥣' : '🍼'; },
+    steps: () => [fn(() => holdBaby(true)), go('baby'), act({ mins: 10, hold: babySt() >= 2 ? '🥣' : '🍼', icon: '😋', gain: { social: 4 }, end: () => babyCare('food', 100) }), fn(() => holdBaby(false))],
+  },
+  babyclean: {
+    get label() { return babySt() >= 2 ? 'Bañar' : 'Cambiar el pañal'; }, get emoji() { return S?.baby && babySt() >= 2 ? '🛁' : '🧷'; },
+    steps: () => [fn(() => holdBaby(true)), go('baby'), act({ mins: 10, icon: '🫧', song: babySt() >= 2, end: () => babyCare('clean', 100) }), fn(() => holdBaby(false))],
+  },
+  babylove: { label: 'Hacer mimos', emoji: '🤗', steps: () => [fn(() => holdBaby(true)), go('baby'), act({ mins: 5, icon: '💕', gain: { social: 10, fun: 5 }, end: () => babyCare('love', 40) }), fn(() => holdBaby(false))] },
+  babysleep: {
+    label: 'Cantar una nana para dormir', emoji: '🌙',
+    steps: () => [fn(() => holdBaby(true)), go('baby'), act({ mins: 10, icon: '🎵', song: true, end: () => { S.baby.asleep = true; babyCare('sleep', 15); if (G.babyE) G.babyE.path = []; } }), fn(() => holdBaby(false))],
+  },
+  babywake: { label: 'Despertar', emoji: '☀️', steps: () => [go('baby'), act({ mins: 2, icon: '☀️', end: () => { S.baby.asleep = false; initBaby(); babyLaugh(); } })] },
+  babyplay: {
+    label: 'Jugar juntos', emoji: '🧸',
+    steps: () => [fn(() => holdBaby(true)), go('baby'), act({ mins: 20, anim: 'bounce', hold: pick(['🧸', '🪀', '🧩', '🎈']), icon: '😄', gain: { fun: 25, social: 8 }, end: () => { babyCare('love', 30); S.baby.needs.sleep = Math.max(0, S.baby.needs.sleep - 8); } }), fn(() => holdBaby(false))],
+  },
+  babydance: {
+    label: 'Bailar juntos', emoji: '💃',
+    steps: () => [fn(() => { holdBaby(true); if (G.babyE) G.babyE.dance = true; }), go('baby'), act({ mins: 20, anim: 'dance', icon: '🎵', gain: { fun: 25, energy: -3 }, end: () => { babyCare('love', 30); ev('dance'); } }), fn(() => { holdBaby(false); if (G.babyE) G.babyE.dance = false; })],
+  },
   xmaslook: { label: 'Mirar las luces', emoji: '✨', steps: () => [go('xmastree'), act({ mins: 10, gain: { fun: 12 }, icon: '✨', end: () => { jingle(); ev('xmas'); } })] },
   advent: { label: 'Calendario de Adviento', emoji: '📅', steps: () => { setTimeout(openXmasCal, 0); return null; } },
   xmasopen: { label: '¡Abrir los regalos!', emoji: '🎁', steps: () => { setTimeout(openXmasGifts, 0); return null; } },
@@ -831,7 +927,8 @@ function cancelAll() {
   ch.label = '';
   ch.hold = null;
   ch.facing = false;
-  if (G.pet) G.pet.hold = false;
+  for (const e of G.pets || []) e.hold = false;
+  if (G.babyE) { G.babyE.hold = false; G.babyE.dance = false; }
   if (G.mini) { closeMini(); G.mini = null; }
   standUp();
 }
@@ -901,6 +998,14 @@ function route(target) {
     const px = Math.round(G.pet?.x ?? -9);
     const py = Math.round(G.pet?.y ?? -9);
     cands = [{ item: null, tiles: N4.map(([dx, dy]) => [px + dx, py + dy]).filter(([x, y]) => G.walk[y]?.[x]) }];
+  } else if (target === 'baby') {
+    const crib = babyInCrib() ? babyCrib() : null;
+    if (crib) cands = [{ item: crib, tiles: sides(crib, G.walk) }];
+    else {
+      const bx = Math.round(G.babyE?.x ?? -9);
+      const by = Math.round(G.babyE?.y ?? -9);
+      cands = [{ item: null, tiles: N4.map(([dx, dy]) => [bx + dx, by + dy]).filter(([x, y]) => G.walk[y]?.[x]) }];
+    }
   } else if (target === 'exit') {
     cands = [{ item: null, tiles: [exitOf(G.house)] }];
   } else if (target === 'pool') {
@@ -1177,8 +1282,11 @@ function think() {
   if ((h >= 22 || h < 6) && n.energy < 85) { startAction('sleep'); return; }
   if (plateOk() && n.hunger < 75) { startAction('eat'); return; }
   if (darkness() > 0.5 && !S.lights && has('lamp')) { startAction('lights'); return; }
-  if (S.pet && G.pet && S.pet.food < 30 && S.pantry.petfood > 0) { startAction('petfeed'); return; }
-  if (S.pet && G.pet && S.pet.love < 30) { startAction(Math.random() < 0.5 ? 'petpet' : 'petplay'); return; }
+  for (const e of G.pets || []) {
+    if (e.sp.food < 30 && S.pantry.petfood > 0) { focusPet(e); startAction('petfeed'); return; }
+    if (e.sp.love < 30) { focusPet(e); startAction(Math.random() < 0.5 ? 'petpet' : 'petplay'); return; }
+  }
+  if (S.baby && babyThink()) return;
   const low = lowestNeed();
   G.quiet = true;
   if (n[low.id] < 40) { fixNeed(low.id); G.quiet = false; return; }
@@ -1355,7 +1463,7 @@ function onTap(p) {
   if (!G.hideId && !ch.swim) {
     const cx = ch.x + 0.5;
     const cy = ch.y + 0.7;
-    if (Math.abs(wx - cx) < 0.55 && wy < cy + 0.15 && wy > cy - 1.9) {
+    if (Math.abs(wx - cx) < 0.55 && wy < cy + 0.15 && wy > cy - 1.9 * AV.ageHeight(S.av.age)) {
       if (!G.sleeper && !ch.cur) { G.gest = { kind: 'wave', until: G.time + 1.3 }; tone(1046, 0.08, 'triangle'); }
       openCharMenu(px, py);
       return;
@@ -1365,8 +1473,15 @@ function onTap(p) {
   if (gu) { openGuestMenu(gu, px, py); return; }
   if (G.critter && Math.hypot(wx - G.critter.x, wy - G.critter.y) < 0.8) { catchCritter(); return; }
   if (G.pkg) { const [ex, ey] = exitOf(G.house); if (Math.abs(wx - (ex + 0.5)) < 0.7 && Math.abs(wy - (ey + 0.3)) < 0.9) { openPackage(); return; } }
-  const pe = G.pet;
-  if (pe && !G.out && Math.abs(wx - (pe.x + 0.5)) < 0.5 && Math.abs(wy - (pe.y + 0.45)) < 0.5) { openPetMenu(px, py); return; }
+  if (S.baby && G.babyE && !babyInCrib()) {
+    const be = G.babyE;
+    const tall = babySt() >= 2 && !S.baby.asleep ? AV.ageHeight(FAM.BABY_STAGES[babySt()].age) * 1.9 : 0.7;
+    if (Math.abs(wx - (be.x + 0.5)) < 0.5 && wy < be.y + 0.95 && wy > be.y + 0.75 - tall) { openBabyMenu(px, py); return; }
+  }
+  for (const pe of G.pets || []) {
+    if (G.out && pe === G.pet) continue;
+    if (Math.abs(wx - (pe.x + 0.5)) < 0.5 && Math.abs(wy - (pe.y + 0.45)) < 0.5) { focusPet(pe); openPetMenu(px, py); return; }
+  }
   const it = hitItem(p, false);
   if (it) { openItemMenu(it, px, py); return; }
   const tx = Math.floor(wx);
@@ -1407,9 +1522,11 @@ function openItemMenu(it, px, py) {
     title += ` · 🥕 ${S.food}`;
     for (const k of Object.keys(TREATS)) if ((S.pantry[k] || 0) > 0) acts.push(`treat_${k}`);
   }
-  if (it.type === 'dining') acts = S.plate && S.plate.id === it.uid ? ['eat'] : ['cook', 'snack'];
+  if (it.type === 'dining') acts = S.plate && S.plate.id === it.uid ? ['eat'] : ['cook', 'recipes', 'snack'];
+  if (it.type === 'stove' || it.type === 'fridge') acts = [...acts.filter((x) => x !== 'recipes'), 'recipes'];
   if (GROUPS.lamp.includes(it.type)) title = `💡 Luz ${S.lights ? 'encendida' : 'apagada'}`;
   if (it.type === 'xmastree' && XM.on) acts = [...(giftsFrom() ? ['xmasopen'] : []), 'advent', ...acts];
+  if (it.type === 'crib' && S.baby && babyInCrib()) { openBabyMenu(px, py); return; }
   if (!acts.length) { toast(`${t.emoji} ¡Qué ${t.name.toLowerCase()} más bonito!`); return; }
   openMenu(title, acts.map((id) => {
     const m = menuItem(id);
@@ -1567,6 +1684,7 @@ function openCharMenu(px, py) {
     { emoji: '🤭', label: 'Cosquillas', onClick: () => tickle() },
     ...(has('wardrobe') ? [{ emoji: '👗', label: 'Cambiarse de ropa', onClick: () => startAction('dress', true) }] : []),
     ...(S.pet && G.pet ? [{ emoji: PETS[S.pet.kind].emoji, label: `Jugar con ${S.pet.name}`, onClick: () => startAction('petplay', true) }] : []),
+    ...(S.baby ? [{ emoji: '👶', label: `Cuidar a ${S.baby.name}`, onClick: () => { closeMenu(); openBabyMenu(px, py); } }] : []),
     { emoji: '🤔', label: '¿Qué necesitas?', onClick: () => { closeMenu(); sayLine(S.needs[low.id] < 60 ? low.say : m > 70 ? '¡Estoy feliz!' : '¡Estoy bien!'); } },
   ], px, py);
 }
@@ -1655,6 +1773,7 @@ function openPhone() {
     { emoji: '🎉', label: 'Hacer una fiesta (30 🪙)', onClick: () => { closeMenu(); startParty(false); } },
     { emoji: '🍕', label: 'Pedir pizza (20 🪙)', onClick: () => { closeMenu(); if (S.pending.some((p) => p.kind === 'pizza')) { toast('🍕 La pizza ya está en camino'); return; } if (spend(20)) { S.pending.push({ kind: 'pizza', at: S.t + 30 }); toast('🍕 ¡Pedida! Llegará en 30 minutos'); } } },
     { emoji: '🛒', label: 'Supermercado', onClick: () => { closeMenu(); goShop('super'); } },
+    ...(!S.baby ? [{ emoji: '🐦', label: 'Pedir un hermanito a la cigüeña', onClick: () => askBaby(true) }] : []),
   ], G.vw / 2, G.vh / 2);
 }
 
@@ -1768,6 +1887,18 @@ function townApi() {
     toggleEasy: () => { S.easy = !S.easy; save(); return S.easy; },
     music: () => S.music,
     sticker,
+    hour,
+    note,
+    family: () => {
+      const d = day();
+      const st = S.baby ? FAM.babyStage(S.baby) : 0;
+      return {
+        age: S.av.age ?? AV.DEFAULT_AGE,
+        stage: AV.stageName(S.av.age, S.av.gender),
+        bdayIn: d % 7 === 0 && !S.today?.bdayDone ? 0 : 7 - (d % 7),
+        baby: S.baby ? { name: S.baby.name, stage: FAM.BABY_STAGES[st].name, pts: S.baby.pts, next: FAM.babyNextPts(S.baby) } : null,
+      };
+    },
   };
 }
 
@@ -1814,8 +1945,22 @@ function askNameNow(text, suggestion) {
 
 // ---------- mascota en casa ----------
 function initPet() {
-  if (!S.pet) { G.pet = null; return; }
-  G.pet = { x: G.ch.x, y: G.ch.y, path: [], wait: 1, flip: false, hold: false, hop: 0 };
+  if (!S.pets?.length) { G.pet = null; G.pets = []; return; }
+  G.pets = S.pets.map((sp, i) => ({ sp, x: G.ch.x, y: G.ch.y, path: [], wait: 1 + i * 0.7, flip: i % 2 === 1, hold: false, hop: 0 }));
+  G.pet = G.pets.find((e) => e.sp === S.pet) || G.pets[0];
+  S.pet = G.pet.sp;
+}
+// la mascota que se cuida ahora (al tocarla, al darle de comer...)
+function focusPet(e) {
+  if (!e) return;
+  G.pet = e;
+  S.pet = e.sp;
+}
+// la mascota que más lo necesita
+function neediestPet() {
+  let best = null;
+  for (const e of G.pets || []) if (!best || Math.min(e.sp.food, e.sp.love) < Math.min(best.sp.food, best.sp.love)) best = e;
+  return best;
 }
 
 function tilesAround(x, y, r) {
@@ -1836,16 +1981,23 @@ function stepTo(e, dt, speed) {
 }
 
 function updatePet(dt, dmin) {
-  const p = G.pet;
-  const sp = S.pet;
-  if (!sp) return;
-  if (!p) initPet();
+  if (!S.pets?.length) return;
+  if (!G.pets || G.pets.length !== S.pets.length) initPet();
   const ez = S.easy ? 0.5 : 1;
-  sp.food = Math.max(0, sp.food - ((G.sleeper ? 1 : 4) * ez / 60) * dmin);
-  sp.love = Math.max(0, sp.love - ((G.sleeper ? 0.5 : 2) * ez / 60) * dmin);
-  if (!G.pet || G.pet.hold || G.sleeper || G.out) return;
-  const e = G.pet;
-  if (e.path.length) { stepTo(e, dt, 3); return; }
+  for (const e of G.pets) {
+    const sp = e.sp;
+    sp.food = Math.max(0, sp.food - ((G.sleeper ? 1 : 4) * ez / 60) * dmin);
+    sp.love = Math.max(0, sp.love - ((G.sleeper ? 0.5 : 2) * ez / 60) * dmin);
+    if (e.hold || G.sleeper || (G.out && e === G.pet)) continue;
+    movePet(e, dt);
+  }
+}
+
+function movePet(e, dt) {
+  const sp = e.sp;
+  // el unicornio deja chispitas y el dragón echa humito
+  if (PETS[sp.kind].magic && Math.random() < dt * (e.path.length ? 6 : 1.2)) G.parts.push({ x: e.x + 0.5 + (Math.random() - 0.5) * 0.4, y: e.y + 0.3, vx: (Math.random() - 0.5) * 0.4, vy: -0.5, t: 0, life: 0.9, s: 0.22, e: sp.kind === 'dragon' ? '💨' : pick(['✨', '⭐', '💖']) });
+  if (e.path.length) { stepTo(e, dt, PETS[sp.kind].slow ? 1.2 : 3); return; }
   e.wait -= dt;
   if (e.wait > 0) return;
   e.wait = 1.5 + Math.random() * 3;
@@ -1868,6 +2020,307 @@ function openPetMenu(px, py) {
     return m;
   }), px, py);
 }
+
+// ---------- hermanito (lo trae la cigüeña) ----------
+const BABY_DECAY = { food: 7, sleep: 4, clean: 4, love: 6 }; // por hora del juego
+const babySt = () => FAM.babyStage(S.baby);
+function babyLow() {
+  let id = 'food';
+  let v = 101;
+  for (const n of FAM.BABY_NEEDS) { const x = S.baby.needs[n.id]; if (x < v) { v = x; id = n.id; } }
+  return { id, v, n: FAM.BABY_NEEDS.find((x) => x.id === id) };
+}
+const babyCrib = () => G.items.find((it) => it.type === 'crib');
+// en la cuna: de bebé siempre, y de mayor cuando duerme
+const babyInCrib = () => !!(S.baby && babyCrib() && (babySt() === 0 || S.baby.asleep));
+const sibWord = (b = S.baby) => (b?.gender === 'chica' ? 'hermanita' : 'hermanito');
+
+function initBaby() {
+  if (!S.baby) { G.babyE = null; return; }
+  const near = tilesAround(Math.round(G.ch.x), Math.round(G.ch.y), 2);
+  const [x, y] = near.length ? pick(near) : [G.ch.x, G.ch.y];
+  G.babyE = { x, y, path: [], wait: 2, flip: false, hold: false, dir: 'front', step: 0, cryT: 5 };
+}
+
+function updateBaby(dt, dmin) {
+  const b = S.baby;
+  if (!b) return;
+  if (!G.babyE) initBaby();
+  const e = G.babyE;
+  const ez = S.easy ? 0.5 : 1;
+  // duerme cuando tú duermes y se despierta por la mañana
+  if (G.sleeper && !b.asleep) b.asleep = true;
+  if (b.asleep && !G.sleeper && b.needs.sleep >= 100 && hour() >= 7 && hour() < 21) { b.asleep = false; toast(`☀️ ¡${b.name} se ha despertado!`); }
+  for (const n of FAM.BABY_NEEDS) {
+    if (n.id === 'sleep' && b.asleep) b.needs.sleep = Math.min(100, b.needs.sleep + (30 / 60) * dmin);
+    else b.needs[n.id] = Math.max(0, b.needs[n.id] - ((BABY_DECAY[n.id] * ez * (b.asleep ? 0.3 : 1)) / 60) * dmin);
+  }
+  // llora (bajito) si algo está muy bajo
+  b.crying = !b.asleep && babyLow().v < 20;
+  if (b.crying && !G.sleeper) {
+    e.cryT -= dt;
+    if (e.cryT <= 0) { e.cryT = 18 + Math.random() * 10; babyCry(); }
+  }
+  if (b.asleep || e.hold || babySt() === 0 || G.sleeper) return;
+  if (e.path.length) { stepTo(e, dt, [0, 0.8, 1.7, 2.6][babySt()]); return; }
+  e.wait -= dt;
+  if (e.wait > 0) return;
+  e.wait = 2 + Math.random() * 3;
+  if (Math.random() < 0.25) babyLaugh();
+  const ch = G.ch;
+  // los mayores te siguen; el que gatea va un poco a su aire
+  const follow = babySt() >= 2 ? 0.7 : 0.35;
+  const far = Math.hypot(e.x - ch.x, e.y - ch.y) > 2.5;
+  const targets = far && Math.random() < follow ? tilesAround(Math.round(ch.x), Math.round(ch.y), 1) : tilesAround(Math.round(e.x), Math.round(e.y), 2);
+  if (!targets.length) return;
+  e.path = routeFrom([Math.round(e.x), Math.round(e.y)], [pick(targets)]) || [];
+}
+
+function babyLaugh() {
+  [1175, 1397, 1568, 1397].forEach((f, i) => tone(f, 0.07, 'sine', i * 0.08, 0.035, f * 1.05));
+}
+function babyCry() {
+  [520, 480, 520, 470].forEach((f, i) => tone(f, 0.22, 'sine', i * 0.24, 0.035, f * 0.85));
+  const n = babyLow().n;
+  toast(`😢 ¡${S.baby.name} llora! Necesita ${n.emoji} ${n.name.toLowerCase()}`);
+}
+
+// cuidar: sube la necesidad y hace crecer al hermanito
+function babyCare(id, amount) {
+  const b = S.baby;
+  if (!b) return;
+  const before = b.needs[id];
+  b.needs[id] = Math.min(100, before + amount);
+  const st0 = babySt();
+  b.pts += before < 40 ? 5 : 3;
+  b.crying = false;
+  addFloat(FAM.BABY_NEEDS.find((n) => n.id === id).emoji);
+  ev('baby');
+  if (G.babyE) G.parts.push({ e: '💕', x: G.babyE.x + 0.5, y: G.babyE.y - 0.4, vx: 0, vy: -0.8, t: 0, life: 1.2, s: 0.35 });
+  if (babySt() > st0) setTimeout(babyGrow, 900);
+}
+
+function babyGrow() {
+  const b = S.baby;
+  const st = FAM.BABY_STAGES[babySt()];
+  if (!G) return;
+  b.asleep = false;
+  initBaby();
+  G.cheerT = 2;
+  burstConfetti();
+  [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.15, 'triangle', i * 0.12, 0.07));
+  say(`¡Mira! ${b.name} ${st.grow}`);
+  dialog({ text: `🎉 ¡Mira! ${b.name} ${st.grow}\n\nGracias a tus cuidados está creciendo mucho.`, buttons: [{ label: '🥰 ¡Qué bien!', value: true }] }).then(() => { if (babySt() === 3) sticker(); });
+  if (babySt() === 3) goal('babygrow');
+  save();
+}
+
+function babyNeedAction() {
+  if (!S.baby) return;
+  const low = babyLow();
+  if (S.baby.asleep && low.id !== 'sleep' && low.v >= 25) { toast(`😴 ${S.baby.name} está durmiendo`); return; }
+  startAction({ food: 'babyfeed', sleep: 'babysleep', clean: 'babyclean', love: 'babylove' }[low.id], true);
+}
+
+function babyActs() {
+  const b = S.baby;
+  const st = babySt();
+  if (b.asleep) return ['babywake', 'babylove'];
+  return ['babyfeed', 'babyclean', 'babylove', 'babysleep', ...(st >= 1 ? ['babyplay'] : []), ...(st >= 3 ? ['babydance'] : [])];
+}
+
+function openBabyMenu(px, py) {
+  const b = S.baby;
+  if (!b) return;
+  if (!b.asleep) babyLaugh();
+  const st = FAM.BABY_STAGES[babySt()];
+  const next = FAM.babyNextPts(b);
+  const grow = next ? ` · 📏 ${Math.min(b.pts, next)}/${next}` : ' · ⭐';
+  const bar = FAM.BABY_NEEDS.map((n) => `${n.emoji}${Math.round(b.needs[n.id])}`).join(' ');
+  openMenu(`👶 ${b.name} (${st.name.toLowerCase()})${grow}\n${bar}`, babyActs().map((id) => menuItem(id)), px ?? G.vw / 2, py ?? G.vh / 2);
+}
+
+// La cigüeña pregunta si quieres un hermanito.
+async function askBaby(fromPhone) {
+  if (!G || S.baby || G.stork) return;
+  S.babyAsked = true;
+  closeMenu();
+  tone(988, 0.1, 'sine'); tone(1319, 0.15, 'sine', 0.12);
+  say('¡Hola! Soy la cigüeña. ¿Quieres un hermanito o una hermanita?');
+  const g = await dialog({
+    text: '🐦 ¡Hola! Soy la cigüeña.\n\n¿Quieres que te traiga un hermanito o una hermanita para cuidarlo y verlo crecer?',
+    buttons: [{ label: '👦 Hermanito', value: 'chico' }, { label: '👧 Hermanita', value: 'chica' }, { label: 'Ahora no', value: null }],
+  });
+  if (!g) { if (!fromPhone) toast('📱 Puedes pedírselo a la cigüeña cuando quieras con el teléfono'); save(); return; }
+  const list = FAM.BABY_NAMES[g];
+  const suggestion = list[Math.floor(Math.random() * list.length)];
+  const name = await askName(`¿Cómo se va a llamar tu ${g === 'chica' ? 'hermanita' : 'hermanito'}?`, suggestion);
+  if (name == null || !G) return;
+  // la cuna es un regalo
+  if (!babyCrib()) {
+    const placed = autoPlaceNear('crib', 'bed');
+    if (!placed) toast('👶 La cuna está en el almacén. Ponla con 🛠️ Decorar');
+  }
+  const crib = babyCrib();
+  const [tx, ty] = crib ? [crib.x + 0.5, crib.y + 0.3] : [G.ch.x + 1, G.ch.y + 0.5];
+  G.stork = { t: 0, gender: g, name: name || suggestion, tx, ty, sx: G.cam.x / G.T - 2, sy: (G.cam.y - G.top) / G.T + 0.5 };
+  G.panT = -99;
+  say('¡Mira! ¡Viene la cigüeña!');
+  toast('🐦 ¡Mira! ¡Viene la cigüeña!');
+  save();
+}
+
+const STORK_IN = 3.6;
+const STORK_DROP = 1.0;
+const STORK_OUT = 2.6;
+function updateStork(dt) {
+  const k = G.stork;
+  if (!k) return;
+  const before = k.t;
+  k.t += dt;
+  if (Math.floor(k.t * 2.2) !== Math.floor(before * 2.2) && k.t < STORK_IN) tone(330, 0.12, 'sine', 0, 0.025, 260); // aleteo
+  if (before < STORK_IN + STORK_DROP && k.t >= STORK_IN + STORK_DROP) storkDelivers();
+  if (k.t > STORK_IN + STORK_DROP + STORK_OUT) G.stork = null;
+}
+
+function storkPos() {
+  const k = G.stork;
+  const ax = k.tx - 1.2;
+  const ay = k.ty - 2.1;
+  if (k.t < STORK_IN) {
+    const u = k.t / STORK_IN;
+    const e = 1 - (1 - u) * (1 - u);
+    return { x: k.sx + (ax - k.sx) * e, y: k.sy + (ay - k.sy) * e + Math.sin(k.t * 3) * 0.15, carry: true };
+  }
+  if (k.t < STORK_IN + STORK_DROP) return { x: ax, y: ay + Math.sin(k.t * 3) * 0.08, carry: false, drop: (k.t - STORK_IN) / STORK_DROP };
+  const u = (k.t - STORK_IN - STORK_DROP) / STORK_OUT;
+  return { x: ax + u * 9, y: ay - u * 4, carry: false };
+}
+
+function drawStorkFx() {
+  const k = G.stork;
+  if (!k) return;
+  const { g, T } = G;
+  const p = storkPos();
+  const col = k.gender === 'chica' ? '#f8bbd0' : '#90caf9';
+  if (p.drop != null) {
+    // el hatillo baja despacito hasta la cuna
+    const u = p.drop;
+    const bx = (k.tx) * T;
+    // (el pico de la cigüeña queda justo encima de la cuna)
+    const by = (p.y + (k.ty - p.y) * u) * T;
+    g.fillStyle = col;
+    g.beginPath(); g.ellipse(bx, by, T * 0.22, T * 0.18, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffe0cc';
+    g.beginPath(); g.arc(bx, by - T * 0.02, T * 0.08, 0, Math.PI * 2); g.fill();
+    g.font = `${T * 0.35}px system-ui, "Apple Color Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('💗', bx + T * 0.3, by - T * 0.3 - u * T * 0.3);
+  }
+  FAM.drawStork(g, p.x * T, p.y * T, T * 1.6, G.time, p.carry ? col : null, false);
+}
+
+function storkDelivers() {
+  const k = G.stork;
+  S.baby = FAM.makeBaby(S.av, k.gender, k.name, `${S.av.name}${day()}`);
+  S.baby.asleep = false;
+  initBaby();
+  const crib = babyCrib();
+  if (!crib && G.babyE) { G.babyE.x = Math.round(k.tx - 0.5); G.babyE.y = Math.round(k.ty - 0.5); if (!G.walk[G.babyE.y]?.[G.babyE.x]) initBaby(); }
+  buildPanel();
+  G.cheerT = 2.2;
+  burstConfetti();
+  babyLaugh();
+  [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.18, 'triangle', 0.2 + i * 0.14, 0.06));
+  say(`¡Bienvenido a casa, ${S.baby.name}!`);
+  note(`👶 ¡Ha llegado ${S.baby.name}! Dale el biberón 🍼, cámbiale 🫧, dale mimos 💕 y duérmele 🌙 para que crezca`);
+  goal('baby');
+  setTimeout(() => sticker(), 2500);
+  save();
+}
+
+// El hermanito por el suelo (cuando no está en la cuna).
+function drawBabyE() {
+  const { g, T } = G;
+  const b = S.baby;
+  const e = G.babyE;
+  const st = babySt();
+  const x = (e.x + 0.5) * T;
+  const y = (e.y + 0.75) * T;
+  const moving = e.path.length > 0;
+  if (st === 0 || (b.asleep && st <= 1)) FAM.drawBasket(g, x, y, T, b, G.time);
+  else if (b.asleep) {
+    // dormido en una colchoneta
+    g.fillStyle = '#b3e5fc';
+    g.beginPath(); if (g.roundRect) g.roundRect(x - T * 0.45, y - T * 0.3, T * 0.9, T * 0.4, T * 0.1); else g.rect(x - T * 0.45, y - T * 0.3, T * 0.9, T * 0.4); g.fill();
+    FAM.drawBabyLying(g, b, x, y - T * 0.12, T * 1.1, G.time);
+  } else if (st === 1) FAM.drawBabyCrawl(g, b, x, y, T * 1.15, G.time, moving, e.flip);
+  else {
+    g.fillStyle = 'rgba(0,0,0,0.14)';
+    g.beginPath(); g.ellipse(x, y, T * 0.26, T * 0.09, 0, 0, Math.PI * 2); g.fill();
+    const dancing = e.dance && G.ch.anim === 'dance';
+    const hop = dancing || (G.ch.anim === 'bounce' && e.hold) ? Math.abs(Math.sin(G.time * 7)) * T * 0.2 : 0;
+    AV.drawAvatar(g, { ...b.av, age: FAM.BABY_STAGES[st].age }, x, y - hop, T * 2.15, {
+      pose: moving || dancing ? 'walk' : 'stand',
+      dir: dancing ? ['front', 'right', 'back', 'left'][Math.floor(G.time * 2.2 + 1) % 4] : moving ? e.dir : 'front',
+      step: dancing ? G.time * 9 : e.step,
+      mood: b.crying ? 'sad' : 'happy',
+      blink: G.time % 3.1 < 0.12,
+      arms: dancing ? 'cheer' : undefined,
+      armT: G.time,
+    });
+  }
+  // bocadillo con lo que necesita
+  const low = babyLow();
+  const ah = st >= 2 && !b.asleep ? AV.ageHeight(FAM.BABY_STAGES[st].age) * 2.1 : 0.9;
+  const by = y - T * (ah + 0.25);
+  let txt = null;
+  if (b.asleep) txt = '💤';
+  else if (low.v < 35) txt = low.n.emoji;
+  if (txt) {
+    g.font = `${T * 0.4}px system-ui, "Apple Color Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath(); g.arc(x + T * 0.25, by - Math.sin(G.time * 3) * T * 0.04, T * 0.27, 0, Math.PI * 2); g.fill();
+    g.fillText(txt, x + T * 0.25, by - Math.sin(G.time * 3) * T * 0.04 + 1);
+  }
+}
+
+// dentro de la cuna (lo dibuja la cuna)
+function drawBabyInCrib(g, x, y, T) {
+  const b = S.baby;
+  const st = babySt();
+  if (st >= 2) {
+    // los mayores asoman tapados con la manta
+    FAM.drawBabyLying(g, { ...b, asleep: b.asleep }, x, y, T * 1.15, G.time);
+  } else FAM.drawBabyLying(g, b, x, y, T, G.time);
+  g.fillStyle = '#000';
+  if (b.asleep && Math.floor(G.time * 1.2) % 2 === 0) {
+    g.font = `${T * 0.3}px system-ui, "Apple Color Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.fillText('💤', x + T * 0.32, y - T * 0.45);
+  } else if (!b.asleep && babyLow().v < 35) {
+    g.font = `${T * 0.32}px system-ui, "Apple Color Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.fillText(babyLow().n.emoji, x + T * 0.32, y - T * 0.45);
+  }
+}
+
+// Si piensa solo, también cuida al hermanito.
+function babyThink() {
+  const b = S.baby;
+  const low = babyLow();
+  if (low.v >= 30) return false;
+  if (b.asleep && low.id !== 'sleep') return false;
+  if (low.id === 'sleep' && b.asleep) return false;
+  startAction({ food: 'babyfeed', sleep: 'babysleep', clean: 'babyclean', love: 'babylove' }[low.id]);
+  return true;
+}
+
+// Al tocarle de mayor, se pone a jugar contigo un momento
+function holdBaby(on) { if (G.babyE) G.babyE.hold = on; }
 
 // ---------- visitas (pueden venir varios amigos a la vez) ----------
 const partyOn = () => !!(G?.party && S.t < G.party.until);
@@ -2232,15 +2685,30 @@ function buildPanel() {
     n.fill = b.querySelector('.need-fill');
     return b;
   }));
-  if (S.pet) {
+  if (S.pets?.length) {
+    const many = S.pets.length > 1;
     const b = el('button', { className: 'need pet-need' },
-      el('span', { className: 'need-emoji', textContent: PETS[S.pet.kind].emoji }),
-      el('span', { className: 'need-name', textContent: S.pet.name }),
+      el('span', { className: 'need-emoji', textContent: many ? '🐾' : PETS[S.pet.kind].emoji }),
+      el('span', { className: 'need-name', textContent: many ? 'Mascotas' : S.pet.name }),
       el('span', { className: 'need-bar' }, el('span', { className: 'need-fill' })));
-    b.onclick = () => { if (G.sleeper) cancelAll(); startAction(S.pet.food < S.pet.love && S.pantry.petfood > 0 ? 'petfeed' : 'petplay'); };
+    b.onclick = () => {
+      if (G.sleeper) cancelAll();
+      focusPet(neediestPet());
+      startAction(S.pet.food < S.pet.love && S.pantry.petfood > 0 ? 'petfeed' : 'petplay');
+    };
     G.petBtn = b;
+    G.petBtnN = S.pets.length;
     $('#life-needs').append(b);
   } else G.petBtn = null;
+  if (S.baby) {
+    const b = el('button', { className: 'need pet-need baby-need' },
+      el('span', { className: 'need-emoji', textContent: '👶' }),
+      el('span', { className: 'need-name', textContent: S.baby.name }),
+      el('span', { className: 'need-bar' }, el('span', { className: 'need-fill' })));
+    b.onclick = () => { if (G.sleeper) cancelAll(); babyNeedAction(); };
+    G.babyBtn = b;
+    $('#life-needs').append(b);
+  } else G.babyBtn = null;
   updateButtons();
 }
 
@@ -2261,9 +2729,17 @@ function updatePanel() {
   const mm = String(m % 60).padStart(2, '0');
   $('#life-clock').textContent = `${darkness() > 0.5 ? '🌙' : '☀️'} Día ${day()} · ${hh}:${mm}`;
   $('#life-money').textContent = `🪙 ${S.money}`;
-  if (S.pet && !G.petBtn) { buildPanel(); initPet(); }
+  if ((S.pets?.length && (!G.petBtn || G.petBtnN !== S.pets.length)) || (S.baby && !G.babyBtn)) { buildPanel(); initPet(); }
+  if (G.babyBtn) {
+    const v = babyLow().v;
+    const f = G.babyBtn.querySelector('.need-fill');
+    f.style.width = `${v}%`;
+    f.style.background = v > 60 ? '#66bb6a' : v > 30 ? '#ffca28' : '#ef5350';
+    G.babyBtn.classList.toggle('low', v < 25);
+  }
   if (G.petBtn) {
-    const v = Math.min(S.pet.food, S.pet.love);
+    const np = neediestPet();
+    const v = np ? Math.min(np.sp.food, np.sp.love) : 100;
     const f = G.petBtn.querySelector('.need-fill');
     f.style.width = `${v}%`;
     f.style.background = v > 60 ? '#66bb6a' : v > 30 ? '#ffca28' : '#ef5350';
@@ -2344,6 +2820,12 @@ const MISSIONS = [
   { id: 'icecream', emoji: '🍦', text: 'Tómate un helado', ev: 'icecream', n: 1 },
   { id: 'star', emoji: '⭐', text: 'Saca 3 estrellas en un minijuego', ev: 'star3', n: 1 },
   { id: 'photo', emoji: '📸', text: 'Haz una foto con la cámara', ev: 'photo', n: 1 },
+  { id: 'baby', emoji: '👶', text: 'Cuida 3 veces al peque de la casa', ev: 'baby', n: 3, baby: true },
+  { id: 'class', emoji: '🏫', text: 'Ve a una clase en el colegio', ev: 'class', n: 1 },
+  { id: 'beach', emoji: '🏖️', text: 'Ve a la playa', ev: 'beach', n: 1 },
+  { id: 'harvest', emoji: '🧺', text: 'Recoge verduras de tu huerto', ev: 'harvest', n: 1 },
+  { id: 'recipe', emoji: '📖', text: 'Cocina una receta del huerto', ev: 'recipe', n: 1, need: 'stove' },
+  { id: 'cinema', emoji: '🎬', text: 'Ve al cine', ev: 'cinema', n: 1 },
 ];
 const MISSION_REWARD = 25;
 const CHEST_REWARD = 60;
@@ -2353,7 +2835,7 @@ function rollDay() {
   if (S.today && S.today.day === d) return;
   let seed = (d * 7919 + [...S.av.name].reduce((a, c) => a + c.charCodeAt(0), 0) * 104729) % 233280;
   const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-  const pool = MISSIONS.filter((m) => (!m.pet || S.pet) && (!m.need || has(m.need)));
+  const pool = MISSIONS.filter((m) => (!m.pet || S.pet) && (!m.baby || S.baby) && (!m.need || has(m.need)));
   const picked = [];
   while (picked.length < 3 && pool.length) picked.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
   const w = rnd();
@@ -2544,6 +3026,47 @@ function autoPlace(type) {
   return false;
 }
 
+// Libro de recetas del huerto: las que se pueden hacer salen primero.
+function openRecipes() {
+  PL.vegInit(S);
+  const list = [...PL.VEG_RECIPES].sort((a, b) => PL.canCook(b, S) - PL.canCook(a, S));
+  openMenu(`📖 Recetas del huerto · 🧺 ${PL.storeText(S)}`, list.map((r) => ({
+    emoji: r.emoji,
+    label: `${r.name}: ${PL.needText(r)}${PL.canCook(r, S) ? ' ✅' : ''}`,
+    onClick: () => {
+      if (!PL.canCook(r, S)) { closeMenu(); toast(`🧺 Te faltan verduras: ${PL.needText(r)}. ¡Cultívalas en 🌱 Mi huerto del barrio!`); return; }
+      G.recipe = r.id;
+      wakeAnd('vegcook');
+    },
+  })), G.vw / 2, G.vh / 2);
+}
+
+// Pone un mueble regalado cerca de otro (la cuna, junto a la cama) y donde no lo tape nada.
+function autoPlaceNear(type, group) {
+  const house = houseById(S.home);
+  const items = S.houses[S.home].items;
+  const it = { type, uid: S.nextUid++, x: 0, y: 0 };
+  const near = items.filter((i) => GROUPS[group]?.includes(i.type));
+  const t = TYPES[type];
+  const busy = new Set();
+  for (const i of items) { const ti = TYPES[i.type]; if (ti.flat) continue; for (let yy = i.y; yy < i.y + ti.h; yy++) for (let xx = i.x; xx < i.x + ti.w; xx++) busy.add(`${xx},${yy}`); }
+  let best = null;
+  for (let y = 1; y < house.map.length - 1; y++) {
+    for (let x = 1; x < house.map[0].length - 1; x++) {
+      if (canPlace(house, items, it, x, y)) continue;
+      const c = house.map[y][x];
+      if (c === 'g' || c === 'p') continue; // dentro de casa, no en el jardín
+      let sc = near.length ? Math.min(...near.map((n) => Math.hypot(n.x - x, n.y - y))) : y;
+      for (let k = 1; k <= 2; k++) for (let xx = x; xx < x + t.w; xx++) if (busy.has(`${xx},${y + t.h - 1 + k}`)) sc += 4 / k; // algo delante lo taparía
+      if (!best || sc < best.sc) best = { x, y, sc };
+    }
+  }
+  if (!best) return autoPlace(type);
+  it.x = best.x; it.y = best.y; items.push(it);
+  if (G && G.items === items) rebuildWalk();
+  return true;
+}
+
 function updateXmasBtn() {
   updateGiftBtn();
   const b = $('#life-xmas');
@@ -2646,6 +3169,7 @@ function hourTick() {
   const t = S.today;
   if (G.sleeper || G.decor) return;
   if (t.bday && !t.bdayDone && h >= 9 && h < 19) { birthday(); return; }
+  if (!S.baby && !S.babyAsked && day() >= 2 && h >= 10 && h < 17 && !G.stork && !G.guests.length && Math.random() < 0.5) { askBaby(); return; }
   if (t.fireworks && h >= 21 && h < 23 && !t.fwSaid) { t.fwSaid = true; note('🎆 ¡Esta noche hay fuegos artificiales! ¡Mira el cielo!'); }
   if (h >= 9 && h < 19 && t.events < 2 && Math.random() < 0.25) { t.events++; surprise(); }
 }
@@ -2676,6 +3200,7 @@ function surprise(force) {
     G.critter = { emoji: pick(['🦋', '🐞', '🐦', '🦋']), x: 2 + Math.random() * (G.size.cols - 4), y: 2 + Math.random() * (G.size.rows - 4), vx: 0.8, vy: 0.4, until: S.t + 120 };
     toast(`${G.critter.emoji} ¡Algo ha entrado en casa! ¿Lo encuentras? Tócalo`);
   } else if (kind === 'treasure') {
+    focusPet(pick(G.pets || []));
     S.money += 15;
     note(`🐾 ¡${S.pet.name} ha encontrado una moneda de oro! +15 🪙`);
     petSound(S.pet.kind);
@@ -2713,12 +3238,33 @@ function birthday() {
   t.bdayDone = true;
   S.pantry.cake = (S.pantry.cake || 0) + 1;
   S.money += 50;
-  note(`🎂 ¡Feliz cumpleaños, ${S.av.name}! Regalo: +50 🪙 y una tarta. ¡Hoy hay fiesta!`);
-  say(`¡Feliz cumpleaños, ${S.av.name}!`);
+  const before = AV.ageStage(S.av.age).id;
+  if ((S.av.age ?? AV.DEFAULT_AGE) < AV.MAX_AGE) S.av.age = (S.av.age ?? AV.DEFAULT_AGE) + 1;
+  const grew = AV.ageStage(S.av.age).id !== before;
+  if (S.baby) S.baby.pts += 10; // el hermanito también crece un poco
+  note(`🎂 ¡Feliz cumpleaños, ${S.av.name}! Ya tienes ${S.av.age} años. Regalo: +50 🪙 y una tarta. ¡Hoy hay fiesta!`);
+  say(`¡Feliz cumpleaños, ${S.av.name}! ¡Ya tienes ${S.av.age} años!`);
   sfx.win();
   burstConfetti();
-  setTimeout(() => sticker('ricos'), 1500);
-  setTimeout(() => { if (G && !partyOn()) startParty(true); }, 2500);
+  if (G) G.growT = G.time;
+  goal('bday');
+  if (grew) setTimeout(() => growUp(), 1800);
+  setTimeout(() => sticker('ricos'), grew ? 4200 : 1500);
+  setTimeout(() => { if (G && !partyOn()) startParty(true); }, grew ? 5200 : 2500);
+}
+
+// Al cambiar de etapa (de niño a mayor, de mayor a adolescente...) se celebra a lo grande.
+function growUp() {
+  if (!G) return;
+  const st = AV.stageName(S.av.age, S.av.gender);
+  G.growT = G.time;
+  G.cheerT = 2.2;
+  burstConfetti();
+  [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.16, 'triangle', i * 0.12, 0.07));
+  say(`¡Cómo has crecido! Ahora eres ${st.toLowerCase()}`);
+  dialog({ text: `📏 ¡Cómo has crecido, ${S.av.name}!\n\nAhora eres ${st.toLowerCase()} (${S.av.age} años). ¡Estás más alto!`, buttons: [{ label: '🥳 ¡Bieen!', value: true }] });
+  goal('grow');
+  save();
 }
 
 function updateSurprises(dt, dmin) {
@@ -2834,6 +3380,7 @@ function drawCritter() {
   g.font = `${T * 0.6}px system-ui, "Apple Color Emoji", sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  g.fillStyle = '#000';
   g.fillText(c.emoji, 0, 0);
   g.restore();
 }
@@ -2845,6 +3392,7 @@ function drawPackage() {
   g.font = `${T * 0.75}px system-ui, "Apple Color Emoji", sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'bottom';
+  g.fillStyle = '#000';
   g.fillText('📦', (ex + 0.5) * T, (ey + 0.9) * T - bob);
   g.font = `${T * 0.4}px system-ui, "Apple Color Emoji", sans-serif`;
   g.fillText('✨', (ex + 0.9) * T, (ey + 0.2) * T - bob);
@@ -3010,6 +3558,8 @@ function render() {
     xmas: XM.on,
     xmasGifts: !!giftsFrom(),
     dpr,
+    babyCrib: babyInCrib() ? babyCrib().uid : null,
+    drawBaby: drawBabyInCrib,
   };
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = '#c5e1a5';
@@ -3021,8 +3571,9 @@ function render() {
   g.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
   const extra = [];
   if (!G.hideId && !G.out) extra.push({ s: ch.sort ?? ch.y + 0.7, d: drawChar });
-  if (G.pet && !G.out) extra.push({ s: G.pet.y + 0.75, d: drawPet });
+  for (const e of G.pets || []) if (!(G.out && e === G.pet)) extra.push({ s: e.y + 0.75, d: () => drawPet(e) });
   for (const gu of G.guests) extra.push({ s: gu.y + 0.7, d: () => drawGuest(gu) });
+  if (S.baby && G.babyE && !babyInCrib()) extra.push({ s: G.babyE.y + 0.74, d: drawBabyE });
   if (G.critter) extra.push({ s: 99, d: drawCritter });
   if (G.pkg) extra.push({ s: exitOf(G.house)[1] + 0.9, d: drawPackage });
   const drag = G.decor?.drag;
@@ -3056,6 +3607,7 @@ function render() {
   }
   drawNeedHint();
   drawParts();
+  drawStorkFx();
   // color de la hora: amanecer rosado y atardecer naranja
   const hh = hour();
   let tint = 0;
@@ -3209,14 +3761,37 @@ function drawChar() {
     return;
   }
   AV.drawAvatar(g, S.av, x, y, h, opt);
+  if (G.growT != null && G.time - G.growT < 2.2) drawGrowFx(x, y, h);
   if (G.sleeper) {
     const z = (G.time * 0.8) % 1;
     g.globalAlpha = 1 - z;
     g.font = `${T * 0.6}px system-ui, "Apple Color Emoji", sans-serif`;
     g.textAlign = 'center';
+    g.fillStyle = '#000';
     g.fillText('💤', x + T * 0.5, y - h - z * T * 0.8);
     g.globalAlpha = 1;
   }
+}
+
+// Al cumplir años: estrellitas que giran alrededor y una regla que sube.
+function drawGrowFx(x, y, h) {
+  const { g, T } = G;
+  const k = (G.time - G.growT) / 2.2;
+  const top = y - h * AV.ageHeight(S.av.age);
+  g.save();
+  g.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2;
+  g.font = `${T * 0.32}px system-ui, "Apple Color Emoji", sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#000';
+  for (let i = 0; i < 8; i++) {
+    const a = G.time * 4 + (i / 8) * Math.PI * 2;
+    const yy = y - (h * AV.ageHeight(S.av.age)) * ((i / 8 + k) % 1);
+    g.fillText(i % 2 ? '✨' : '⭐', x + Math.cos(a) * T * 0.55, yy + Math.sin(a) * T * 0.12);
+  }
+  g.font = `${T * 0.5}px system-ui, "Apple Color Emoji", sans-serif`;
+  g.fillText('📏', x + T * 0.6, top - k * T * 0.6);
+  g.restore();
 }
 
 // Si algo está en rojo y no hace nada, brilla el mueble que lo arregla (para los más pequeños).
@@ -3261,33 +3836,36 @@ function drawNeedHint() {
   g.restore();
 }
 
-function drawPet() {
+function drawPet(e) {
   const { g, T } = G;
-  const e = G.pet;
-  const sp = S.pet;
+  const sp = e.sp;
   const x = (e.x + 0.5) * T;
   const moving = e.path.length > 0;
-  const hop = moving || G.petPlay ? Math.abs(Math.sin(G.time * (G.petPlay ? 7 : 10))) * T * (G.petPlay ? 0.4 : 0.12) : 0;
+  const play = G.petPlay && e === G.pet;
+  const info = PETS[sp.kind];
+  const hop = moving || play ? Math.abs(Math.sin(G.time * (play ? 7 : info.slow ? 4 : 10))) * T * (play ? 0.4 : info.slow ? 0.04 : 0.12) : 0;
   const y = (e.y + 0.75) * T;
   g.fillStyle = 'rgba(0,0,0,0.15)';
   g.beginPath(); g.ellipse(x, y, T * 0.3, T * 0.1, 0, 0, Math.PI * 2); g.fill();
   g.save();
   g.translate(x, y - hop);
   if (!e.flip) g.scale(-1, 1);
-  g.font = `${T * 1.05}px system-ui, "Apple Color Emoji", sans-serif`;
+  g.font = `${T * 1.05 * (info.size || 1)}px system-ui, "Apple Color Emoji", sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'bottom';
-  g.fillText(PETS[sp.kind].emoji, 0, T * 0.05);
+  g.fillStyle = '#000'; // si no, el emoji sale con la transparencia de la sombra
+  g.fillText(info.emoji, 0, T * 0.05);
   g.restore();
   let b = null;
   if (G.sleeper) b = '💤';
-  else if (G.petPlay) b = '⚾';
+  else if (play) b = '⚾';
   else if (sp.food < 25) b = '🍖';
   else if (sp.love < 25) b = '💔';
   else if (sp.love > 85 && Math.floor(G.time / 3) % 4 === 0) b = '💕';
   if (b) {
     g.font = `${T * 0.4}px system-ui, "Apple Color Emoji", sans-serif`;
     g.textAlign = 'center';
+    g.fillStyle = '#000';
     g.fillText(b, x + T * 0.3, y - T * 0.95 - hop);
   }
 }
@@ -3328,7 +3906,7 @@ function drawBubbles() {
   const { g, T } = G;
   const ch = G.ch;
   let x = (ch.x + 0.5) * T;
-  let y = (ch.y + 0.7) * T - T * 2.35;
+  let y = (ch.y + 0.7) * T - T * (0.25 + 2.1 * AV.ageHeight(S.av.age));
   const hid = G.hideId != null && G.byUid.get(G.hideId);
   if (hid) { x = (hid.x + TYPES[hid.type].w / 2) * T; y = hid.y * T - T * 0.6; }
   if (ch.bubble && G.time > ch.bubble.until) ch.bubble = null;

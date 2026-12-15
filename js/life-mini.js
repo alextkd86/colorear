@@ -11,6 +11,10 @@ const TITLES = {
   water: ['💧 ¡A regar!', 'Riega las plantas que tienen sed'],
   piano: ['🎹 ¡A tocar!', 'Escucha la melodía y repítela'],
   ball: ['⚾ ¡A jugar!', 'Toca donde quieras que vaya tu mascota y atrapa las pelotas'],
+  math: ['📐 Clase de mates', 'Toca la respuesta correcta'],
+  words: ['🔤 Clase de lengua', 'Toca la respuesta correcta'],
+  shells: ['🐚 ¡A buscar conchas!', 'Toca las conchas y estrellas antes de que vuelva la ola'],
+  zoo: ['🐵 ¡A dar de comer!', 'Dale a cada animal su comida favorita'],
 };
 
 // opts: { av, pet: { emoji, name }, onDone(stars) }
@@ -370,4 +374,156 @@ function ball(m) {
   };
 }
 
-const GAMES = { cook, wash, water, piano, ball };
+
+// ---------- 📐 mates (colegio): según la edad, contar, sumar, restar o multiplicar ----------
+function quiz(m, makeQ, n = 6) {
+  m.limit = 30;
+  const st = { i: 0, ok: 0, miss: 0, wrongNow: false };
+  const q = el('div', { className: 'mq-q' });
+  const opts = el('div', { className: 'mq-opts' });
+  const dots = el('div', { className: 'mq-dots', textContent: '⚪'.repeat(n) });
+  m.body.append(q, opts, dots);
+  const next = () => {
+    if (st.i >= n) { finish(st.miss === 0 ? 3 : st.miss <= 2 ? 2 : 1); return; }
+    const { text, sub, answer, options, sayText } = makeQ(st.i);
+    q.replaceChildren(el('div', { className: 'mq-text', textContent: text }), sub ? el('div', { className: 'mq-sub', textContent: sub }) : '');
+    if (sayText) say(sayText);
+    st.wrongNow = false;
+    opts.replaceChildren(...shuffle(options).map((o) => {
+      const b = el('button', { className: 'mq-opt' }, el('span', { className: 'mq-big', textContent: o.big ?? o }), o.small ? el('span', { className: 'mq-small', textContent: o.small }) : '');
+      b.onclick = () => {
+        if (b.disabled) return;
+        const v = o.value ?? o;
+        if (v === answer) {
+          b.classList.add('ok');
+          pop(b);
+          tone(880, 0.08, 'triangle'); tone(1320, 0.12, 'triangle', 0.08);
+          if (!st.wrongNow) st.ok++;
+          dots.textContent = [...dots.textContent].map((c, k) => (k === st.i ? (st.wrongNow ? '🟡' : '🟢') : c)).join('');
+          st.i++;
+          opts.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+          setTimeout(() => { if (M && !M.done) next(); }, 550);
+        } else {
+          st.miss++;
+          st.wrongNow = true;
+          b.disabled = true;
+          b.classList.add('no');
+          shake(b);
+          sfx.wrong();
+        }
+      };
+      return b;
+    }));
+  };
+  next();
+  return { timeUp: () => finish(st.i >= n - 1 ? 2 : 1) };
+}
+function nearby(ans, lo, hi) {
+  const set = new Set([ans]);
+  let k = 0;
+  while (set.size < 3 && k++ < 50) { const v = ans + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 3)); if (v >= lo && v <= hi) set.add(v); }
+  for (let v = lo; set.size < 3; v++) set.add(v);
+  return [...set];
+}
+const COUNT_THINGS = ['🍎', '⭐', '🐟', '🎈', '🌸', '🚗', '🐞', '🍓'];
+function math(m) {
+  const age = m.opts.age ?? 7;
+  return quiz(m, () => {
+    if (age <= 5) {
+      const n = 1 + Math.floor(Math.random() * 6);
+      const th = pickOne(COUNT_THINGS);
+      return { text: th.repeat(n), sub: '¿Cuántos hay?', answer: n, options: nearby(n, 1, 9), sayText: '¿Cuántos hay?' };
+    }
+    if (age <= 7) {
+      const a = 1 + Math.floor(Math.random() * 9);
+      const b = 1 + Math.floor(Math.random() * Math.min(9, 15 - a));
+      return { text: `${a} + ${b} = ?`, answer: a + b, options: nearby(a + b, 2, 20), sayText: `${a} más ${b}` };
+    }
+    if (age <= 9) {
+      if (Math.random() < 0.5) { const a = 5 + Math.floor(Math.random() * 15); const b = 1 + Math.floor(Math.random() * (a - 1)); return { text: `${a} − ${b} = ?`, answer: a - b, options: nearby(a - b, 0, 25), sayText: `${a} menos ${b}` }; }
+      const a = 10 + Math.floor(Math.random() * 30); const b = 2 + Math.floor(Math.random() * 20);
+      return { text: `${a} + ${b} = ?`, answer: a + b, options: nearby(a + b, 10, 70), sayText: `${a} más ${b}` };
+    }
+    const a = 2 + Math.floor(Math.random() * 9); const b = 2 + Math.floor(Math.random() * 9);
+    return { text: `${a} × ${b} = ?`, answer: a * b, options: nearby(a * b, 4, 100), sayText: `${a} por ${b}` };
+  });
+}
+
+// ---------- 🔤 lengua (colegio): ¿cuál empieza por...? ----------
+const WORDS = [['🍎', 'MANZANA'], ['🐶', 'PERRO'], ['🍕', 'PIZZA'], ['🐱', 'GATO'], ['🌙', 'LUNA'], ['☀️', 'SOL'], ['🐸', 'RANA'], ['🦆', 'PATO'], ['🍌', 'PLÁTANO'], ['🐘', 'ELEFANTE'],
+  ['🦋', 'MARIPOSA'], ['🌳', 'ÁRBOL'], ['🚗', 'COCHE'], ['🏠', 'CASA'], ['🐟', 'PEZ'], ['🍓', 'FRESA'], ['🐻', 'OSO'], ['🦁', 'LEÓN'], ['🎈', 'GLOBO'], ['⭐', 'ESTRELLA'], ['🐭', 'RATÓN'], ['🍰', 'TARTA'], ['🦒', 'JIRAFA'], ['🐢', 'TORTUGA'], ['🌸', 'FLOR'], ['🐝', 'ABEJA'], ['👑', 'CORONA'], ['🚀', 'COHETE']];
+const plain = (w) => w.normalize('NFD').replace(/[̀-ͯ]/g, '');
+function words(m) {
+  const age = m.opts.age ?? 7;
+  return quiz(m, () => {
+    const pool = shuffle(WORDS);
+    const target = pool[0];
+    const letter = plain(target[1])[0];
+    const others = pool.filter((w) => plain(w[1])[0] !== letter).slice(0, 2);
+    // los mayores ven la palabra con un hueco
+    if (age >= 8) {
+      const w = target[1];
+      const k = 1 + Math.floor(Math.random() * (w.length - 1));
+      const hole = w.slice(0, k) + '_' + w.slice(k + 1);
+      const right = w[k];
+      const letters = shuffle([...new Set([right, ...shuffle('AEIOULMNPRST'.split('')).filter((c) => c !== plain(right))])]).slice(0, 3);
+      if (!letters.includes(right)) letters[0] = right;
+      return { text: `${target[0]} ${hole}`, sub: '¿Qué letra falta?', answer: right, options: letters, sayText: '¿Qué letra falta?' };
+    }
+    return { text: letter, sub: `¿Cuál empieza por la ${letter}?`, answer: target[1], sayText: `¿Cuál empieza por la ${letter}?`, options: [target, ...others].map((w) => ({ big: w[0], small: w[1], value: w[1] })) };
+  });
+}
+
+// ---------- 🐚 conchas (playa): toca las conchas antes de que se las lleve la ola ----------
+function shells(m) {
+  m.limit = 20;
+  const sea = el('div', { className: 'ms-beach' });
+  const count = el('div', { className: 'mw-count', textContent: '🐚 0' });
+  m.body.append(sea, count);
+  const st = { n: 0, next: 0.3, items: [] };
+  const spawn = () => {
+    const crab = Math.random() < 0.18;
+    const e = crab ? '🦀' : pickOne(['🐚', '🐚', '🐚', '⭐', '🦪', '🐚']);
+    const b = el('button', { className: 'ms-item', textContent: e === '⭐' ? '⭐' : e });
+    b.style.left = `${6 + Math.random() * 82}%`;
+    b.style.top = `${30 + Math.random() * 58}%`;
+    const it = { b, t: 0, life: crab ? 2.2 : 1.8 + Math.random() * 0.8, crab };
+    b.onclick = () => {
+      if (it.gone) return;
+      if (crab) { b.classList.add('run'); tone(300, 0.1, 'square', 0, 0.04); it.gone = true; setTimeout(() => b.remove(), 400); return; }
+      it.gone = true;
+      st.n += e === '⭐' ? 2 : 1;
+      count.textContent = `🐚 ${st.n}`;
+      pop(b);
+      tone(1100 + Math.random() * 300, 0.08, 'sine', 0, 0.08);
+      setTimeout(() => b.remove(), 250);
+    };
+    sea.append(b);
+    st.items.push(it);
+  };
+  return {
+    tick(dt) {
+      st.next -= dt;
+      if (st.next <= 0) { st.next = 0.45 + Math.random() * 0.45; spawn(); }
+      for (const it of st.items) {
+        it.t += dt;
+        if (!it.gone && it.t > it.life) { it.gone = true; it.b.classList.add('wave'); setTimeout(() => it.b.remove(), 400); }
+      }
+      st.items = st.items.filter((it) => !it.gone || it.b.isConnected);
+    },
+    timeUp: () => finish(st.n >= 14 ? 3 : st.n >= 8 ? 2 : 1),
+  };
+}
+
+// ---------- 🐵 zoo: dale a cada animal su comida favorita ----------
+const ZOO = [['🐵', '🍌'], ['🐼', '🎋'], ['🐰', '🥕'], ['🐧', '🐟'], ['🐻', '🍯'], ['🐿️', '🌰'], ['🦒', '🌿'], ['🐔', '🌽'], ['🐭', '🧀'], ['🐨', '🍃'], ['🦜', '🍉'], ['🐄', '🌾']];
+function zoo(m) {
+  const list = shuffle(ZOO).slice(0, 6);
+  return quiz(m, (i) => {
+    const [an, food] = list[i];
+    const others = shuffle(ZOO.filter((x) => x[1] !== food)).slice(0, 2).map((x) => x[1]);
+    return { text: an, sub: '¿Qué come? ¡Dale su comida!', answer: food, options: [food, ...others] };
+  });
+}
+
+const GAMES = { cook, wash, water, piano, ball, math, words, shells, zoo };

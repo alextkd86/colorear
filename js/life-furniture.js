@@ -79,6 +79,7 @@ function emoji(g, ch, x, y, size) {
   g.font = `${size}px system-ui, "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  g.fillStyle = '#000'; // los emojis toman la transparencia del relleno: así salen enteros
   g.fillText(ch, x, y);
 }
 
@@ -1368,6 +1369,57 @@ Object.assign(DRAW, {
     g.strokeStyle = '#90a4ae'; g.lineWidth = T * 0.05;
     g.beginPath(); g.moveTo(x + T * 0.7, y + T * 0.95); g.lineTo(x + T * 0.7, y + T * 1.55); g.stroke();
   },
+  // cuna de madera con barrotes y un móvil de estrellas que gira; dentro puede estar el hermanito
+  crib(g, x, y, T, it, W) {
+    const c = it.color || '#f5deb3';
+    const x0 = x + T * 0.06;
+    const w = T * 0.88;
+    const top = y + T * 0.1;
+    const bot = y + T * 0.88;
+    const hz = T * 0.62;
+    // patas
+    g.fillStyle = shade(c, 0.7);
+    for (const px of [x0 + T * 0.02, x0 + w - T * 0.08]) g.fillRect(px, bot - T * 0.12, T * 0.06, T * 0.12);
+    // cabecero de atrás
+    fr(g, x0, top - hz - T * 0.1, w, hz * 0.9, T * 0.12, lg(g, 0, top - hz, 0, top, [[0, shade(c, 1.08)], [1, shade(c, 0.9)]]), shade(c, 0.55), Math.max(1, T * 0.02));
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.beginPath(); g.arc(x0 + w / 2, top - hz * 0.62, T * 0.08, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f48fb1';
+    g.beginPath(); g.arc(x0 + w / 2, top - hz * 0.62, T * 0.04, 0, Math.PI * 2); g.fill();
+    // colchón con sábana
+    fr(g, x0 + T * 0.04, top - T * 0.18, w - T * 0.08, bot - top - T * 0.05, T * 0.08, '#ffffff', '#cfd8dc', Math.max(1, T * 0.015));
+    g.fillStyle = 'rgba(144,202,249,0.35)';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(x0 + T * (0.15 + j * 0.28), top + T * (0.0 + i * 0.16), T * 0.025, 0, Math.PI * 2); g.fill(); }
+    // el bebé dentro
+    if (W?.babyCrib === it.uid && W.drawBaby) W.drawBaby(g, x0 + w / 2, top + T * 0.3, T);
+    // barandilla de delante con barrotes
+    const ry = bot - hz * 0.55;
+    g.strokeStyle = shade(c, 0.85); g.lineWidth = T * 0.035;
+    g.beginPath();
+    for (let k = 0; k <= 6; k++) { const bx = x0 + T * 0.04 + (w - T * 0.08) * (k / 6); g.moveTo(bx, ry); g.lineTo(bx, bot - T * 0.02); }
+    g.stroke();
+    fr(g, x0, ry - T * 0.05, w, T * 0.08, T * 0.04, shade(c, 1.05), shade(c, 0.6), Math.max(1, T * 0.015));
+    fr(g, x0, bot - T * 0.06, w, T * 0.07, T * 0.03, shade(c, 0.9), shade(c, 0.6), Math.max(1, T * 0.015));
+    // postes
+    for (const px of [x0, x0 + w - T * 0.07]) fr(g, px, top - hz * 0.95, T * 0.07, bot - top + hz * 0.95, T * 0.03, shade(c, 0.95), shade(c, 0.55), Math.max(1, T * 0.015));
+    // móvil de estrellas
+    const mx = x0 + w - T * 0.035;
+    const my = top - hz * 1.15;
+    g.strokeStyle = '#bdbdbd'; g.lineWidth = Math.max(1, T * 0.02);
+    g.beginPath(); g.moveTo(mx, top - hz * 0.95); g.lineTo(mx, my); g.lineTo(mx - T * 0.3, my); g.stroke();
+    const rot = (W?.time || 0) * 1.2;
+    const cols = ['#ffd54f', '#81d4fa', '#f48fb1'];
+    for (let i = 0; i < 3; i++) {
+      const a = rot + (i * Math.PI * 2) / 3;
+      const sx = mx - T * 0.3 + Math.cos(a) * T * 0.16;
+      const sy = my + T * 0.18 + Math.sin(a) * T * 0.04;
+      g.beginPath(); g.moveTo(mx - T * 0.3, my); g.lineTo(sx, sy - T * 0.05); g.stroke();
+      g.fillStyle = cols[i];
+      g.beginPath();
+      for (let k = 0; k < 10; k++) { const rr2 = k % 2 ? T * 0.025 : T * 0.055; const aa = (k / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(sx + Math.cos(aa) * rr2, sy + Math.sin(aa) * rr2); }
+      g.closePath(); g.fill();
+    }
+  },
 });
 
 // ---------- tipos ----------
@@ -1403,6 +1455,7 @@ export const TYPES = {
   cactus: { name: 'Cactus', emoji: '🌵', cat: 'decor', price: 25, w: 1, h: 1, tall: 0.9, draw: DRAW.cactus, acts: ['waterplant'] },
   flowers: { name: 'Maceta de flores', emoji: '🌷', cat: 'decor', price: 40, w: 1, h: 1, tall: 0.9, draw: DRAW.flowers, acts: ['waterplant'] },
   flowerbed: { name: 'Jardinera', emoji: '🌼', cat: 'jardin', price: 50, w: 2, h: 1, tall: 0.6, draw: DRAW.flowerbed, acts: ['waterplant'] },
+  crib: { name: 'Cuna', emoji: '👶', cat: 'dormir', price: 120, w: 1, h: 1, tall: 1.1, draw: DRAW.crib, acts: ['baby'] },
   tree: { name: 'Árbol', emoji: '🌳', cat: 'jardin', price: 120, w: 1, h: 1, tall: 2.0, draw: DRAW.tree, acts: [] },
   xmastree: { name: 'Árbol de Navidad', emoji: '🎄', cat: 'decor', price: 150, w: 1, h: 1, tall: 2.0, draw: DRAW.xmastree, acts: ['xmaslook'], season: 'xmas' },
   snowman: { name: 'Muñeco de nieve', emoji: '⛄', cat: 'jardin', price: 80, w: 1, h: 1, tall: 1.2, draw: DRAW.snowman, acts: ['snowplay'], season: 'xmas' },

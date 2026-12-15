@@ -148,5 +148,13 @@ export function petSound(kind) {
   };
   if (kind === 'dog') { s(420, 260, 0, 0.12, 'square', 0.06); s(440, 270, 0.2, 0.12, 'square', 0.06); }
   else if (kind === 'cat') { s(600, 900, 0, 0.18, 'sine', 0.08); s(900, 550, 0.18, 0.3, 'sine', 0.08); }
+  else if (kind === 'hamster') { s(2200, 2600, 0, 0.04, 'sine', 0.04); s(2300, 2700, 0.07, 0.04, 'sine', 0.04); s(2250, 2650, 0.14, 0.04, 'sine', 0.04); }
+  else if (kind === 'chick') { s(2600, 1900, 0, 0.08, 'sine', 0.05); s(2700, 2000, 0.14, 0.08, 'sine', 0.05); }
+  else if (kind === 'turtle') { s(300, 360, 0, 0.12, 'sine', 0.06); }
+  else if (kind === 'pig') { s(180, 120, 0, 0.14, 'sawtooth', 0.04); s(200, 130, 0.18, 0.12, 'sawtooth', 0.04); }
+  else if (kind === 'parrot') { s(1600, 2400, 0, 0.1, 'sine', 0.06); s(2400, 1500, 0.12, 0.12, 'sine', 0.06); s(1800, 2600, 0.28, 0.08, 'sine', 0.05); }
+  else if (kind === 'pony') { s(900, 500, 0, 0.35, 'sawtooth', 0.03); s(700, 400, 0.3, 0.25, 'sawtooth', 0.025); }
+  else if (kind === 'unicorn') { [1047, 1319, 1568, 2093].forEach((f, i) => s(f, f * 1.01, i * 0.07, 0.18, 'sine', 0.05)); }
+  else if (kind === 'dragon') { s(160, 260, 0, 0.25, 'sawtooth', 0.04); s(900, 1400, 0.22, 0.12, 'triangle', 0.04); }
   else { s(1400, 1800, 0, 0.06, 'sine', 0.05); s(1500, 1900, 0.1, 0.06, 'sine', 0.05); }
 }

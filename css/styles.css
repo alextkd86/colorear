@@ -600,7 +600,7 @@ button {
 .life-tool.active { background: var(--accent); color: #fff; }
 .life-menu { position: absolute; z-index: 3; background: #fff; border-radius: 16px; box-shadow: 0 8px 30px rgba(43,35,64,.3); padding: 6px; min-width: 190px; max-width: 92%; max-height: 95%; overflow-y: auto; }
 .life-menu[hidden] { display: none; }
-.life-menu-title { font-weight: 900; padding: 4px 8px 6px; color: var(--muted); }
+.life-menu-title { font-weight: 900; padding: 4px 8px 6px; color: var(--muted); white-space: pre-line; }
 .life-menu-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; border-radius: 12px; font-weight: 800; text-align: left; }
 .life-menu-btn:active { background: #fff0e8; }
 .lm-emoji { font-size: 1.5rem; }
@@ -961,3 +961,35 @@ button {
 .rc-board-pts { min-width: 2.2em; text-align: right; font-size: 1.15rem; }
 .rc-board-btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 @media (orientation: landscape) { .rc-board { overflow: auto; } .rc-board-card { width: min(100%, 680px); padding: 10px 14px; } .rc-board-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; } .rc-board-row { padding: 3px 10px; } .rc-board-title { font-size: 1.2rem; } .rc-board-btns { margin-top: 8px; } }
+
+/* Mi Vida: edad en el creador y botón del hermanito */
+.cr-age { flex: none; display: flex; align-items: center; gap: 6px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 4px 6px 4px 10px; }
+.cr-age-label { font-weight: 900; white-space: nowrap; }
+.cr-age-val { white-space: nowrap; min-width: 7.5em; text-align: center; }
+.cr-age-btn { padding: 6px 10px; box-shadow: none; background: #f3eee6; }
+.cr-age-btn:disabled { opacity: 0.35; }
+.baby-need .need-emoji { filter: drop-shadow(0 0 2px #f8bbd0); }
+.cr-options.wrap { flex-wrap: wrap; overflow-x: visible; }
+
+/* minijuegos de los sitios nuevos: preguntas (mates, lengua, zoo) y conchas */
+.mq-q { background: #fff; border-radius: 20px; box-shadow: var(--shadow); padding: 10px 22px; text-align: center; max-width: 92%; }
+.mq-text { font-size: 2.6rem; font-weight: 900; letter-spacing: 2px; word-break: break-word; }
+.mq-sub { font-weight: 800; color: var(--muted); }
+.mq-opts { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+.mq-opt { min-width: 92px; min-height: 84px; padding: 8px 14px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.mq-big { font-size: 2.4rem; font-weight: 900; line-height: 1.1; }
+.mq-small { font-size: 0.8rem; font-weight: 900; color: var(--muted); }
+.mq-opt.ok { background: #c8e6c9; }
+.mq-opt.no { opacity: 0.4; }
+.mq-dots { font-size: 1.2rem; letter-spacing: 4px; }
+.ms-beach { position: relative; width: 100%; flex: 1; min-height: 160px; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow);
+  background: linear-gradient(180deg, #4fc3f7 0%, #81d4fa 22%, #fff3e0 24%, #ffe0b2 60%, #ffcc80 100%); }
+.ms-item { position: absolute; font-size: 2.6rem; line-height: 1; transform: translate(-50%, -50%); transition: opacity 0.35s, transform 0.35s; }
+.ms-item.wave { opacity: 0; transform: translate(-50%, -120%); }
+.ms-item.run { opacity: 0; transform: translate(80%, -50%); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .mq-text { font-size: 2rem; }
+  .mq-opt { min-height: 64px; min-width: 80px; }
+  .mq-big { font-size: 1.9rem; }
+  .ms-item { font-size: 2.2rem; }
+}
