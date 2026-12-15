@@ -3009,12 +3009,15 @@ function render() {
     weather: S.today?.weather,
     xmas: XM.on,
     xmasGifts: !!giftsFrom(),
+    dpr,
   };
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = '#c5e1a5';
   g.fillRect(0, 0, G.vw, G.vh);
-  const ox = -G.cam.x;
-  const oy = G.top - G.cam.y;
+  // la cámara se ajusta al píxel de la pantalla para que el suelo guardado se vea nítido
+  const ox = Math.round(-G.cam.x * dpr) / dpr;
+  const oy = Math.round((G.top - G.cam.y) * dpr) / dpr;
+  W.view = { x: -ox, y: -oy, w: G.vw, h: G.vh };
   g.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
   const extra = [];
   if (!G.hideId && !G.out) extra.push({ s: ch.sort ?? ch.y + 0.7, d: drawChar });
@@ -3053,44 +3056,67 @@ function render() {
   }
   drawNeedHint();
   drawParts();
-  // noche
+  // color de la hora: amanecer rosado y atardecer naranja
+  const hh = hour();
+  let tint = 0;
+  let tcol = '255,170,110';
+  if (hh >= 16.5 && hh < 20.5) tint = 0.22 * Math.sin(((hh - 16.5) / 4) * Math.PI);
+  else if (hh >= 5.5 && hh < 8.5) { tint = 0.14 * Math.sin(((hh - 5.5) / 3) * Math.PI); tcol = '255,190,200'; }
+  if (tint > 0.01 && !G.decor) {
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = `rgba(${tcol},${tint})`;
+    g.fillRect(0, 0, G.canvas.width, G.canvas.height);
+    g.restore();
+  }
+  // noche: todo más oscuro, salvo donde hay luz (lámparas, ventanas, tele, chimenea)
   const dk = W.darkness;
   if (dk > 0 && !G.decor) {
     const sg = G.shade.getContext('2d');
     sg.setTransform(1, 0, 0, 1, 0, 0);
     sg.globalCompositeOperation = 'source-over';
     sg.clearRect(0, 0, G.shade.width, G.shade.height);
-    sg.fillStyle = `rgba(16,22,70,${dk * (S.lights ? 0.25 : 0.55)})`;
+    sg.fillStyle = `rgba(16,22,70,${dk * (S.lights ? 0.25 : 0.58)})`;
     sg.fillRect(0, 0, G.shade.width, G.shade.height);
     const lamps = G.items.filter((it) => TYPES[it.type].light);
-    if (S.lights) {
-      sg.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
-      sg.globalCompositeOperation = 'destination-out';
-      for (const l of lamps) {
-        const lx = (l.x + 0.5) * T;
-        const ly = (l.y - 0.4) * T;
-        const gr = sg.createRadialGradient(lx, ly, 0, lx, ly, 4 * T);
-        gr.addColorStop(0, 'rgba(0,0,0,0.9)');
-        gr.addColorStop(1, 'rgba(0,0,0,0)');
-        sg.fillStyle = gr;
-        sg.fillRect(lx - 4 * T, ly - 4 * T, 8 * T, 8 * T);
-      }
-      sg.globalCompositeOperation = 'source-over';
+    const tvs = G.items.filter((it) => (it.type === 'tv' && G.tvId === it.uid) || it.type === 'fireplace');
+    sg.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
+    sg.globalCompositeOperation = 'destination-out';
+    const hole = (lx, ly, r, a) => {
+      const gr = sg.createRadialGradient(lx, ly, 0, lx, ly, r);
+      gr.addColorStop(0, `rgba(0,0,0,${a})`);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      sg.fillStyle = gr;
+      sg.fillRect(lx - r, ly - r, r * 2, r * 2);
+    };
+    if (S.lights) for (const l of lamps) hole((l.x + 0.5) * T, (l.y - 0.4) * T, 4 * T, 0.9);
+    // luz de luna por las ventanas
+    for (const wx of G.house.windows) hole((wx + 0.65) * T, T * 1.4, 2.2 * T, 0.35);
+    for (const t of tvs) {
+      const fl = t.type === 'fireplace' ? 0.75 + Math.sin(G.time * 11) * 0.08 + Math.sin(G.time * 17) * 0.05 : 0.6 + Math.sin(G.time * 8) * 0.08;
+      hole((t.x + TYPES[t.type].w / 2) * T, (t.y - 0.3) * T, 3.2 * T, fl);
     }
+    sg.globalCompositeOperation = 'source-over';
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(G.shade, 0, 0);
     g.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
-    if (S.lights) {
-      for (const l of lamps) {
-        const lx = (l.x + 0.5) * T;
-        const ly = (l.y - 0.9) * T;
-        const gr = g.createRadialGradient(lx, ly, 0, lx, ly, 1.5 * T);
-        gr.addColorStop(0, 'rgba(255,236,150,0.35)');
-        gr.addColorStop(1, 'rgba(255,236,150,0)');
-        g.fillStyle = gr;
-        g.fillRect(lx - 1.5 * T, ly - 1.5 * T, 3 * T, 3 * T);
-      }
+    const glow = (lx, ly, r, col) => {
+      const gr = g.createRadialGradient(lx, ly, 0, lx, ly, r);
+      gr.addColorStop(0, col);
+      gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'));
+      g.fillStyle = gr;
+      g.fillRect(lx - r, ly - r, r * 2, r * 2);
+    };
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    if (S.lights) for (const l of lamps) glow((l.x + 0.5) * T, (l.y - 0.9) * T, 1.8 * T, `rgba(255,190,90,${0.22 * dk})`);
+    for (const t of tvs) {
+      const cx = (t.x + TYPES[t.type].w / 2) * T;
+      if (t.type === 'fireplace') glow(cx, (t.y + 0.3) * T, 2.4 * T, `rgba(255,120,40,${(0.25 + Math.sin(G.time * 13) * 0.05) * dk})`);
+      else { const hue = (G.time * 40) % 360; glow(cx, (t.y - 0.8) * T, 2.2 * T, `hsla(${hue},80%,60%,${0.22 * dk})`); }
     }
+    g.restore();
   }
   if (!G.decor) drawBubbles();
   drawScreenFx();
