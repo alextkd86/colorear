@@ -993,3 +993,47 @@ button {
   .mq-big { font-size: 1.9rem; }
   .ms-item { font-size: 2.2rem; }
 }
+
+/* Mi Vida: mi historia (camino de capítulos) */
+.life-story-btn { position: absolute; right: 8px; top: 52px; z-index: 3; padding: 6px 12px; border-radius: 16px; background: rgba(255,255,255,0.94); box-shadow: var(--shadow); font-weight: 900; font-size: 0.95rem; }
+.life-story-btn.glow { background: #fff59d; animation: xmas-glow 1.2s ease-in-out infinite; }
+.life-story { position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; background: linear-gradient(180deg, #e8f5e9, #fff8e1); padding: calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
+.life-story[hidden] { display: none; }
+.ls-head { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; }
+.ls-head b { flex: 1; }
+.ls-count { font-weight: 800; color: var(--muted); font-size: 0.9rem; }
+.ls-close { width: 44px; height: 44px; border-radius: 14px; background: #fff; box-shadow: var(--shadow); font-size: 1.1rem; }
+.ls-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.ls-map { flex: 1; min-height: 0; overflow-y: auto; border-radius: 20px; background: #c5e1a5; box-shadow: inset 0 0 0 4px rgba(255,255,255,0.6); -webkit-overflow-scrolling: touch; }
+.ls-inner { position: relative; width: 100%; }
+.ls-path { position: absolute; left: 0; top: 0; width: 100%; }
+.ls-road { fill: none; stroke: #d7ccc8; stroke-width: 14; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ls-road.done { stroke: #ffca28; stroke-width: 10; }
+.ls-deco { position: absolute; font-size: 1.8rem; transform: translate(-50%, -50%); pointer-events: none; }
+.ls-node { position: absolute; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%; background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,0.15), var(--shadow); display: grid; place-items: center; transition: transform 0.2s; }
+.ls-node .ls-emoji { font-size: 2.1rem; line-height: 1; }
+.ls-node .ls-num { position: absolute; left: -4px; top: -4px; width: 26px; height: 26px; border-radius: 50%; background: #7e57c2; color: #fff; font-weight: 900; font-size: 0.85rem; display: grid; place-items: center; }
+.ls-node .ls-badge { position: absolute; right: -6px; top: -8px; font-size: 1.4rem; }
+.ls-node .ls-badge.bounce { animation: need-pop 0.7s infinite; }
+.ls-node.done { background: #fff59d; }
+.ls-node.now { background: #ffccbc; animation: xmas-glow 1.4s ease-in-out infinite; }
+.ls-node.ready { background: #c8e6c9; }
+.ls-node.locked { background: #eeeeee; opacity: 0.8; }
+.ls-node.sel { transform: scale(1.15); outline: 4px solid var(--accent); }
+.ls-me { position: absolute; width: 60px; height: 60px; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.25)); }
+.ls-card { flex: none; background: #fff; border-radius: 20px; box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; max-height: 50%; overflow-y: auto; }
+.ls-ctitle { font-weight: 900; font-size: 1.15rem; }
+.ls-story { margin: 0; color: var(--muted); font-weight: 700; }
+.ls-goal { display: flex; align-items: center; gap: 8px; font-weight: 800; padding: 4px 0; }
+.ls-goal.ok .ls-gtext { color: #2e7d32; }
+.ls-gtext { flex: 1; }
+.ls-gemoji { font-size: 1.3rem; }
+.ls-gprog { font-weight: 900; color: #7e57c2; }
+.ls-reward { font-weight: 900; background: #fff8e1; border-radius: 12px; padding: 6px 10px; }
+.ls-done { font-weight: 900; color: #f57f17; text-align: center; }
+.ls-claim { animation: need-pop 0.9s infinite; }
+@media (orientation: landscape) {
+  .ls-body { flex-direction: row; }
+  .ls-card { flex: 1; max-height: none; }
+  .ls-map { flex: 1; }
+}

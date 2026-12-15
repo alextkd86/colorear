@@ -15,6 +15,7 @@ import { JOBS, startJob, stopJob, levelFromShifts } from './life-jobs.js';
 import { giftReady, openGift } from './life-gift.js';
 import * as FAM from './life-family.js';
 import * as PL from './life-places.js';
+import * as STORY from './life-story.js';
 
 const NEEDS = [
   { id: 'hunger', name: 'Comida', emoji: '🍔', decay: 6, sleep: 2, say: '¡Tengo hambre!' },
@@ -208,6 +209,7 @@ function migrate(s) {
   for (const p of s.pets) if (!PETS[p.kind]) p.kind = 'dog';
   if (s.baby && !s.baby.needs) s.baby.needs = { food: 80, sleep: 80, clean: 80, love: 80 };
   PL.vegInit(s);
+  STORY.storyInit(s);
   s.v = 2;
 }
 
@@ -457,8 +459,10 @@ function openGame() {
   G.canvas.onpointercancel = (e) => { G.ptr = null; G.pointers.delete(e.pointerId); G.pinch = null; if (G.decor) G.decor.drag = null; };
   $('#life-zoom').onclick = (e) => { e.stopPropagation(); toggleZoom(); };
   $('#life-lvl').onclick = (e) => { e.stopPropagation(); showLvl(); };
+  $('#life-story-btn').onclick = (e) => { e.stopPropagation(); showStory(); };
   buildPanel();
   setDecorPanel(false);
+  updateStoryChip();
   show('life');
   closeMenu();
   resize();
@@ -595,7 +599,7 @@ function frame(now) {
   const scr = document.querySelector('.screen.active')?.id || '';
   const away = document.hidden || !$('#rest').hidden || !S.music || !soundOn();
   setMusic(away ? null : scr === 'screen-life' ? (partyOn() ? 'party' : darkness() > 0.5 ? 'night' : XM.on ? 'xmas' : 'day') : /^screen-life-(town|place|shop|diary)$/.test(scr) ? 'town' : null);
-  const paused = scr !== 'screen-life' || document.hidden || !$('#rest').hidden;
+  const paused = scr !== 'screen-life' || document.hidden || !$('#rest').hidden || !$('#life-story').hidden;
   if (paused) return;
   G.time += dt;
   if (G.toastT > 0) { G.toastT -= dt; if (G.toastT <= 0) $('#life-toast').hidden = true; }
@@ -668,7 +672,7 @@ function update(dt) {
   for (const f of G.floats) f.t += dt;
   G.floats = G.floats.filter((f) => f.t < 1.6);
   G.saveT += dt;
-  if (G.saveT > 8) { G.saveT = 0; save(); updateGiftBtn(); }
+  if (G.saveT > 8) { G.saveT = 0; save(); updateGiftBtn(); storyCheck(); }
   updatePanel();
 }
 
@@ -1443,7 +1447,7 @@ function onUp(e) {
     const d = G.decor.drag;
     G.decor.drag = null;
     if (P.moved && (d.nx !== d.it.x || d.ny !== d.it.y)) {
-      if (d.ok) { d.it.x = d.nx; d.it.y = d.ny; rebuildWalk(); sfxPlace(); goal('decor'); save(); }
+      if (d.ok) { d.it.x = d.nx; d.it.y = d.ny; rebuildWalk(); sfxPlace(); goal('decor'); ev('decor'); save(); }
       else { toast(WHY[d.why] || '🧱 Ahí no cabe'); tone(230, 0.16, 'triangle', 0, 0.08); }
     }
     updateDecorPanel();
@@ -2923,6 +2927,7 @@ function showLvl() {
 }
 
 function ev(name, n = 1) {
+  if (S && STORY.storyEv(S, name, n)) setTimeout(storyCheck, 300);
   if (!S?.today) return;
   for (const m of S.today.missions) {
     if (m.done) continue;
@@ -3024,6 +3029,66 @@ function autoPlace(type) {
   }
   S.storage.push({ type });
   return false;
+}
+
+// ---------- 📜 mi historia: capítulos con metas y premios ----------
+function updateStoryChip() {
+  const b = $('#life-story-btn');
+  if (!b || !S) return;
+  b.textContent = STORY.storyChip(S);
+  b.classList.toggle('glow', STORY.chapterReady(S));
+}
+function storyCheck() {
+  if (!S || !G) return;
+  const st = STORY.storyInit(S);
+  updateStoryChip();
+  // la primera vez se avisa de que hay historia
+  if (!st.introSaid && S.tutorial && !G.tut && G.time > 6) {
+    st.introSaid = true;
+    note('📜 ¡Nuevo! Tu historia tiene 10 capítulos con metas y grandes premios. Toca 📜 arriba a la derecha');
+  }
+  if (STORY.chapterReady(S) && !st.notified) {
+    st.notified = true;
+    [784, 988, 1175].forEach((f, i) => tone(f, 0.12, 'triangle', i * 0.1, 0.06));
+    note(`📜 ¡Capítulo ${st.ch + 1} completado! Toca 📜 para recoger tu premio 🎁`);
+    say('¡Capítulo completado! Recoge tu premio');
+    save();
+  }
+}
+function showStory() {
+  closeMenu();
+  tone(880, 0.08, 'triangle');
+  STORY.openStory({ S, claim: claimChapter, onClose: () => { if (G) G.last = performance.now(); updateStoryChip(); } });
+}
+async function claimChapter() {
+  const st = STORY.storyInit(S);
+  const c = STORY.CHAPTERS[st.ch];
+  if (!c || !STORY.chapterReady(S)) return;
+  const r = c.reward;
+  S.money += r.money || 0;
+  const extra = [];
+  if (r.item) { const placed = autoPlace(r.item); extra.push(placed ? 'ya está en tu casa' : 'está en el almacén (🛠️ Decorar)'); }
+  if (r.cloth) { const key = S.av.gender === 'chico' ? r.cloth.boy : r.cloth.girl; if (!S.wardrobe.includes(key)) S.wardrobe.push(key); extra.push('la ropa está en tu armario'); }
+  if (r.petfood) S.pantry.petfood = (S.pantry.petfood || 0) + r.petfood;
+  st.ch++;
+  st.prog = {};
+  st.notified = false;
+  addXP(10);
+  burstConfetti();
+  jingle();
+  if (G) G.cheerT = 2.4;
+  const last = st.ch >= STORY.CHAPTERS.length;
+  if (last) { S.today.fireworks = true; G.fwT = 0; }
+  say(last ? '¡Has terminado toda la historia! ¡Eres la estrella del barrio!' : `¡Capítulo ${st.ch} completado!`);
+  save();
+  updateStoryChip();
+  const next = STORY.CHAPTERS[st.ch];
+  await dialog({
+    text: `🎉 ¡Capítulo ${st.ch} completado: ${c.name}${c.name.endsWith('!') ? '' : '!'}\n\n🎁 ${r.text}${extra.length ? ` (${extra.join('; ')})` : ''}${last ? '\n\n👑 ¡Has terminado toda la historia! ¡Eres la estrella del barrio! Esta noche hay fuegos artificiales.' : `\n\nSiguiente: ${next.emoji} ${next.name}`}`,
+    buttons: [{ label: '🥳 ¡Genial!', value: true }],
+  });
+  if (r.sticker) sticker(r.sticker);
+  if (last) goal('story');
 }
 
 // Libro de recetas del huerto: las que se pueden hacer salen primero.

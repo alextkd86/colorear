@@ -74,6 +74,7 @@ export const GOALS = [
   { id: 'harvest', emoji: '🧺', name: 'Recoge tu primera cosecha', reward: 30 },
   { id: 'recipe', emoji: '📖', name: 'Cocina una receta del huerto', reward: 40 },
   { id: 'recipesall', emoji: '👩‍🍳', name: 'Cocina las 8 recetas del huerto', reward: 300 },
+  { id: 'story', emoji: '📜', name: 'Termina toda tu historia', reward: 500 },
   { id: 'skill3', emoji: '⭐', name: 'Sube una habilidad a nivel 3', reward: 50 },
   { id: 'money500', emoji: '🪙', name: 'Junta 500 monedas', reward: 50 },
   { id: 'alljobs', emoji: '🏅', name: 'Trabaja en los 4 trabajos', reward: 80 },
