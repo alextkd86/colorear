@@ -1,4 +1,4 @@
-import { HAIR_BOY, HAIR_GIRL, hairId, frontBack, frontCap, backHead, backOver, sideBehind, sideCap } from './life-hair.js';
+import { HAIR_BOY, HAIR_GIRL, hairId, frontBack, frontCap, backHead, backOver, sideBehind, sideCap, setHairLook } from './life-hair.js';
 // Mi Vida: el personaje. Dibujado con canvas en "unidades" (0 = suelo, -100 = arriba de la cabeza).
 // Proporciones de niño/niña de verdad, cuerpo distinto para chico y chica, manos con dedos, zapatos con forma,
 // ropa con sombras y detalles. Se ve de frente, de espaldas y de lado, andando, de pie o sentado.
@@ -117,8 +117,17 @@ export function shade(col, f) {
   const c = (v) => Math.max(0, Math.min(255, Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f)));
   return `rgb(${c(r)},${c(gg)},${c(b)})`;
 }
+// mezcla de dos colores (#rrggbb)
+export function mixCol(a, b, t) {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (sh) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+// detalle: con el personaje grande se pintan hebras de pelo, pestañas finas, etc.
+let DET = true;
 const isLight = (c) => ['#ffffff', '#fafafa', '#f5f5f5', '#eceff1', '#ffd54f', '#d7c4a3', '#f8bbd0', '#f3e0a8'].includes(c);
-const lineOf = (c) => shade(isLight(c) ? '#a8a8a8' : c, 0.62);
+const lineOf = (c) => shade(isLight(c) ? '#c4c4c4' : c, 0.78);
 
 function fs(g, fill, line, lw = 0.45) {
   g.fillStyle = fill;
@@ -143,10 +152,13 @@ function emoji(g, ch, x, y, size) {
 }
 // relleno con luz desde la izquierda
 function shaded(g, col, x0, x1, line, lw = 0.45) {
+  // como un cilindro con la luz a la izquierda: borde algo oscuro, brillo, color y sombra a la derecha
   const gr = g.createLinearGradient(x0, 0, x1, 0);
-  gr.addColorStop(0, shade(col, 1.1));
-  gr.addColorStop(0.5, col);
-  gr.addColorStop(1, shade(col, 0.82));
+  gr.addColorStop(0, shade(col, 0.96));
+  gr.addColorStop(0.22, shade(col, 1.1));
+  gr.addColorStop(0.55, col);
+  gr.addColorStop(0.85, shade(col, 0.84));
+  gr.addColorStop(1, shade(col, 0.76));
   g.fillStyle = gr;
   g.fill();
   if (line) { g.lineWidth = lw; g.strokeStyle = line; g.stroke(); }
@@ -244,12 +256,14 @@ function palette(av, opt) {
     B: BODY[girl ? 'chica' : 'chico'],
     skin: av.skin,
     skinS: shade(av.skin, 0.9),
-    skinL: shade(av.skin, 0.68),
+    skinL: shade(av.skin, 0.8),
+    lip: mixCol(av.skin, girl ? '#c4545c' : '#b5605c', girl ? 0.5 : 0.38),
     skinD: shade(av.skin, 0.8),
     makeup: pj ? null : av.makeup || null,
     hair: av.hairColor,
     hairS: shade(av.hairColor, 0.74),
     hairL: shade(av.hairColor, 0.5),
+    hairEdge: shade(av.hairColor, 0.8),
     hairH: shade(av.hairColor, ['#2a1c13', '#553521'].includes(av.hairColor) ? 1.12 : 1.25),
     top,
     pj,
@@ -275,18 +289,18 @@ function palette(av, opt) {
 
 // ---------------------------------------------------------------- cabeza
 // En el cuerpo, la cabeza se dibuja un 10 % más grande (proporciones de niño) con la barbilla en CHIN_AT.
-const HK = 1.15;
+const HK = 0.98;
 const CHIN = -79.5;
 const CHIN_AT = -78.3;
 // Edades: los peques son más bajitos y con la cabeza más grande; los mayores, más altos y con el cuerpo más largo.
 // s = tamaño, sy = estirar el cuerpo (la cabeza no se estira), hk = tamaño de la cabeza.
 export const AGE_STAGES = [
-  { id: 'bebe', name: 'Bebé', min: 0, max: 1, s: 0.5, sy: 0.82, hk: 1.55 },
-  { id: 'chiqui', name: 'Chiquitín', min: 2, max: 3, s: 0.64, sy: 0.88, hk: 1.4 },
-  { id: 'peque', name: 'Peque', min: 4, max: 5, s: 0.84, sy: 0.95, hk: 1.24 },
+  { id: 'bebe', name: 'Bebé', min: 0, max: 1, s: 0.52, sy: 0.82, hk: 1.38 },
+  { id: 'chiqui', name: 'Chiquitín', min: 2, max: 3, s: 0.66, sy: 0.88, hk: 1.22 },
+  { id: 'peque', name: 'Peque', min: 4, max: 5, s: 0.86, sy: 0.95, hk: 1.08 },
   { id: 'nino', name: 'Niño', min: 6, max: 8, s: 1, sy: 1, hk: HK },
-  { id: 'mayor', name: 'Mayor', min: 9, max: 11, s: 1.07, sy: 1.06, hk: 1.08 },
-  { id: 'teen', name: 'Adolescente', min: 12, max: 99, s: 1.13, sy: 1.1, hk: 1.02 },
+  { id: 'mayor', name: 'Mayor', min: 9, max: 11, s: 1.07, sy: 1.08, hk: 0.92 },
+  { id: 'teen', name: 'Adolescente', min: 12, max: 99, s: 1.13, sy: 1.14, hk: 0.87 },
 ];
 export const DEFAULT_AGE = 7;
 export const MIN_AGE = 4;
@@ -345,25 +359,67 @@ function faceShape(g, P) {
   }
   g.closePath();
 }
-function skinFill(g, P) {
-  const gr = g.createRadialGradient(-1.8, -91.6, 1.5, 0, -89.6, 11.5);
-  gr.addColorStop(0, shade(P.skin, 1.06));
-  gr.addColorStop(0.6, P.skin);
-  gr.addColorStop(1, P.skinS);
+function skinFill(g, P, face = false) {
+  const gr = g.createRadialGradient(-2.2, -91.8, 1, -0.6, -89.6, 11.8);
+  gr.addColorStop(0, shade(P.skin, 1.07));
+  gr.addColorStop(0.55, P.skin);
+  gr.addColorStop(0.85, shade(P.skin, 0.93));
+  gr.addColorStop(1, shade(P.skin, 0.86));
   g.fillStyle = gr;
   g.fill();
-  g.lineWidth = 0.45;
+  g.lineWidth = 0.3;
   g.strokeStyle = P.skinL;
   g.stroke();
+  if (face) {
+    // volumen: la luz viene de arriba a la izquierda
+    g.save();
+    g.clip();
+    const side = g.createLinearGradient(1, 0, 8.4, 0);
+    side.addColorStop(0, 'rgba(110,45,35,0)');
+    side.addColorStop(1, 'rgba(110,45,35,0.2)');
+    g.fillStyle = side; g.fillRect(-9, -101, 18, 23);
+    const left = g.createLinearGradient(-8.4, 0, -5, 0);
+    left.addColorStop(0, 'rgba(110,45,35,0.12)');
+    left.addColorStop(1, 'rgba(110,45,35,0)');
+    g.fillStyle = left; g.fillRect(-9, -101, 5, 23);
+    const jaw = g.createLinearGradient(0, -84.5, 0, -79.4);
+    jaw.addColorStop(0, 'rgba(110,45,35,0)');
+    jaw.addColorStop(1, 'rgba(110,45,35,0.14)');
+    g.fillStyle = jaw; g.fillRect(-9, -85, 18, 6);
+    // sombra del pelo en la frente
+    const fh = g.createLinearGradient(0, -99, 0, -93.5);
+    fh.addColorStop(0, 'rgba(90,40,30,0.22)');
+    fh.addColorStop(1, 'rgba(90,40,30,0)');
+    g.fillStyle = fh; g.fillRect(-9, -101, 18, 8);
+    // pómulos y frente con luz
+    for (const [hx, hy, hr, ha] of [[-3.9, -87.4, 2.4, 0.12], [-1.4, -94.4, 3.2, 0.12], [0, -89.4, 1.4, 0.08]]) {
+      const hg = g.createRadialGradient(hx, hy, 0, hx, hy, hr);
+      hg.addColorStop(0, `rgba(255,255,255,${ha})`);
+      hg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = hg; g.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+    }
+    // cuencas de los ojos un poco más oscuras
+    for (const s of [-1, 1]) {
+      const eg = g.createRadialGradient(s * 3.05, -89.6, 0.5, s * 3.05, -89.6, 3.4);
+      eg.addColorStop(0, 'rgba(120,55,45,0.1)');
+      eg.addColorStop(1, 'rgba(120,55,45,0)');
+      g.fillStyle = eg; g.fillRect(s * 3.05 - 3.5, -93, 7, 7);
+    }
+    g.restore();
+  }
 }
 function ear(g, P, x, flip) {
   g.beginPath();
   g.moveTo(x, -91.2);
   g.bezierCurveTo(x + flip * 2.2, -92, x + flip * 2.2, -86, x - flip * 0.1, -85.8);
   g.closePath();
-  fs(g, P.skin, P.skinL, 0.4);
+  const gr = g.createLinearGradient(x, 0, x + flip * 2, 0);
+  gr.addColorStop(0, shade(P.skin, 0.84));
+  gr.addColorStop(1, P.skin);
+  fs(g, gr, P.skinL, 0.28);
   g.beginPath(); g.moveTo(x + flip * 0.4, -90.2); g.quadraticCurveTo(x + flip * 1.5, -89, x + flip * 0.5, -87.2);
-  g.strokeStyle = P.skinD; g.lineWidth = 0.4; g.stroke();
+  g.strokeStyle = 'rgba(120,55,45,0.35)'; g.lineWidth = 0.35; g.stroke();
+  ell(g, x + flip * 0.75, -88.6, 0.45, 0.8); g.fillStyle = 'rgba(120,55,45,0.18)'; g.fill();
 }
 
 function eye(g, P, ex, ey, s, opt) {
@@ -385,99 +441,184 @@ function eye(g, P, ex, ey, s, opt) {
     ell(g, ex - 0.6, ey - 0.7, 0.35, 0.35); g.fillStyle = '#ffffff'; g.fill();
     return;
   }
-  if (opt.mood === 'wink' && s > 0 && !opt.eyesClosed) {
-    g.beginPath(); g.moveTo(ex - s * 1.6, ey + 0.2); g.quadraticCurveTo(ex, ey - 1.4, ex + s * 1.7, ey + 0.3);
-    g.strokeStyle = '#3b2a22'; g.lineWidth = P.girl ? 0.75 : 0.65; g.stroke();
-    return;
-  }
-  // ojos de risa (al celebrar o con cosquillas): arcos hacia arriba
-  if ((opt.laugh || opt.mood === 'laugh') && !opt.eyesClosed) {
-    g.beginPath(); g.moveTo(ex - s * 1.6, ey + 0.5); g.quadraticCurveTo(ex + s * 0.1, ey - 1.7, ex + s * 1.7, ey + 0.4);
-    g.strokeStyle = '#3b2a22'; g.lineWidth = P.girl ? 0.75 : 0.65; g.stroke();
-    if (P.lashes) { g.beginPath(); g.moveTo(ex + s * 1.6, ey + 0.2); g.lineTo(ex + s * 2.3, ey - 0.3); g.lineWidth = 0.4; g.stroke(); }
-    return;
-  }
-  if (closed) {
-    g.beginPath(); g.moveTo(ex - s * 1.7, ey); g.quadraticCurveTo(ex, ey + 1, ex + s * 1.8, ey - 0.1);
-    g.strokeStyle = '#3b2a22'; g.lineWidth = P.girl ? 0.6 : 0.5; g.stroke();
-    if (P.lashes) { g.beginPath(); g.moveTo(ex + s * 1.6, ey + 0.1); g.lineTo(ex + s * 2.3, ey + 0.6); g.stroke(); }
-    return;
-  }
+  // ojo cerrado: raya de pestañas fina, pestañitas hacia abajo (o hacia arriba si sonríe) y el pliegue del párpado
+  const shut = (up) => {
+    const c = up ? -1.25 : 0.95;
+    g.beginPath(); g.moveTo(ex - s * 1.65, ey + (up ? 0.45 : 0)); g.quadraticCurveTo(ex + s * 0.05, ey + c, ex + s * 1.75, ey + (up ? 0.35 : -0.1));
+    g.strokeStyle = '#2a1a14'; g.lineWidth = 0.34; g.stroke();
+    g.lineWidth = P.lashes ? 0.08 : 0.06;
+    const n = P.lashes ? 8 : 5;
+    for (let i = 0; i < n; i++) {
+      const t = 0.3 + (i / (n - 1)) * 0.65;
+      const x = ex - s * 1.65 + s * 3.4 * t;
+      const y = ey + (up ? 0.45 : 0) * (1 - t) + c * 2 * t * (1 - t) + (up ? 0.35 : -0.1) * t * t;
+      const L = (P.lashes ? 0.5 : 0.28) * (0.5 + t * 0.6);
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + s * L * 0.5, y + L * (up ? 0.3 : 0.85)); g.stroke();
+    }
+    g.beginPath(); g.moveTo(ex - s * 1.3, ey - (up ? 1.9 : 1.1)); g.quadraticCurveTo(ex, ey - (up ? 2.6 : 1.8), ex + s * 1.5, ey - (up ? 1.7 : 0.9));
+    g.strokeStyle = 'rgba(120,60,50,0.22)'; g.lineWidth = 0.22; g.stroke();
+    if (up) { g.beginPath(); g.moveTo(ex - s * 1.1, ey + 1.1); g.quadraticCurveTo(ex, ey + 0.7, ex + s * 1.2, ey + 1); g.strokeStyle = 'rgba(120,60,50,0.18)'; g.stroke(); }
+  };
+  if (opt.mood === 'wink' && s > 0 && !opt.eyesClosed) { shut(true); return; }
+  // ojos de risa (al celebrar o con cosquillas)
+  if ((opt.laugh || opt.mood === 'laugh') && !opt.eyesClosed) { shut(true); return; }
+  if (closed) { shut(false); return; }
   const sleepy = opt.mood === 'sleepy';
   const surpr = opt.mood === 'surprised';
-  const top = sleepy ? 0.9 : surpr ? 2.2 : 1.85;
+  const top = sleepy ? 0.95 : surpr ? 2.3 : 1.9;
+  // forma del ojo: el lagrimal (dentro) más bajo y el rabillo (fuera) un poco más alto
+  const ix = ex - s * 1.7; // lagrimal
+  const ox = ex + s * 1.85; // rabillo
   const almond = () => {
     g.beginPath();
-    g.moveTo(ex - s * 1.65, ey + 0.2);
-    g.quadraticCurveTo(ex + s * 0.15, ey - top, ex + s * 1.8, ey - 0.15);
-    g.quadraticCurveTo(ex - s * 0.05, ey + 1.3, ex - s * 1.65, ey + 0.2);
+    g.moveTo(ix, ey + 0.25);
+    g.bezierCurveTo(ex - s * 0.9, ey - top * 0.95, ex + s * 0.9, ey - top * 1.02, ox, ey - 0.2);
+    g.bezierCurveTo(ex + s * 1.1, ey + 1.05, ex - s * 0.7, ey + 1.15, ix, ey + 0.25);
     g.closePath();
   };
+  // blanco del ojo: con sombra en las esquinas (es una bola)
   almond();
-  g.fillStyle = '#ffffff';
+  const wg = g.createRadialGradient(ex, ey, 0.3, ex, ey, 2.2);
+  wg.addColorStop(0, '#fbf8f6');
+  wg.addColorStop(0.7, '#eee6e2');
+  wg.addColorStop(1, '#d9c9c3');
+  g.fillStyle = wg;
   g.fill();
   g.save();
   almond();
   g.clip();
   const lx = ex + (opt.look || 0) * 0.55;
-  const ir = P.girl ? 1.13 : 1.05;
-  const gr = g.createRadialGradient(lx, ey - 0.1, 0.2, lx, ey - 0.1, ir);
-  gr.addColorStop(0, shade(P.eyes, 1.25));
-  gr.addColorStop(0.7, P.eyes);
-  gr.addColorStop(1, shade(P.eyes, 0.6));
-  ell(g, lx, ey - 0.1, ir, ir);
+  const iy = ey - 0.05;
+  const ir = P.girl ? 1.18 : 1.12;
+  // iris con anillo oscuro por fuera, fibras y más claro alrededor de la pupila
+  const gr = g.createRadialGradient(lx, iy, 0.15, lx, iy, ir);
+  gr.addColorStop(0, shade(P.eyes, 1.35));
+  gr.addColorStop(0.45, shade(P.eyes, 1.12));
+  gr.addColorStop(0.8, P.eyes);
+  gr.addColorStop(1, shade(P.eyes, 0.45));
+  ell(g, lx, iy, ir, ir);
   g.fillStyle = gr;
   g.fill();
-  ell(g, lx, ey - 0.1, ir, ir);
-  g.strokeStyle = shade(P.eyes, 0.5); g.lineWidth = 0.2; g.stroke();
-  ell(g, lx, ey - 0.1, ir * 0.48, ir * 0.48);
-  g.fillStyle = '#141414';
+  if (DET) {
+    g.lineWidth = 0.07;
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2;
+      g.strokeStyle = i % 2 ? `rgba(255,255,255,0.22)` : 'rgba(0,0,0,0.18)';
+      g.beginPath();
+      g.moveTo(lx + Math.cos(a) * ir * 0.48, iy + Math.sin(a) * ir * 0.48);
+      g.lineTo(lx + Math.cos(a + 0.08) * ir * 0.92, iy + Math.sin(a + 0.08) * ir * 0.92);
+      g.stroke();
+    }
+  }
+  ell(g, lx, iy, ir, ir);
+  g.strokeStyle = shade(P.eyes, 0.35); g.lineWidth = 0.16; g.stroke();
+  // pupila
+  const pr = ir * (sleepy ? 0.36 : 0.42);
+  const pg = g.createRadialGradient(lx, iy, 0, lx, iy, pr);
+  pg.addColorStop(0, '#050505');
+  pg.addColorStop(0.85, '#0c0c0c');
+  pg.addColorStop(1, 'rgba(12,12,12,0.6)');
+  ell(g, lx, iy, pr, pr);
+  g.fillStyle = pg;
   g.fill();
-  ell(g, lx - 0.38, ey - 0.52, 0.34, 0.34); g.fillStyle = '#ffffff'; g.fill();
-  ell(g, lx + 0.35, ey + 0.28, 0.15, 0.15); g.fill();
-  // sombra del párpado
-  g.fillStyle = 'rgba(80,40,30,0.12)';
-  g.fillRect(ex - 2, ey - 2.4, 4, 1.2);
+  // sombra del párpado de arriba sobre el ojo
+  const sh = g.createLinearGradient(0, ey - top * 0.75, 0, ey + 0.2);
+  sh.addColorStop(0, 'rgba(60,30,25,0.45)');
+  sh.addColorStop(1, 'rgba(60,30,25,0)');
+  g.fillStyle = sh;
+  g.fillRect(ex - 2.2, ey - 2.6, 4.4, 2.9);
+  // brillos (reflejo de la luz)
+  ell(g, lx - 0.42, iy - 0.42, 0.3, 0.26, -0.4); g.fillStyle = 'rgba(255,255,255,0.95)'; g.fill();
+  ell(g, lx + 0.4, iy + 0.38, 0.13, 0.1); g.fillStyle = 'rgba(255,255,255,0.6)'; g.fill();
   g.restore();
-  // párpado de arriba
+  // lagrimal rosita
+  ell(g, ix + s * 0.22, ey + 0.28, 0.3, 0.22); g.fillStyle = 'rgba(214,120,115,0.55)'; g.fill();
+  // línea de pestañas de arriba (más gruesa hacia fuera)
   g.beginPath();
-  g.moveTo(ex - s * 1.7, ey + 0.15);
-  g.quadraticCurveTo(ex + s * 0.15, ey - top - 0.05, ex + s * 1.85, ey - 0.2);
-  g.strokeStyle = '#2b1d17';
-  g.lineWidth = P.girl ? 0.7 : 0.5;
-  g.stroke();
-  if (P.lashes) {
-    g.lineWidth = 0.42;
-    g.beginPath();
-    g.moveTo(ex + s * 1.75, ey - 0.25); g.lineTo(ex + s * 2.45, ey - 0.85);
-    g.moveTo(ex + s * 1.25, ey - 0.85); g.lineTo(ex + s * 1.8, ey - 1.55);
-    g.stroke();
+  g.moveTo(ix - s * 0.05, ey + 0.2);
+  g.bezierCurveTo(ex - s * 0.9, ey - top * 0.97, ex + s * 0.9, ey - top * 1.05, ox + s * 0.04, ey - 0.22);
+  g.bezierCurveTo(ex + s * 0.95, ey - top * 0.88, ex - s * 0.8, ey - top * 0.78, ix + s * 0.1, ey + 0.1);
+  g.closePath();
+  g.fillStyle = '#2a1a14';
+  g.fill();
+  // pestañas finas
+  if (DET || P.lashes) {
+    const n = P.lashes ? 13 : 9;
+    g.strokeStyle = '#21140f';
+    g.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const t = 0.25 + (i / (n - 1)) * 0.75;
+      // punto sobre la curva de arriba
+      const u = 1 - t;
+      const bx = u * u * u * ix + 3 * u * u * t * (ex - s * 0.9) + 3 * u * t * t * (ex + s * 0.9) + t * t * t * ox;
+      const by = u * u * u * (ey + 0.2) + 3 * u * u * t * (ey - top * 0.97) + 3 * u * t * t * (ey - top * 1.05) + t * t * t * (ey - 0.25);
+      const L = (P.lashes ? 0.5 : 0.26) * (0.45 + t * 0.7);
+      g.lineWidth = P.lashes ? 0.075 : 0.055;
+      g.beginPath();
+      g.moveTo(bx, by);
+      g.quadraticCurveTo(bx + s * L * 0.25, by - L * 0.8, bx + s * L * 0.85, by - L * 1.05);
+      g.stroke();
+    }
+
   }
   // pliegue del párpado
-  if (!sleepy) { g.beginPath(); g.moveTo(ex - s * 1.3, ey - 1.75); g.quadraticCurveTo(ex + s * 0.2, ey - top - 0.85, ex + s * 1.6, ey - 1.25); g.strokeStyle = 'rgba(120,70,60,0.18)'; g.lineWidth = 0.22; g.stroke(); }
-  // párpado de abajo
-  g.beginPath(); g.moveTo(ex - s * 1.2, ey + 0.75); g.quadraticCurveTo(ex, ey + 1.25, ex + s * 1.3, ey + 0.45);
-  g.strokeStyle = 'rgba(120,70,60,0.3)'; g.lineWidth = 0.3; g.stroke();
+  if (!sleepy) {
+    g.beginPath(); g.moveTo(ex - s * 1.45, ey - 1.45); g.bezierCurveTo(ex - s * 0.6, ey - top - 0.85, ex + s * 0.9, ey - top - 0.8, ex + s * 1.75, ey - 1.0);
+    g.strokeStyle = 'rgba(120,60,50,0.18)'; g.lineWidth = 0.2; g.stroke();
+  }
+  // párpado de abajo: borde húmedo y sombra suave
+  g.beginPath(); g.moveTo(ix + s * 0.3, ey + 0.55); g.bezierCurveTo(ex - s * 0.5, ey + 1.25, ex + s * 0.9, ey + 1.1, ox - s * 0.2, ey + 0.1);
+  g.strokeStyle = 'rgba(160,80,70,0.35)'; g.lineWidth = 0.18; g.stroke();
+  g.beginPath(); g.moveTo(ix + s * 0.4, ey + 1.1); g.quadraticCurveTo(ex, ey + 1.85, ox - s * 0.4, ey + 0.8);
+  g.strokeStyle = 'rgba(120,60,50,0.06)'; g.lineWidth = 0.35; g.stroke();
 }
 
 function brows(g, P, av, opt) {
   const col = P.hairL;
   const lift = opt.mood === 'surprised' ? -0.9 : 0;
   const sad = opt.mood === 'sad';
+  const th = P.girl ? 0.6 : 0.78; // grosor
   g.lineCap = 'round';
   for (const s of [-1, 1]) {
     const ex = s * 3.05;
+    const y0 = -92.3 + lift + (sad ? -0.5 : 0); // inicio (dentro)
+    const y2 = -92.4 + lift + (sad ? 0.7 : 0); // cola (fuera)
+    const peak = -93.05 + lift;
+    const x0 = ex - s * 1.75;
+    const x1 = ex + s * 0.55;
+    const x2 = ex + s * 2.15;
     g.beginPath();
-    if (P.girl) {
-      g.moveTo(ex - s * 1.6, -92.1 + lift + (sad ? -0.5 : 0));
-      g.quadraticCurveTo(ex + s * 0.6, -93.35 + lift, ex + s * 2.1, -92.4 + lift + (sad ? 0.7 : 0));
-      g.strokeStyle = col; g.lineWidth = 0.55;
-    } else {
-      g.moveTo(ex - s * 1.9, -92 + lift + (sad ? -0.5 : 0));
-      g.quadraticCurveTo(ex + s * 0.2, -92.95 + lift, ex + s * 2.1, -92.3 + lift + (sad ? 0.7 : 0));
-      g.strokeStyle = col; g.lineWidth = 0.85;
+    g.moveTo(x0, y0 + th * 0.5);
+    g.quadraticCurveTo(x0 - s * 0.1, y0 - th * 0.55, x0 + s * 0.6, y0 - th * 0.55);
+    g.quadraticCurveTo(x1 - s * 0.2, peak - th * 0.45, x1 + s * 0.3, peak - th * 0.3);
+    g.quadraticCurveTo(x2 - s * 0.5, y2 - th * 0.35, x2, y2);
+    g.quadraticCurveTo(x2 - s * 0.6, y2 - th * 0.05, x1 + s * 0.2, peak + th * 0.35);
+    g.quadraticCurveTo(x0 + s * 0.6, y0 + th * 0.6, x0, y0 + th * 0.5);
+    g.closePath();
+    const bg = g.createLinearGradient(x0, 0, x2, 0);
+    bg.addColorStop(0, 'rgba(0,0,0,0)');
+    g.globalAlpha = 0.72;
+    g.fillStyle = col;
+    g.fill();
+    g.globalAlpha = 1;
+    if (DET) {
+      // pelitos dentro de la ceja: hacia arriba al principio y tumbados hacia fuera en la cola
+      g.save();
+      g.clip();
+      g.lineWidth = 0.06;
+      for (let i = 0; i < 26; i++) {
+        const t = i / 25;
+        const x = x0 + (x2 - x0) * t;
+        const y = t < 0.55 ? y0 + (peak - y0) * (t / 0.55) : peak + (y2 - peak) * ((t - 0.55) / 0.45);
+        const ang = t < 0.2 ? -1.25 : -0.3;
+        g.strokeStyle = i % 2 ? shade(col, 0.7) : shade(col, 1.25);
+        g.beginPath();
+        g.moveTo(x, y + th * 0.5);
+        g.lineTo(x + s * Math.cos(ang) * 0.9, y + th * 0.5 + Math.sin(ang) * 0.9);
+        g.stroke();
+      }
+      g.restore();
     }
-    g.stroke();
   }
 }
 
@@ -499,9 +640,25 @@ function mouth(g, P, opt) {
   }
   if (opt.mood === 'surprised') { ell(g, 0, my, 1, 1.2); fs(g, '#8e2b2b', null); return; }
   if (opt.mouth === 'open') {
-    g.beginPath(); g.moveTo(-2, my - 0.4); g.quadraticCurveTo(0, my + 0.1, 2, my - 0.4); g.quadraticCurveTo(0, my + 2.6, -2, my - 0.4); g.closePath();
-    fs(g, '#8e2f2f', null);
-    g.save(); g.clip(); g.fillStyle = '#ffffff'; g.fillRect(-2, my - 0.6, 4, 0.75); ell(g, 0, my + 1.9, 1.2, 0.7); g.fillStyle = '#ef8a8a'; g.fill(); g.restore();
+    const lip = P.makeup?.lips || P.lip;
+    g.beginPath(); g.moveTo(-2.1, my - 0.45); g.quadraticCurveTo(0, my - 0.05, 2.1, my - 0.45); g.bezierCurveTo(1.4, my + 2.6, -1.4, my + 2.6, -2.1, my - 0.45); g.closePath();
+    const mg = g.createLinearGradient(0, my - 0.4, 0, my + 2.2);
+    mg.addColorStop(0, '#3a0f12'); mg.addColorStop(1, '#6e2228');
+    g.fillStyle = mg; g.fill();
+    g.save(); g.clip();
+    // dientes de arriba
+    g.fillStyle = '#f6f1ea'; g.beginPath(); g.moveTo(-1.8, my - 0.6); g.lineTo(1.8, my - 0.6); g.lineTo(1.5, my + 0.35); g.quadraticCurveTo(0, my + 0.55, -1.5, my + 0.35); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(150,130,120,0.35)'; g.lineWidth = 0.08;
+    for (const x of [-0.95, -0.4, 0, 0.4, 0.95]) { g.beginPath(); g.moveTo(x, my - 0.5); g.lineTo(x, my + 0.4); g.stroke(); }
+    // lengua
+    ell(g, 0.1, my + 1.75, 1.3, 0.7); g.fillStyle = '#d9676d'; g.fill();
+    ell(g, -0.25, my + 1.55, 0.45, 0.18); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fill();
+    g.restore();
+    // labios alrededor
+    g.beginPath(); g.moveTo(-2.1, my - 0.45); g.quadraticCurveTo(0, my - 0.05, 2.1, my - 0.45);
+    g.strokeStyle = shade(lip, 0.9); g.lineWidth = 0.45; g.stroke();
+    g.beginPath(); g.moveTo(2.1, my - 0.45); g.bezierCurveTo(1.4, my + 2.6, -1.4, my + 2.6, -2.1, my - 0.45);
+    g.strokeStyle = lip; g.lineWidth = 0.55; g.stroke();
     return;
   }
   if (opt.mood === 'sad') {
@@ -514,17 +671,37 @@ function mouth(g, P, opt) {
     g.strokeStyle = '#8e3b3b'; g.lineWidth = 0.55; g.stroke();
     return;
   }
-  // sonrisa
-  const lips = P.makeup?.lips;
-  if (lips) {
-    g.beginPath(); g.moveTo(-2, my - 0.4); g.quadraticCurveTo(-0.7, my - 1.1, 0, my - 0.6); g.quadraticCurveTo(0.7, my - 1.1, 2, my - 0.4);
-    g.quadraticCurveTo(0, my + 1.9, -2, my - 0.4); g.closePath(); g.fillStyle = lips; g.fill();
-    ell(g, -0.5, my + 0.6, 0.5, 0.22); g.fillStyle = 'rgba(255,255,255,0.45)'; g.fill();
-  } else if (P.girl) { ell(g, 0, my + 0.55, 1.15, 0.5); g.fillStyle = 'rgba(229,115,115,0.55)'; g.fill(); }
-  g.beginPath(); g.moveTo(-1.9, my - 0.35); g.quadraticCurveTo(0, my + 1.25, 1.9, my - 0.35);
-  g.strokeStyle = lips ? shade(lips, 0.6) : '#9a4040'; g.lineWidth = 0.55; g.stroke();
-  g.beginPath(); g.moveTo(-2.1, my - 0.25); g.lineTo(-1.8, my - 0.55); g.moveTo(2.1, my - 0.25); g.lineTo(1.8, my - 0.55);
-  g.lineWidth = 0.35; g.stroke();
+  // sonrisa con labios: el de arriba con el arco de cupido y el de abajo más lleno y con brillo
+  const lip = P.makeup?.lips || P.lip;
+  const W = P.girl ? 1.95 : 2.05;
+  const line = (gg) => { gg.moveTo(-W, my - 0.3); gg.bezierCurveTo(-1.1, my + 0.35, 1.1, my + 0.35, W, my - 0.3); };
+  // labio de arriba
+  g.beginPath();
+  g.moveTo(-W, my - 0.3);
+  g.bezierCurveTo(-1.4, my - 0.55, -0.75, my - 1.05, -0.32, my - 0.98);
+  g.quadraticCurveTo(0, my - 0.85, 0.32, my - 0.98);
+  g.bezierCurveTo(0.75, my - 1.05, 1.4, my - 0.55, W, my - 0.3);
+  g.bezierCurveTo(1.1, my + 0.35, -1.1, my + 0.35, -W, my - 0.3);
+  g.closePath();
+  g.fillStyle = shade(lip, 0.9);
+  g.fill();
+  // labio de abajo
+  g.beginPath();
+  line(g);
+  g.bezierCurveTo(1.3, my + 1.25, -1.3, my + 1.25, -W, my - 0.3);
+  g.closePath();
+  const lg = g.createLinearGradient(0, my, 0, my + 1.2);
+  lg.addColorStop(0, shade(lip, 1.04));
+  lg.addColorStop(1, shade(lip, 0.92));
+  g.fillStyle = lg;
+  g.fill();
+  ell(g, -0.3, my + 0.42, 0.5, 0.13, -0.1); g.fillStyle = 'rgba(255,255,255,0.22)'; g.fill();
+  // la raya entre los labios
+  g.beginPath(); line(g);
+  g.strokeStyle = 'rgba(90,25,25,0.75)'; g.lineWidth = 0.22; g.stroke();
+  // comisuras
+  g.beginPath(); g.moveTo(-W - 0.15, my - 0.2); g.quadraticCurveTo(-W - 0.1, my - 0.55, -W + 0.15, my - 0.6); g.moveTo(W + 0.15, my - 0.2); g.quadraticCurveTo(W + 0.1, my - 0.55, W - 0.15, my - 0.6);
+  g.strokeStyle = 'rgba(110,45,40,0.3)'; g.lineWidth = 0.2; g.stroke();
 }
 
 function makeupUnder(g, P) {
@@ -605,27 +782,55 @@ function sparkleShape(g, x, y, r) {
   g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.closePath();
 }
 
+// nariz: el tabique con sombra a la derecha, la punta con brillo y las aletas y agujeros suaves
+function nose(g, P) {
+  const br = g.createLinearGradient(0.2, 0, 1.6, 0);
+  br.addColorStop(0, 'rgba(120,55,45,0)');
+  br.addColorStop(0.5, 'rgba(120,55,45,0.16)');
+  br.addColorStop(1, 'rgba(120,55,45,0)');
+  g.fillStyle = br;
+  g.beginPath(); g.moveTo(0.3, -91.2); g.quadraticCurveTo(1.3, -89, 1.5, -86.8); g.lineTo(0.5, -86.8); g.quadraticCurveTo(0.6, -89, 0.1, -91.2); g.closePath(); g.fill();
+  // punta
+  const tip = g.createRadialGradient(-0.15, -86.9, 0, 0, -86.7, 1.3);
+  tip.addColorStop(0, 'rgba(255,255,255,0.28)');
+  tip.addColorStop(0.5, 'rgba(255,220,210,0.08)');
+  tip.addColorStop(1, 'rgba(120,55,45,0)');
+  ell(g, 0, -86.75, 1.3, 1);
+  g.fillStyle = tip;
+  g.fill();
+  // aletas
+  g.lineCap = 'round';
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.moveTo(s * 0.95, -87.05); g.quadraticCurveTo(s * 1.55, -86.6, s * 1.2, -85.95);
+    g.strokeStyle = s > 0 ? 'rgba(110,50,40,0.38)' : 'rgba(110,50,40,0.22)'; g.lineWidth = 0.22; g.stroke();
+  }
+  // agujeros
+  for (const s of [-1, 1]) { ell(g, s * 0.62, -86.0, 0.36, 0.17, s * 0.35); g.fillStyle = 'rgba(80,35,28,0.5)'; g.fill(); }
+  // sombra bajo la nariz
+  ell(g, 0.2, -85.45, 1.1, 0.32); g.fillStyle = 'rgba(110,50,40,0.13)'; g.fill();
+  // surco del labio (sombra suave)
+  const ph = g.createLinearGradient(-0.6, 0, 0.6, 0);
+  ph.addColorStop(0, 'rgba(110,50,40,0.06)'); ph.addColorStop(0.5, 'rgba(110,50,40,0)'); ph.addColorStop(1, 'rgba(110,50,40,0.09)');
+  g.fillStyle = ph; g.fillRect(-0.6, -85.3, 1.2, 1.1);
+}
+
 function faceFront(g, P, av, opt) {
   makeupUnder(g, P);
   for (const s of [-1, 1]) {
     const ex = s * 3.05;
-    g.save(); g.translate(ex, -89); g.scale(1.08, 1.08); g.translate(-ex, 89);
+    g.save(); g.translate(ex, -89); g.scale(0.94, 0.94); g.translate(-ex, 89);
     eye(g, P, ex, -89, s, opt);
     g.restore();
   }
   brows(g, P, av, opt);
-  // nariz
-  ell(g, 0.75, -87.2, 0.75, 1.6); g.fillStyle = 'rgba(150,80,60,0.1)'; g.fill();
-  ell(g, -0.25, -86.6, 0.5, 0.3); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fill();
-  g.beginPath(); g.moveTo(0.4, -88.4); g.quadraticCurveTo(1, -86.6, 0.1, -86); g.strokeStyle = P.skinL; g.lineWidth = 0.4; g.stroke();
-  g.fillStyle = 'rgba(120,60,50,0.28)';
-  for (const s of [-1, 1]) { ell(g, s * 0.6, -86.15, 0.3, 0.17); g.fill(); }
+  nose(g, P);
   // mofletes (más colorados si está enamorado o le da vergüenza)
   const shy = opt.mood === 'love' || opt.mood === 'shy';
-  for (const s of [-1, 1]) blush(g, s * 4.6, -85.5, shy ? 2.6 : 2.2, shy ? 1.6 : 1.3, shy ? 0.75 : P.girl ? 0.42 : 0.26);
-  // luz en la frente y sombra bajo el labio
-  ell(g, -1.6, -94.6, 2.6, 1.2); g.fillStyle = 'rgba(255,255,255,0.13)'; g.fill();
-  ell(g, 0, -81.9, 1.1, 0.35); g.fillStyle = 'rgba(150,80,60,0.12)'; g.fill();
+  for (const s of [-1, 1]) blush(g, s * 4.5, -85.6, shy ? 2.8 : 2.7, shy ? 1.8 : 1.6, shy ? 0.6 : P.girl ? 0.2 : 0.12);
+  // sombra bajo el labio
+  const lg2 = g.createRadialGradient(0, -81.9, 0, 0, -81.9, 1.4);
+  lg2.addColorStop(0, 'rgba(130,60,50,0.16)'); lg2.addColorStop(1, 'rgba(130,60,50,0)');
+  g.fillStyle = lg2; g.fillRect(-1.5, -83.3, 3, 2.8);
   if (P.freckles) {
     g.fillStyle = shade(P.skin, 0.7);
     for (const [fx, fy] of [[-4.4, -86.6], [-3.4, -86], [-5.1, -85.8], [4.4, -86.6], [3.4, -86], [5.1, -85.8], [-1.4, -87.2], [1.4, -87.2], [-2.3, -86.4], [2.3, -86.4]]) { ell(g, fx, fy, 0.22, 0.22); g.fill(); }
@@ -637,7 +842,7 @@ function faceFront(g, P, av, opt) {
 function headFront(g, P, av, opt) {
   for (const s of [-1, 1]) ear(g, P, s * 7.5, s);
   faceShape(g, P);
-  skinFill(g, P);
+  skinFill(g, P, true);
   faceFront(g, P, av, opt);
   if (P.top === 'dino') { dinoHood(g, P, 'front'); return; }
   frontCap(g, P, av);
@@ -679,13 +884,35 @@ function headSide(g, P, av, opt) {
   } else if (opt.eyesClosed || opt.blink || ((opt.laugh || opt.mood === 'laugh' || opt.mood === 'wink'))) {
     g.beginPath(); g.moveTo(3.8, ey); g.quadraticCurveTo(5, ey + (opt.eyesClosed || opt.blink ? 0.8 : -1.2), 6.3, ey); g.strokeStyle = '#3b2a22'; g.lineWidth = 0.5; g.stroke();
   } else {
-    g.beginPath(); g.moveTo(3.9, ey + 0.1); g.quadraticCurveTo(5.4, ey - 1.6, 6.5, ey - 0.3); g.quadraticCurveTo(5.6, ey + 1, 3.9, ey + 0.1); g.closePath();
-    fs(g, '#ffffff', null);
-    ell(g, 5.7, ey - 0.2, 0.75, 1); fs(g, P.eyes, null);
-    ell(g, 5.85, ey - 0.2, 0.38, 0.5); fs(g, '#141414', null);
-    ell(g, 5.5, ey - 0.6, 0.22, 0.22); fs(g, '#ffffff', null);
-    g.beginPath(); g.moveTo(3.8, ey); g.quadraticCurveTo(5.4, ey - 1.7, 6.6, ey - 0.3); g.strokeStyle = '#2b1d17'; g.lineWidth = P.girl ? 0.65 : 0.5; g.stroke();
-    if (P.lashes) { g.beginPath(); g.moveTo(6.4, ey - 0.5); g.lineTo(7.1, ey - 1.2); g.moveTo(6, ey - 1); g.lineTo(6.5, ey - 1.7); g.lineWidth = 0.4; g.stroke(); }
+    // de lado el ojo es una cuña: se ve el iris de canto
+    const wedge = () => { g.beginPath(); g.moveTo(4.0, ey + 0.1); g.quadraticCurveTo(5.3, ey - 1.45, 6.45, ey - 0.2); g.quadraticCurveTo(5.9, ey + 0.9, 4.0, ey + 0.1); g.closePath(); };
+    wedge();
+    const wg = g.createLinearGradient(4, 0, 6.5, 0);
+    wg.addColorStop(0, '#d8c8c2'); wg.addColorStop(0.6, '#f6f1ee'); wg.addColorStop(1, '#e6dad5');
+    g.fillStyle = wg; g.fill();
+    g.save(); wedge(); g.clip();
+    const ig = g.createRadialGradient(5.95, ey - 0.15, 0.1, 5.95, ey - 0.15, 1.05);
+    ig.addColorStop(0, shade(P.eyes, 1.3)); ig.addColorStop(0.75, P.eyes); ig.addColorStop(1, shade(P.eyes, 0.45));
+    ell(g, 5.95, ey - 0.15, 0.62, 1.05); g.fillStyle = ig; g.fill();
+    ell(g, 6.1, ey - 0.15, 0.24, 0.46); g.fillStyle = '#080808'; g.fill();
+    const lsh = g.createLinearGradient(0, ey - 1.3, 0, ey + 0.1);
+    lsh.addColorStop(0, 'rgba(60,30,25,0.45)'); lsh.addColorStop(1, 'rgba(60,30,25,0)');
+    g.fillStyle = lsh; g.fillRect(3.8, ey - 1.6, 3, 1.7);
+    ell(g, 5.8, ey - 0.55, 0.18, 0.16); g.fillStyle = 'rgba(255,255,255,0.95)'; g.fill();
+    g.restore();
+    // raya de pestañas y pestañas hacia delante
+    g.beginPath(); g.moveTo(3.95, ey + 0.05); g.quadraticCurveTo(5.3, ey - 1.5, 6.55, ey - 0.25); g.quadraticCurveTo(5.3, ey - 1.15, 4.1, ey); g.closePath();
+    g.fillStyle = '#2a1a14'; g.fill();
+    g.strokeStyle = '#21140f'; g.lineWidth = P.lashes ? 0.09 : 0.06;
+    for (let i = 0; i < (P.lashes ? 6 : 4); i++) {
+      const t = 0.45 + i * 0.1;
+      const x = 3.95 * (1 - t) * (1 - t) + 2 * 5.3 * t * (1 - t) + 6.55 * t * t;
+      const y = (ey + 0.05) * (1 - t) * (1 - t) + 2 * (ey - 1.5) * t * (1 - t) + (ey - 0.25) * t * t;
+      const L = P.lashes ? 0.7 : 0.4;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + L * 0.4, y - L * 0.5, x + L * 0.9, y - L * 0.55); g.stroke();
+    }
+    g.beginPath(); g.moveTo(4.3, ey - 1.1); g.quadraticCurveTo(5.4, ey - 2.05, 6.4, ey - 1.0); g.strokeStyle = 'rgba(120,60,50,0.2)'; g.lineWidth = 0.2; g.stroke();
+    g.beginPath(); g.moveTo(4.3, ey + 0.35); g.quadraticCurveTo(5.5, ey + 0.95, 6.3, ey + 0.1); g.strokeStyle = 'rgba(150,75,65,0.3)'; g.lineWidth = 0.15; g.stroke();
   }
   g.beginPath(); g.moveTo(3.6, -91.8); g.quadraticCurveTo(5.4, -92.9 + (opt.mood === 'surprised' ? -0.8 : 0), 7, -92.1);
   g.strokeStyle = P.hairL; g.lineWidth = P.girl ? 0.55 : 0.85; g.stroke();
@@ -711,7 +938,14 @@ function headSide(g, P, av, opt) {
   }
   if (opt.mouth === 'talk') { const o = (Math.sin((opt.faceT || 0) * 15) + 1) / 2; ell(g, 7, -83.3, 0.7, 0.3 + o * 0.7); fs(g, '#8e2b2b', null); }
   else if (opt.mouth === 'open' || opt.mouth === 'yawn' || ['love', 'star', 'laugh'].includes(opt.mood)) { ell(g, 7, -83.4, 0.8, 1); fs(g, '#8e2b2b', null); }
-  else { g.beginPath(); g.moveTo(6.2, -83.6); g.quadraticCurveTo(6.9, -82.9, 7.4, -83.4); g.strokeStyle = P.makeup?.lips || '#9a4040'; g.lineWidth = P.makeup?.lips ? 0.65 : 0.5; g.stroke(); }
+  else {
+    const lp = P.makeup?.lips || P.lip;
+    g.beginPath(); g.moveTo(6.3, -84.3); g.quadraticCurveTo(7.1, -84.75, 7.55, -84.25); g.quadraticCurveTo(7.6, -83.75, 7.35, -83.5); g.lineTo(6.4, -83.5); g.closePath();
+    g.fillStyle = shade(lp, 0.9); g.fill();
+    g.beginPath(); g.moveTo(6.45, -83.4); g.lineTo(7.35, -83.4); g.quadraticCurveTo(7.55, -82.95, 7.2, -82.65); g.quadraticCurveTo(6.8, -82.55, 6.5, -82.85); g.closePath();
+    g.fillStyle = lp; g.fill();
+    g.beginPath(); g.moveTo(6.1, -83.55); g.quadraticCurveTo(6.8, -83.35, 7.4, -83.45); g.strokeStyle = 'rgba(90,25,25,0.7)'; g.lineWidth = 0.16; g.stroke();
+  }
   if (P.top === 'dino') { dinoHood(g, P, 'side'); return; }
   sideCap(g, P, av);
 }
@@ -951,6 +1185,39 @@ function folds(g, P, B) {
   g.moveTo(-B.ch + 1.2, -66); g.quadraticCurveTo(-B.wa + 2, -62, -B.wa + 1.2, -58);
   g.moveTo(B.ch - 1.2, -66); g.quadraticCurveTo(B.wa - 2, -62, B.wa - 1.2, -58);
   g.stroke();
+  if (!DET) return;
+  // arrugas suaves de la tela: sombra ancha y una luz al lado
+  for (const [x0, y0, cx, cy, x1, y1] of [[-B.ch + 0.6, -67.5, -B.ch + 2.6, -64.5, -B.ch + 3.4, -61.5], [B.ch - 0.6, -67.8, B.ch - 2.4, -65, B.ch - 3, -62.2], [-B.wa + 1.4, -58.4, -B.wa + 3, -57.2, -B.wa + 4.4, -57.5]]) {
+    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1);
+    g.strokeStyle = 'rgba(0,0,0,0.05)'; g.lineWidth = 0.9; g.stroke();
+    g.beginPath(); g.moveTo(x0 + 0.5, y0 - 0.4); g.quadraticCurveTo(cx + 0.5, cy - 0.4, x1 + 0.4, y1 - 0.5);
+    g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 0.5; g.stroke();
+  }
+}
+// luz y sombra del pecho y los costados (encima de la ropa)
+function torsoLight(g, P, back) {
+  const B = P.B;
+  g.save();
+  torsoOutline(g, B, -56, B.wa, back);
+  g.clip();
+  const lg = g.createRadialGradient(-2.6, -67.5, 0.5, -1, -64, 10);
+  lg.addColorStop(0, 'rgba(255,255,255,0.12)');
+  lg.addColorStop(0.6, 'rgba(255,255,255,0)');
+  lg.addColorStop(1, 'rgba(0,0,0,0.1)');
+  g.fillStyle = lg;
+  g.fillRect(-14, -78, 28, 24);
+  // axilas y bajo el cuello
+  for (const s of [-1, 1]) {
+    const ag = g.createRadialGradient(s * (B.ch + 0.4), -67.5, 0, s * (B.ch + 0.4), -67.5, 3.4);
+    ag.addColorStop(0, 'rgba(0,0,0,0.16)'); ag.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = ag; g.fillRect(s * (B.ch + 0.4) - 3.5, -71, 7, 7);
+  }
+  if (!back) {
+    const ng = g.createRadialGradient(0, -75.2, 0, 0, -75.2, 3.2);
+    ng.addColorStop(0, 'rgba(0,0,0,0.1)'); ng.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = ng; g.fillRect(-3.5, -78.5, 7, 6);
+  }
+  g.restore();
 }
 
 function stripes(g, col, x0, x1, y0, y1, step = 2.4) {
@@ -1572,6 +1839,10 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
   g.translate(0, -bob);
   g.lineJoin = 'round';
   g.lineCap = 'round';
+  // nivel de detalle según lo grande que se vea (en píxeles de la pantalla)
+  const m = g.getTransform ? g.getTransform() : null;
+  DET = !m || Math.hypot(m.a, m.b) * HKV > 2.6;
+  setHairLook(P, DET);
   const dress = DRESS.has(P.top);
   const fullSkirt = isFull(P);
   const hasSkirt = dress || P.bottom === 'falda' || P.bottom === 'faldalarga' || P.bottom === 'tutu';
@@ -1705,7 +1976,12 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
   if (opt.breath != null && !walking && !sit) g.translate(0, -(Math.sin(opt.breath * 2.4) + 1) * 0.35);
   // cuello
   limb(g, [[0, -80.4], [0, -74.6]], [B.neck, B.neck + 0.4], P.skinS, P.skinL);
-  ell(g, 0, -77.6, B.neck + 0.3, 1.4); g.fillStyle = 'rgba(90,40,30,0.18)'; g.fill();
+  if (!back) {
+    // sombra de la barbilla en el cuello
+    const cg = g.createLinearGradient(0, -79.6, 0, -76.2);
+    cg.addColorStop(0, 'rgba(90,40,30,0.32)'); cg.addColorStop(1, 'rgba(90,40,30,0)');
+    g.fillStyle = cg; g.fillRect(-B.neck - 0.4, -80, B.neck * 2 + 0.8, 4);
+  } else { ell(g, 0, -77.6, B.neck + 0.3, 1.4); g.fillStyle = 'rgba(90,40,30,0.18)'; g.fill(); }
   // brazos (detrás del torso: así el hombro queda natural)
   const gest = opt.arms;
   const at = opt.armT || 0;
@@ -1734,6 +2010,7 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
     armDraw(g, P, [S, [s * (B.ax + 1.3), -59.6 + swing * 0.25], [s * (B.ax + 1.7) + swing * 0.45, -48.4 + swing]], back);
   }
   topFront(g, P, back);
+  if (P.top !== 'dino' && P.top !== 'astronauta') torsoLight(g, P, back);
   if ((gest === 'talk' || gest === 'clap') && !back) {
     for (const s of [-1, 1]) {
       const S = [s * B.ax, -71.8];
@@ -1782,6 +2059,9 @@ export function drawHead(g, av, hx, hy, r, opt = {}) {
   g.lineJoin = 'round';
   g.lineCap = 'round';
   if (P.top === 'dino') P.top = 'pijama';
+  const m = g.getTransform ? g.getTransform() : null;
+  DET = !m || Math.hypot(m.a, m.b) > 2.6;
+  setHairLook(P, DET);
   frontBack(g, P, av);
   headFront(g, P, av, { eyesClosed: opt.eyesClosed !== false, mood: 'happy' });
   g.restore();

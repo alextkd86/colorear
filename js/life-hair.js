@@ -40,10 +40,50 @@ export function hairId(av) {
 }
 
 // ---------------------------------------------------------------- utilidades
+// Para que el pelo parezca de verdad: cada masa de pelo lleva un brillo alrededor de la coronilla
+// y, si el personaje se ve grande, muchas hebras finas claras y oscuras. El borde es suave (no una raya negra).
+let CUR = null;
+let DETAIL = true;
+export function setHairLook(P, detail) { CUR = P; DETAIL = detail; }
+function hairTex(g) {
+  const P = CUR;
+  g.save();
+  g.clip();
+  // brillo en anillo (como la luz en el pelo de verdad)
+  const rg = g.createRadialGradient(-1.2, -101.5, 3.2, -1.2, -101.5, 9.5);
+  rg.addColorStop(0, 'rgba(255,255,255,0)');
+  rg.addColorStop(0.5, 'rgba(255,250,240,0.2)');
+  rg.addColorStop(0.62, 'rgba(255,250,240,0.26)');
+  rg.addColorStop(0.8, 'rgba(255,255,255,0)');
+  g.fillStyle = rg;
+  g.fillRect(-14, -114, 28, 26);
+  if (DETAIL) {
+    g.lineCap = 'round';
+    const N = 30;
+    for (let i = 0; i <= N; i++) {
+      const k = (i / N) * 2 - 1;
+      const j = Math.sin(i * 12.9898) * 0.5; // un poco desordenado
+      const a = Math.abs(k);
+      g.strokeStyle = i % 3 === 0 ? P.hairH : i % 3 === 1 ? P.hairL : P.hairS;
+      g.globalAlpha = i % 3 === 1 ? 0.32 : 0.4;
+      g.lineWidth = 0.12 + (i % 4) * 0.04;
+      g.beginPath();
+      g.moveTo(k * 1.4 + j * 0.3, -101.8);
+      g.bezierCurveTo(k * 7.5 + j, -101.5 + a * 1.5, k * 9.8 + j * 0.4, -97 + a, k * (9.9 + a * 0.6) + j * 0.5, -91);
+      g.bezierCurveTo(k * (10.4 + a * 0.8) + j, -80, k * (9.6 + a * 1.6) - j, -66, k * (10 + a * 1.4) + j * 2, -44);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  g.restore();
+}
 function fs(g, fill, line, lw = 0.45) {
   g.fillStyle = fill;
   g.fill();
+  const tex = CUR && line === CUR.hairL;
+  if (tex) { line = CUR.hairEdge; lw *= 0.6; }
   if (line) { g.lineWidth = lw; g.strokeStyle = line; g.stroke(); }
+  if (tex) hairTex(g);
 }
 function ell(g, x, y, rx, ry, rot = 0) {
   g.beginPath();
@@ -74,12 +114,14 @@ function lock(g, P, r, c1, c2, t, w, col, line = true) {
   g.closePath();
   g.fillStyle = col;
   g.fill();
-  if (line) { g.strokeStyle = P.hairL; g.lineWidth = 0.3; g.stroke(); }
+  if (line) { g.strokeStyle = P.hairEdge || P.hairL; g.lineWidth = 0.2; g.stroke(); }
+  if (CUR) hairTex(g);
 }
 // hebras finas (textura)
 function strands(g, P, list, w = 0.32, col) {
   g.strokeStyle = col || P.hairS;
-  g.lineWidth = w;
+  g.lineWidth = w * 0.6;
+  g.globalAlpha = 0.7;
   g.lineCap = 'round';
   for (const s of list) {
     g.beginPath();
@@ -89,9 +131,11 @@ function strands(g, P, list, w = 0.32, col) {
     else g.lineTo(s[2], s[3]);
     g.stroke();
   }
+  g.globalAlpha = 1;
 }
 // brillo del pelo
 function shine(g, x0, y0, cx, cy, x1, y1, a = 0.24, w = 1.3) {
+  a *= 0.45;
   g.lineCap = 'round';
   g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1);
   g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.stroke();
@@ -142,7 +186,9 @@ function ringlet(g, P, x, y0, y1, amp, w, col, ph = 0) {
   g.closePath();
   g.fillStyle = col;
   g.fill();
-  g.strokeStyle = P.hairL; g.lineWidth = 0.28; g.stroke();
+  g.strokeStyle = P.hairEdge || P.hairL; g.lineWidth = 0.2; g.stroke();
+  if (CUR) hairTex(g);
+  g.beginPath();
   // brillo en cada vuelta
   g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.35;
   for (let k = 0; k < 5; k++) {
@@ -164,7 +210,7 @@ function braid(g, P, ax, ay, bx, by, n = 8, w = 1.9) {
     ell(g, x + off, y, ww, ww * 0.95 + 0.4, off > 0 ? 0.6 : -0.6);
     fs(g, i % 2 ? P.hair : P.hairS, P.hairL, 0.3);
     g.beginPath(); g.moveTo(x + off - ww * 0.6, y - ww * 0.4); g.quadraticCurveTo(x + off, y - ww * 0.1, x + off + ww * 0.55, y + ww * 0.5);
-    g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 0.4; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 0.3; g.stroke();
   }
   tie(g, P, bx, by + w * 0.9, 1.05);
   lock(g, P, [bx, by + w * 1.3], [bx + 0.3, by + w * 2], [bx - 0.2, by + w * 2.6], [bx + 0.3, by + w * 3.5], 1.2, P.hair);
@@ -454,7 +500,7 @@ export function frontCap(g, P, av) {
         }
       }
       if (id === 'rizada') for (const s of [-1, 1]) { ringlet(g, P, s * 9.4, -91, -64, 1, 2.1, P.hair, s * 2); ringlet(g, P, s * 10.8, -88, -60, 0.9, 1.7, P.hairS, s); }
-      if (id === 'semirecogido') { g.beginPath(); g.moveTo(-7.4, -96.2); g.quadraticCurveTo(0, -99.4, 7.4, -96.2); g.strokeStyle = P.hairL; g.lineWidth = 0.4; g.stroke(); }
+      if (id === 'semirecogido') { g.beginPath(); g.moveTo(-7.4, -96.2); g.quadraticCurveTo(0, -99.4, 7.4, -96.2); g.strokeStyle = P.hairEdge || P.hairL; g.lineWidth = 0.3; g.stroke(); }
       shine(g, -6, -97.6, -3.4, -100.4, -1, -100.6);
       shine(g, 1, -100.6, 3.4, -100.4, 6, -97.6, 0.3);
       break;
@@ -500,7 +546,9 @@ export function frontCap(g, P, av) {
       cap(g, P, { low: -89, inner: (gg) => { gg.quadraticCurveTo(7.6, -94.6, 3.6, -96.6); gg.quadraticCurveTo(0, -97.4, -3.6, -96.6); gg.quadraticCurveTo(-7.6, -94.6, -7.4, -89); } });
       const tx = id === 'lateral' || id === 'trenza' ? -9 : 0;
       const ty = id === 'lateral' || id === 'trenza' ? -90 : -102;
-      strands(g, P, [[-5, -96.4, -4, -99.4, tx * 0.6, ty + 1], [-1.6, -97, -1, -100, tx * 0.4, ty + 0.5], [2, -97, 1.6, -100, tx * 0.3 + 0.6, ty + 0.6], [5.4, -96.2, 4.6, -99.4, tx * 0.2 + 1.4, ty + 1]], 0.35);
+      // hebras peinadas hacia donde está la coleta (sin pasar por la frente)
+      if (tx) strands(g, P, [[5.4, -96.4, 2, -100.6, -8.2, -95.5], [2, -97, -1, -100.4, -8.4, -94.2], [-1.6, -97, -4, -99.6, -8.6, -93], [-5, -96.4, -6.6, -97.6, -8.6, -92]], 0.35);
+      else strands(g, P, [[-5, -96.4, -4, -99.4, tx * 0.6, ty + 1], [-1.6, -97, -1, -100, tx * 0.4, ty + 0.5], [2, -97, 1.6, -100, tx * 0.3 + 0.6, ty + 0.6], [5.4, -96.2, 4.6, -99.4, tx * 0.2 + 1.4, ty + 1]], 0.35);
       if (id === 'mono') {
         ell(g, 0, -103.4, 4.4, 3.6);
         fs(g, grad(g, P, -107, -100), P.hairL, 0.4);

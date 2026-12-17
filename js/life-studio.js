@@ -855,8 +855,8 @@ function drawSalon(g, dt) {
       renderSalon();
     }
   }
-  const h = a.h * 1.7;
-  const foot = a.h * 0.47 + h * 0.885;
+  const h = a.h * 2;
+  const foot = a.h * 0.47 + h * 0.882;
   const wind = B.drying ? Math.sin(t * 22) * 0.16 : 0;
   const happy = B.mood > 0;
   AV.drawAvatar(g, salonAv(), a.w / 2, foot, h, {
