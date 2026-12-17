@@ -45,7 +45,19 @@ export function hairId(av) {
 let CUR = null;
 let DETAIL = true;
 export function setHairLook(P, detail) { CUR = P; DETAIL = detail; }
-function hairTex(g) {
+// pelitos sueltos por encima de la cabeza (solo de cerca)
+export function flyaways(g, P, av) {
+  const id = hairId(av);
+  if (!DETAIL || id === 'rapado' || id === 'afro') return;
+  g.lineCap = 'round';
+  g.strokeStyle = P.hairH;
+  g.lineWidth = 0.06;
+  g.globalAlpha = 0.55;
+  const list = [[-6.8, -98.6, -8.4, -101.8, -9.6, -100.6], [-3.2, -100.9, -4.6, -103.4, -6.6, -103], [1.2, -101.2, 0.6, -103.6, -1.4, -104], [4.4, -100.6, 6.2, -103, 7.8, -102.2], [7.4, -97.8, 9.6, -99.6, 10.4, -98], [-1.6, -101.1, -1.2, -102.8, 0.6, -103.2]];
+  for (const [x0, y0, cx, cy, x1, y1] of list) { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke(); }
+  g.globalAlpha = 1;
+}
+function hairTex(g, N = 60) {
   const P = CUR;
   g.save();
   g.clip();
@@ -57,16 +69,16 @@ function hairTex(g) {
   rg.addColorStop(0.8, 'rgba(255,255,255,0)');
   g.fillStyle = rg;
   g.fillRect(-14, -114, 28, 26);
-  if (DETAIL) {
+  if (DETAIL && N) {
     g.lineCap = 'round';
-    const N = 30;
     for (let i = 0; i <= N; i++) {
       const k = (i / N) * 2 - 1;
       const j = Math.sin(i * 12.9898) * 0.5; // un poco desordenado
       const a = Math.abs(k);
-      g.strokeStyle = i % 3 === 0 ? P.hairH : i % 3 === 1 ? P.hairL : P.hairS;
-      g.globalAlpha = i % 3 === 1 ? 0.32 : 0.4;
-      g.lineWidth = 0.12 + (i % 4) * 0.04;
+      const clump = i % 7 === 3; // separación entre mechones: más oscura y ancha
+      g.strokeStyle = clump ? P.hairL : i % 3 === 0 ? P.hairH : i % 3 === 1 ? P.hairL : P.hairS;
+      g.globalAlpha = clump ? 0.2 : i % 3 === 1 ? 0.28 : 0.36;
+      g.lineWidth = clump ? 0.55 : 0.08 + (i % 4) * 0.035;
       g.beginPath();
       g.moveTo(k * 1.4 + j * 0.3, -101.8);
       g.bezierCurveTo(k * 7.5 + j, -101.5 + a * 1.5, k * 9.8 + j * 0.4, -97 + a, k * (9.9 + a * 0.6) + j * 0.5, -91);
@@ -81,7 +93,7 @@ function fs(g, fill, line, lw = 0.45) {
   g.fillStyle = fill;
   g.fill();
   const tex = CUR && line === CUR.hairL;
-  if (tex) { line = CUR.hairEdge; lw *= 0.6; }
+  if (tex) { line = CUR.hairEdge; lw *= 0.4; }
   if (line) { g.lineWidth = lw; g.strokeStyle = line; g.stroke(); }
   if (tex) hairTex(g);
 }
@@ -115,7 +127,7 @@ function lock(g, P, r, c1, c2, t, w, col, line = true) {
   g.fillStyle = col;
   g.fill();
   if (line) { g.strokeStyle = P.hairEdge || P.hairL; g.lineWidth = 0.2; g.stroke(); }
-  if (CUR) hairTex(g);
+  if (CUR) hairTex(g, 22);
 }
 // hebras finas (textura)
 function strands(g, P, list, w = 0.32, col) {
@@ -187,7 +199,7 @@ function ringlet(g, P, x, y0, y1, amp, w, col, ph = 0) {
   g.fillStyle = col;
   g.fill();
   g.strokeStyle = P.hairEdge || P.hairL; g.lineWidth = 0.2; g.stroke();
-  if (CUR) hairTex(g);
+  if (CUR) hairTex(g, 12);
   g.beginPath();
   // brillo en cada vuelta
   g.strokeStyle = 'rgba(255,255,255,0.22)'; g.lineWidth = 0.35;
@@ -296,6 +308,33 @@ function longBack(g, P, len, wave, curly, wide = 0) {
   g.bezierCurveTo(9.6, -97, 7, -101, 0, -101);
   g.closePath();
   fs(g, grad(g, P, -101, len, true), P.hairL, 0.4);
+  // borde de pelo de verdad: hebras finas que se salen un poco por los lados y puntas abiertas
+  if (DETAIL && !curly) {
+    g.lineCap = 'round';
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < 9; i++) {
+        const j = Math.sin(i * 7.31 + sd) * 0.5 + 0.5;
+        const x0 = sd * (9.2 + j * 0.4);
+        g.strokeStyle = i % 2 ? P.hairH : P.hairS;
+        g.globalAlpha = 0.5;
+        g.lineWidth = 0.07 + j * 0.05;
+        g.beginPath();
+        g.moveTo(x0, -88 + i * 1.5);
+        if (wave) g.bezierCurveTo(sd * (11 + j), -78 + i, sd * (10 + j * 1.6), -68 + i, sd * (w + 0.4 + j * 0.8), len + 1 + j * 1.5);
+        else g.bezierCurveTo(sd * (10 + j * 0.6), -80 + i, sd * (w + 0.2 + j * 0.6), -70, sd * (w + 0.3 + j * 0.7), len + 1.2 + j * 1.6);
+        g.stroke();
+      }
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = -w + 0.6 + (i / 15) * (2 * w - 1.2);
+      const j = Math.sin(i * 3.7) * 0.5 + 0.5;
+      g.strokeStyle = i % 2 ? P.hairS : P.hair;
+      g.globalAlpha = 0.6;
+      g.lineWidth = 0.08;
+      g.beginPath(); g.moveTo(x, len - 1); g.quadraticCurveTo(x + (j - 0.5) * 0.8, len + 1, x + (j - 0.5) * 1.2, len + 1.6 + j * 1.2); g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
   if (curly) {
     for (const s of [-1, 1]) {
       ringlet(g, P, s * (10.2 + wide), -90, len + 3, 1.1, 2.2, P.hairS, s);
