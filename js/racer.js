@@ -1,8 +1,10 @@
-// Carreras retro con pista en 3D por líneas (estilo consolas de 16 bits).
-// Dos juegos: Karts y Turbo Neón. Circuitos, rivales, vueltas, regalos sorpresa, derrapes, saltos,
-// copas con puntos, música y sonidos propios. Todo es original.
+// Carreras en 3D: Karts y Turbo Neón. Circuitos, rivales, vueltas, regalos sorpresa, derrapes con
+// tres turbos, saltos con acrobacias, copas con puntos, música y sonidos propios. Todo es original.
+// Se dibuja en 3D de verdad (racer-gl.js); si el aparato no puede, con el dibujo antiguo por líneas.
 import { $, el, audioCtx, showPicker, openPlay, setHud, showWin, getStars, setStars } from './common.js';
 import { DRIVERS, kartModel, shipModel, spinSet, spinFrame } from './race3d.js';
+import { createKartScene, resizeKartScene, renderKartScene, disposeKartScene } from './racer-gl.js';
+import { PSCALE } from './race-gl.js';
 
 const TS = 1024; // tamaño del mapa del circuito
 export const LAP_OPTIONS = [3, 5, 10];
@@ -97,6 +99,8 @@ const ITEMS = {
   honey: { emoji: '🍯', name: 'Charco de miel' },
   magnet: { emoji: '🧲', name: 'Imán' },
   jump: { emoji: '🦘', name: 'Supersalto' },
+  rainbow: { emoji: '🌈', name: 'Arcoíris' },
+  dance: { emoji: '🎵', name: '¡A bailar!' },
 };
 
 // ---------------------------------------------------------------- utilidades
@@ -902,6 +906,7 @@ function stopRace() {
   cancelAnimationFrame(R.raf);
   R.audio?.stop();
   R.ro?.disconnect();
+  if (R.gl) { disposeKartScene(R.gl); R.gl.gl.canvas.remove(); }
   R = null;
 }
 
@@ -948,9 +953,9 @@ function startRace(modeId, cup = null) {
       lane: (Math.random() - 0.5) * 0.5,
       skill: 0.95 + Math.random() * 0.1,
       color: who.color,
-      set: M.kind === 'kart' ? spinSet(model, [56, 50], 0.42) : spinSet(model, [64, 44], 0.38),
+      model, set: null,
       boostT: 0, bumpT: 0, zh: 0, zv: 0, spinT: 0, shieldT: 0, magnetT: 0, drift: 0, driftT: 0, driftHold: 0, driftOff: 0,
-      item: null, uses: 0, itemT: 0, trail: [], trailT: 0, airT: 0,
+      item: null, uses: 0, itemT: 0, trail: [], trailT: 0, airT: 0, rainbowT: 0, dance: 0, trick: 0, trickDir: 1, tricked: false, offroad: false,
     });
   }
   const player = racers.find((r) => r.player);
@@ -972,6 +977,15 @@ function startRace(modeId, cup = null) {
       for (const off of [-0.3, -0.1, 0.1, 0.3]) boxes.push({ x: c.x + c.nx * off * track.roadW, y: c.y + c.ny * off * track.roadW, taken: 0, ph: Math.random() * 6 });
     }
   }
+  // aros de energía (naves): pasar por dentro da energía y un empujón
+  const rings = [];
+  if (M.kind === 'hover') {
+    for (const f of [0.22, 0.47, 0.72]) {
+      const i = Math.floor(f * T.N) % T.N;
+      const c = T.C[i];
+      rings.push({ i, x: c.x, y: c.y, a: c.a, t: 0 });
+    }
+  }
   const scenery = [];
   const kinds = track.scenery;
   const scSprites = {};
@@ -987,7 +1001,7 @@ function startRace(modeId, cup = null) {
       for (let j = 0; j < T.N && ok; j += 3) {
         if (Math.hypot(T.C[j].x - x, T.C[j].y - y) < track.roadW / 2 + 16) ok = false;
       }
-      if (ok) { scenery.push({ x, y, s: scSprites[kinds[n % kinds.length]] }); n++; }
+      if (ok) { scenery.push({ x, y, k: kinds[n % kinds.length], s: scSprites[kinds[n % kinds.length]] }); n++; }
     }
   }
   // arco de meta
@@ -996,7 +1010,7 @@ function startRace(modeId, cup = null) {
   const arch = { l: [s0.x - s0.nx * aw, s0.y - s0.ny * aw], r: [s0.x + s0.nx * aw, s0.y + s0.ny * aw] };
 
   R = {
-    M, track, trackIdx, diff, T, laps, body, canvas: cv, hud, count, hint, placeEl, racers, player, items, boxes, scenery, arch,
+    M, track, trackIdx, diff, T, laps, body, canvas: cv, hud, count, hint, placeEl, racers, player, items, boxes, scenery, arch, rings,
     sprites: { coin: coinSprite(), gifts: giftSprites() },
     keys: { left: false, right: false }, touch: 0,
     state: 'count', t: 0, raceT: 0, countT: 3.4, lastCount: 4,
@@ -1017,10 +1031,29 @@ function startRace(modeId, cup = null) {
   turbo.addEventListener('pointerdown', (e) => { e.preventDefault(); useButton(); });
   R.turboBtn = turbo;
 
+  try { R.gl = createKartScene(R); } catch (err) { console.warn('3D no disponible', err); R.gl = null; }
+  if (R.gl) { body.insertBefore(R.gl.gl.canvas, cv); cv.classList.add('rc-over'); }
+  else for (const r of racers) ensureSet(r);
   resize();
   R.ro = new ResizeObserver(resize);
   R.ro.observe(body);
   R.raf = requestAnimationFrame(loop);
+}
+
+function ensureSet(r) {
+  if (!r.set) r.set = R.M.kind === 'kart' ? spinSet(r.model, [56, 50], 0.42) : spinSet(r.model, [64, 44], 0.38);
+  return r.set;
+}
+
+// Si se pierde el 3D a mitad de carrera, seguimos con el dibujo de siempre.
+function dropGL() {
+  if (!R.gl) return;
+  disposeKartScene(R.gl);
+  R.gl.gl.canvas.remove();
+  R.gl = null;
+  R.canvas.classList.remove('rc-over');
+  for (const r of R.racers) ensureSet(r);
+  resize();
 }
 
 function resize() {
@@ -1028,6 +1061,23 @@ function resize() {
   const r = R.body.getBoundingClientRect();
   if (!r.width) return;
   const landscape = r.width > r.height;
+  if (R.gl) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.round(r.width * dpr); const H = Math.round(r.height * dpr);
+    R.canvas.width = W;
+    R.canvas.height = H;
+    R.ctx = R.canvas.getContext('2d');
+    R.W = W;
+    R.H = H;
+    R.ui = landscape ? H / 250 : W / 300;
+    R.landscape = landscape;
+    R.camDist = landscape ? 66 : 78;
+    R.mmSize = Math.round(Math.min(W, H) * (landscape ? 0.28 : 0.26));
+    resizeKartScene(R.gl, Math.round(r.width), Math.round(r.height), landscape);
+    PSCALE.value = (R.gl.gl.renderer.getPixelRatio() * r.height) / 2;
+    return;
+  }
+  R.ui = 1;
   let W; let H;
   if (landscape) { H = 250; W = Math.round((H * r.width) / r.height); } else { W = 300; H = Math.round((W * r.height) / r.width); }
   R.canvas.width = W;
@@ -1073,8 +1123,8 @@ function useButton() {
 function pickItem(r) {
   const pos = placeOf(r);
   const table = pos === 1 ? [['honey', 40], ['shield', 30], ['turbo', 20], ['magnet', 10]]
-    : pos <= 3 ? [['turbo', 30], ['honey', 20], ['shield', 15], ['magnet', 15], ['jump', 20]]
-      : [['turbo3', 35], ['turbo', 20], ['magnet', 20], ['jump', 15], ['shield', 10]];
+    : pos <= 3 ? [['turbo', 25], ['honey', 18], ['shield', 12], ['magnet', 12], ['jump', 15], ['dance', 18]]
+      : [['turbo3', 28], ['turbo', 14], ['magnet', 14], ['jump', 10], ['shield', 8], ['rainbow', 16], ['dance', 10]];
   let x = Math.random() * table.reduce((a, q) => a + q[1], 0);
   for (const [id, w] of table) { x -= w; if (x <= 0) return id; }
   return 'turbo';
@@ -1100,6 +1150,22 @@ function useItem(r) {
   } else if (it === 'jump') {
     jump(r, 1.15);
     r.boostT = Math.max(r.boostT, 0.7);
+  } else if (it === 'rainbow') {
+    // muy rápido, nada te para y por la hierba vas igual de rápido
+    r.rainbowT = 5;
+    if (me) { R.audio.sfx('boost'); flash('🌈 ¡Arcoíris!'); }
+  } else if (it === 'dance') {
+    // los que van cerca se ponen a bailar un momento
+    let n = 0;
+    for (const o of R.racers) {
+      if (o === r || o.shieldT > 0 || o.rainbowT > 0 || o.done) continue;
+      if (Math.hypot(o.x - r.x, o.y - r.y) < 260) {
+        o.dance = 1.4;
+        n++;
+        if (o.player) flash('🎵 ¡A bailar!');
+      }
+    }
+    if (me) { R.audio.sfx('magnet'); flash(n ? `🎵 ¡${n} a bailar!` : '🎵 ¡Nadie cerca!'); }
   }
   r.item = null;
   r.uses = 0;
@@ -1114,7 +1180,7 @@ function jump(r, power) {
 }
 
 function spin(r) {
-  if (r.spinT > 0 || r.shieldT > 0 || r.zh > 2) return;
+  if (r.spinT > 0 || r.shieldT > 0 || r.rainbowT > 0 || r.zh > 2) return;
   r.spinT = 0.9;
   r.v *= 0.5;
   r.drift = 0;
@@ -1162,6 +1228,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - R.last) / 1000);
   R.last = now;
   R.t += dt;
+  R.dt = dt;
   update(dt);
   render();
   R.audio.tick();
@@ -1219,6 +1286,7 @@ function update(dt) {
     let input = 0;
     let steer = 0;
     let maxV = M.maxSpeed;
+    if (r.dance > 0) { r.dance -= dt; maxV *= 0.6; }
     if (r.spinT > 0) {
       r.spinT -= dt;
       maxV *= 0.35;
@@ -1261,7 +1329,9 @@ function update(dt) {
       }
     }
     const ter = air ? T_ROAD : terrainAt(r.x, r.y);
-    if (M.kind === 'kart' && ter === T_OFF && r.shieldT <= 0) maxV *= M.offFactor;
+    r.offroad = ter === T_OFF;
+    if (M.kind === 'kart' && ter === T_OFF && r.shieldT <= 0 && r.rainbowT <= 0) maxV *= M.offFactor;
+    if (r.rainbowT > 0) { r.rainbowT -= dt; maxV *= 1.28; }
     if (ter === T_BOOST && r.boostT < 0.6) { r.boostT = 1.0; if (r.player) R.audio.sfx('boost'); }
     if (ter === T_RAMP && r.v > M.maxSpeed * 0.3) jump(r, 0.55 + (r.v / M.maxSpeed) * 0.5);
     if (r.player && M.kind === 'hover') {
@@ -1284,17 +1354,27 @@ function update(dt) {
     if (r.v < maxV) r.v = Math.min(maxV, r.v + M.accel * (1 - 0.45 * (r.v / M.maxSpeed)) * dt);
     else r.v = Math.max(maxV, r.v - M.accel * 1.5 * dt);
 
-    // en el aire
+    // en el aire (si giras en el aire, ¡acrobacia!)
+    if (r.trick > 0) r.trick = Math.max(0, r.trick - dt);
     if (r.zh > 0 || r.zv > 0) {
       r.airT += dt;
       r.zh += r.zv * dt;
       r.zv -= 420 * dt;
+      if (!r.tricked && r.zh > 5 && r.airT > 0.12) {
+        const want = r.player ? input : (Math.random() < 0.03 * R.diff.aiItems ? (Math.random() < 0.5 ? -1 : 1) : 0);
+        if (want) { r.tricked = true; r.trick = 0.6; r.trickDir = Math.sign(want); if (r.player) R.audio.sfx('item'); }
+      }
       if (r.zh <= 0) {
         r.zh = 0;
         r.zv = 0;
+        const trick = r.tricked;
+        r.tricked = false;
+        r.trick = 0;
+        if (trick) r.boostT = Math.max(r.boostT, 0.9);
         if (r.player) {
           R.audio.sfx('land');
-          if (r.airT > 0.4) { r.boostT = Math.max(r.boostT, 0.45); flash('¡Salto!'); }
+          if (trick) { flash('¡Acrobacia! 🤸'); R.audio.sfx('boost'); }
+          else if (r.airT > 0.4) { r.boostT = Math.max(r.boostT, 0.45); flash('¡Salto!'); }
         }
         for (let i = 0; i < 5; i++) addFx({ x: r.x, y: r.y, h: 2, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, vh: 20, life: 0.5, col: M.kind === 'kart' ? '#e0e0e0' : '#80ffff', sz: 3, kind: 'puff' });
       }
@@ -1326,6 +1406,20 @@ function update(dt) {
 
     const prev = r.idx;
     r.idx = nearestIdx(T, r);
+    for (const ring of R.rings) {
+      const crossed = prev !== r.idx && ((prev < ring.i && r.idx >= ring.i) || (prev > r.idx && (ring.i > prev || ring.i <= r.idx)));
+      if (!crossed) continue;
+      const lat = (r.x - ring.x) * -Math.sin(ring.a) + (r.y - ring.y) * Math.cos(ring.a);
+      if (Math.abs(lat) < track.roadW * 0.26) {
+        r.boostT = Math.max(r.boostT, 0.7);
+        if (r.player) {
+          R.energy = Math.min(100, R.energy + 14);
+          ring.t = 0.6;
+          R.audio.sfx('pit');
+          flash('💫 ¡Aro de energía!');
+        }
+      }
+    }
     if (r.idx > T.N * 0.45 && r.idx < T.N * 0.6) r.half = true;
     if (prev > T.N * 0.8 && r.idx < T.N * 0.2 && r.half) {
       r.lap++;
@@ -1351,8 +1445,11 @@ function update(dt) {
         const push = (15 - d) / 2;
         a.x -= (dx / d) * push; a.y -= (dy / d) * push;
         b.x += (dx / d) * push; b.y += (dy / d) * push;
+        const ram = M.kind === 'hover' && (R.diff.aiItems >= 0.85 ? 1 : 0);
         if (a.shieldT > 0 && b.shieldT <= 0) spin(b);
         else if (b.shieldT > 0 && a.shieldT <= 0) spin(a);
+        else if (M.kind === 'hover' && a.boostT > 0 && b.boostT <= 0 && (a.player || ram)) { spin(b); if (a.player) flash('💥 ¡Embestida!'); }
+        else if (M.kind === 'hover' && b.boostT > 0 && a.boostT <= 0 && (b.player || ram)) { spin(a); if (b.player) flash('💥 ¡Embestida!'); }
         else { a.v *= 0.97; b.v *= 0.97; }
         if ((a.player || b.player) && player.bumpT <= 0) { R.audio.sfx('bump'); player.bumpT = 0.4; }
       }
@@ -1430,12 +1527,14 @@ function drift(r, input, dt, air) {
     r.driftOff = 0;
     if (before < 0.8 && r.driftT >= 0.8) R.audio.sfx('charge1');
     if (before < 1.6 && r.driftT >= 1.6) R.audio.sfx('charge2');
+    if (before < 2.6 && r.driftT >= 2.6) R.audio.sfx('charge2');
     if (Math.random() < 0.15) R.audio.sfx('skid');
     return;
   }
   r.driftOff += dt;
   if (r.driftOff > 0.12 || r.spinT > 0) {
-    if (r.spinT <= 0 && r.driftT >= 1.6) { r.boostT = Math.max(r.boostT, 1.0); R.audio.sfx('boost'); flash('¡Superturbo!'); }
+    if (r.spinT <= 0 && r.driftT >= 2.6) { r.boostT = Math.max(r.boostT, 1.5); R.audio.sfx('boost'); flash('💜 ¡Ultraturbo!'); }
+    else if (r.spinT <= 0 && r.driftT >= 1.6) { r.boostT = Math.max(r.boostT, 1.0); R.audio.sfx('boost'); flash('¡Superturbo!'); }
     else if (r.spinT <= 0 && r.driftT >= 0.8) { r.boostT = Math.max(r.boostT, 0.6); R.audio.sfx('boost'); flash('¡Turbo!'); }
     r.drift = 0;
     r.driftT = 0;
@@ -1455,10 +1554,17 @@ function emitFx(r, ter, dt) {
     addFx({ ...p, h: 2, vx: -ca * 20 + (Math.random() - 0.5) * 20, vy: -sa * 20 + (Math.random() - 0.5) * 20, vh: 18 + Math.random() * 15, life: 0.55, col: shade(R.track.off[0], 0.75), sz: 3, kind: 'puff' });
   }
   if (r.drift) {
-    const col = r.driftT >= 1.6 ? '#ff9100' : r.driftT >= 0.8 ? '#40c4ff' : '#ffffff';
+    const col = r.driftT >= 2.6 ? '#e040fb' : r.driftT >= 1.6 ? '#ff9100' : r.driftT >= 0.8 ? '#40c4ff' : '#ffffff';
     for (const side of [-7, 7]) {
       const p = back(9, side);
       addFx({ ...p, h: 2, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, vh: 25 + Math.random() * 25, life: 0.3, col, sz: 1.6, kind: 'spark' });
+    }
+  }
+  if (r.rainbowT > 0) {
+    const cols = ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#2979ff', '#d500f9'];
+    for (let k = 0; k < 2; k++) {
+      const p = back(10, (Math.random() - 0.5) * 12);
+      addFx({ ...p, h: 3 + Math.random() * 6, vx: 0, vy: 0, vh: 4, life: 0.7, col: cols[(Math.random() * 6) | 0], sz: 2.4, kind: 'rainbow' });
     }
   }
   if (r.boostT > 0 && Math.random() < 0.7) {
@@ -1483,7 +1589,7 @@ function updateFx(dt) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.h = Math.max(0, p.h + p.vh * dt);
-    p.vh -= (p.kind === 'puff' ? 30 : 160) * dt;
+    p.vh -= (p.kind === 'puff' || p.kind === 'rainbow' ? 30 : 160) * dt;
   }
 }
 
@@ -1604,6 +1710,12 @@ function showCup(cup, order) {
 
 // ---------------------------------------------------------------- dibujo
 function render() {
+  if (R.gl) {
+    if (R.gl.gl.lost) { dropGL(); return; }
+    renderKartScene(R, R.gl, R.dt || 1 / 60);
+    drawOverlay();
+    return;
+  }
   const { W, H, hor, buf, T } = R;
   const focal = R.focal * R.fovK;
   const camH = R.camH;
@@ -1752,6 +1864,38 @@ function render() {
   drawMinimap(g);
 }
 
+// Encima del 3D: líneas de velocidad y minimapa
+function drawOverlay() {
+  const g = R.ctx;
+  const { W, H } = R;
+  const u = R.ui;
+  g.clearRect(0, 0, W, H);
+  const p = R.player;
+  if (p.boostT > 0 || p.rainbowT > 0) {
+    g.strokeStyle = p.rainbowT > 0 ? `hsla(${(R.t * 400) % 360},100%,70%,0.6)` : 'rgba(255,255,255,0.55)';
+    g.lineWidth = 1.5 * u;
+    const cx = W / 2; const cy = H * 0.5;
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r0 = Math.max(W, H) * (0.3 + Math.random() * 0.2);
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.7);
+      g.lineTo(cx + Math.cos(a) * (r0 + 26 * u), cy + Math.sin(a) * (r0 + 26 * u) * 0.7);
+      g.stroke();
+    }
+  }
+  // brillo de colores del mini-turbo mientras derrapas
+  if (p.drift && p.driftT >= 0.8) {
+    const col = p.driftT >= 2.6 ? '224,64,251' : p.driftT >= 1.6 ? '255,145,0' : '64,196,255';
+    const gr = g.createRadialGradient(W / 2, H, 0, W / 2, H, H * 0.6);
+    gr.addColorStop(0, `rgba(${col},0.22)`);
+    gr.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, W, H);
+  }
+  drawMinimap(g);
+}
+
 function drawImg(g, img, x, y, w, h) {
   if (w < 1 || x + w < 0 || x > R.W) return;
   g.drawImage(img, x, y, w, h);
@@ -1795,7 +1939,7 @@ function drawTrail(g, r, project) {
 
 function drawRacer(g, r, p) {
   const M = R.M;
-  const set = r.set;
+  const set = ensureSet(r);
   const view = Math.atan2(r.y - R.cam.y, r.x - R.cam.x);
   let rel = wrapAngle(r.a - view);
   if (r.drift) rel += r.drift * 0.45;
@@ -1841,23 +1985,20 @@ function drawRacer(g, r, p) {
 }
 
 function drawMinimap(g) {
+  const u = R.ui || 1;
   const size = R.mmSize;
-  const x0 = R.W - size - 4;
-  const y0 = 4;
+  const x0 = R.W - size - 4 * u;
+  const y0 = 4 * u;
   g.globalAlpha = 0.9;
+  g.imageSmoothingEnabled = true;
   g.drawImage(R.T.mini, x0, y0, size, size);
   g.globalAlpha = 1;
   const k = size / TS;
   const sorted = [...R.racers].sort((a, b) => (a.player ? 1 : 0) - (b.player ? 1 : 0));
+  const dot = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
   for (const r of sorted) {
     const px = x0 + r.x * k; const py = y0 + r.y * k;
-    if (r.player) {
-      g.fillStyle = '#ffffff'; g.fillRect(px - 3, py - 3, 6, 6);
-      g.fillStyle = r.color; g.fillRect(px - 2, py - 2, 4, 4);
-    } else {
-      g.fillStyle = '#111'; g.fillRect(px - 2, py - 2, 4, 4);
-      g.fillStyle = r.color; g.fillRect(px - 1, py - 1, 2, 2);
-    }
+    if (r.player) { dot(px, py, 3.6 * u, '#ffffff'); dot(px, py, 2.4 * u, r.color); } else { dot(px, py, 2.4 * u, '#111'); dot(px, py, 1.5 * u, r.color); }
   }
-  for (const h of R.hazards) { g.fillStyle = '#ffa000'; g.fillRect(x0 + h.x * k - 1, y0 + h.y * k - 1, 2, 2); }
+  for (const h of R.hazards) dot(x0 + h.x * k, y0 + h.y * k, 1.4 * u, '#ffa000');
 }

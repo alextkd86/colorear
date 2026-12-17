@@ -1,9 +1,12 @@
-// Motos: carrera de recreativa con carretera en 3D por tramos (curvas, cuestas y túneles),
-// moto que se inclina de verdad, rivales a los que adelantar, nitro, rebufo, monedas y copas.
-// Todo es original.
+// Motos: carrera de recreativa con carretera por tramos (curvas, cuestas y túneles), moto que se
+// inclina de verdad, rivales a los que adelantar, nitro con caballito, rebufo, saltos en lo alto de
+// las cuestas, "¡por los pelos!", monedas y copas. Se dibuja en 3D (moto-gl.js) y, si el aparato
+// no puede, con el dibujo antiguo. Todo es original.
 import { $, el, showPicker, openPlay, setHud, showWin, getStars, setStars } from './common.js';
 import { RaceAudio, LAP_OPTIONS, cupBoard } from './racer.js';
 import { bikeModel, leanSet } from './race3d.js';
+import { createMotoScene, resizeMotoScene, renderMotoScene, disposeMotoScene } from './moto-gl.js';
+import { PSCALE } from './race-gl.js';
 
 // ---------------------------------------------------------------- constantes
 const SEG = 200; // largo de cada tramo
@@ -24,6 +27,9 @@ const RIVALS = 7;
 const TUNNEL_H = 3600;
 const BIKE_W = 880; // ancho del dibujo de la moto en unidades del mundo
 const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+const GRAV = 3200; // si la carretera baja más deprisa que esto en lo alto de una cuesta, la moto despega
+const GRAV_AIR = 8000; // gravedad en el aire (saltos cortos y divertidos)
+const CONST = { SEG, ROAD_W, PLAYER_Z, MAX_SPEED, TUNNEL_H };
 
 const DIFFS = [
   { id: 'facil', name: 'Fácil', emoji: '🐢', ai: 0.62, assist: 0.85, crash: false },
@@ -401,6 +407,7 @@ function stop() {
   cancelAnimationFrame(G.raf);
   G.audio?.stop();
   G.ro?.disconnect();
+  if (G.gl) { disposeMotoScene(G.gl); G.gl.gl.canvas.remove(); }
   G = null;
 }
 
@@ -438,15 +445,17 @@ function start(cup = null) {
       speed: 0,
       skill: diff.ai * (0.92 + Math.random() * 0.14),
       lap: 0,
-      set: leanSet(bikeModel(who.color, who.helmet, who.color === '#ffffff' ? '#37474f' : who.color), [64, 72]),
+      model: bikeModel(who.color, who.helmet, who.color === '#ffffff' ? '#37474f' : who.color),
+      set: null,
       seg: null,
       lean: 0,
+      prevD: null,
     });
   }
   G = {
     track, trackIdx, diff, laps, segs, length, body, canvas, hud, count, hint, placeEl, rivals, sprites, cup, roster,
-    player: { x: 0, speed: 0, lap: 0, pos: 0, steer: 0, crashT: 0, crashDir: 1, lean: 0, boostT: 0, draftT: 0, draft: 0 },
-    set: leanSet(bikeModel(me.color, '#ffffff', me.color), [64, 72]),
+    player: { x: 0, speed: 0, lap: 0, pos: 0, steer: 0, crashT: 0, crashDir: 1, lean: 0, boostT: 0, draftT: 0, draft: 0, air: false, airH: 0, airV: 0, airTime: 0, yb: 0, yr: 0, boostStart: false },
+    model: bikeModel(me.color, '#ffffff', me.color), set: null, missT: 0, missFx: false,
     coinImg: coinSprite(),
     keys: { left: false, right: false }, touch: 0,
     state: 'count', countT: 3.4, lastCount: 4, raceT: 0, t: 0,
@@ -467,6 +476,9 @@ function start(cup = null) {
   hold(right, 1);
   nitro.addEventListener('pointerdown', (e) => { e.preventDefault(); useNitro(); });
   G.nitroBtn = nitro;
+  try { G.gl = createMotoScene(G); } catch (err) { console.warn('3D no disponible', err); G.gl = null; }
+  if (G.gl) { body.insertBefore(G.gl.gl.canvas, canvas); canvas.classList.add('rc-over'); }
+  else ensureSets();
   if (cup) setTimeout(() => { if (G && G.state === 'count') flash(`🏆 ${cup.cup.name} · Carrera ${cup.race + 1} de 3`); }, 50);
   resize();
   G.ro = new ResizeObserver(resize);
@@ -474,11 +486,39 @@ function start(cup = null) {
   G.raf = requestAnimationFrame(loop);
 }
 
+function ensureSets() {
+  G.set ||= leanSet(G.model, [64, 72]);
+  for (const r of G.rivals) r.set ||= leanSet(r.model, [64, 72]);
+}
+function dropGL() {
+  disposeMotoScene(G.gl);
+  G.gl.gl.canvas.remove();
+  G.gl = null;
+  G.canvas.classList.remove('rc-over');
+  ensureSets();
+  resize();
+}
+
 function resize() {
   if (!G) return;
   const r = G.body.getBoundingClientRect();
   if (!r.width) return;
   const landscape = r.width > r.height;
+  if (G.gl) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    G.W = Math.round(r.width * dpr);
+    G.H = Math.round(r.height * dpr);
+    G.canvas.width = G.W;
+    G.canvas.height = G.H;
+    G.ctx = G.canvas.getContext('2d');
+    G.ui = landscape ? G.H / 250 : G.W / 320;
+    G.landscape = landscape;
+    G.camY = 0;
+    resizeMotoScene(G.gl, Math.round(r.width), Math.round(r.height), landscape);
+    PSCALE.value = (G.gl.gl.renderer.getPixelRatio() * r.height) / 2;
+    return;
+  }
+  G.ui = 1;
   let W; let H;
   if (landscape) { H = 250; W = Math.round((H * r.width) / r.height); } else { W = 320; H = Math.round((W * r.height) / r.width); }
   G.canvas.width = W;
@@ -510,6 +550,7 @@ function useNitro() {
   if (G.nitros <= 0) { flash('¡Coge 10 monedas para otro nitro!'); return; }
   G.nitros--;
   G.player.boostT = 1.8;
+  G.player.boostStart = true;
   G.audio.sfx('boost');
 }
 
@@ -518,6 +559,7 @@ function loop(now) {
   const dt = Math.min(0.05, (now - G.last) / 1000);
   G.last = now;
   G.t += dt;
+  G.dt = dt;
   update(dt);
   render();
   G.audio.tick();
@@ -553,7 +595,7 @@ function update(dt) {
       G.state = 'race';
       G.hint.remove();
       setTimeout(() => { if (G && G.count.textContent === '¡YA!') G.count.textContent = ''; }, 700);
-      if (G.startBoost) { P.boostT = 1.5; P.speed = MAX_SPEED * 0.3; G.audio.sfx('boost'); flash('¡Salida con nitro!'); }
+      if (G.startBoost) { P.boostT = 1.5; P.boostStart = true; P.speed = MAX_SPEED * 0.3; G.audio.sfx('boost'); flash('¡Salida con nitro!'); }
     }
     G.audio.engine(0.12 + Math.random() * 0.05, false);
     updateHud();
@@ -574,6 +616,20 @@ function update(dt) {
     if (gap < -G.length * 0.35) v *= 1.15;
     // si vamos justo delante, intenta adelantarnos por un lado
     const d = r.z - meZ;
+    // ¡por los pelos!: adelantar muy cerca y deprisa da monedas
+    let dw = d;
+    if (dw < -G.length / 2) dw += G.length;
+    if (dw > G.length / 2) dw -= G.length;
+    if (r.prevD !== null && r.prevD > 0 && dw <= 0 && dw > -SEG * 3 && P.crashT <= 0 && speedPct > 0.7) {
+      const gap = Math.abs(r.offset - P.x);
+      if (gap >= 0.2 && gap < 0.45) {
+        addCoin(); addCoin();
+        G.missT = 1.1;
+        G.missFx = true;
+        flash('😮 ¡Por los pelos! +2 🪙');
+      }
+    }
+    r.prevD = dw;
     if (d < 0 && d > -SEG * 6 && Math.abs(r.offset - P.x) < 0.3) r.offset = clamp(r.offset + (r.offset > P.x ? 1 : -1) * dt * 0.8, -0.8, 0.8);
     r.z += v * dt;
     if (r.z >= G.length) { r.z -= G.length; r.lap++; }
@@ -598,7 +654,7 @@ function update(dt) {
     }
     P.steer = steer;
     const dx = dt * 2 * speedPct;
-    P.x += steer * dx;
+    P.x += steer * dx * (P.air ? 0.5 : 1);
     P.x -= dx * speedPct * seg.curve * CENTRIFUGAL;
     if (Math.abs(seg.curve) > 4 && speedPct > 0.8 && steer * seg.curve > 0 && Math.random() < 0.05) G.audio.sfx('skid');
     // rebufo: justo detrás de un rival
@@ -618,7 +674,7 @@ function update(dt) {
     const acc = P.boostT > 0 ? ACCEL * 2.2 : ACCEL;
     if (P.speed < maxV) P.speed = Math.min(maxV, P.speed + acc * dt);
     else P.speed = Math.max(maxV, P.speed - ACCEL * dt);
-    if ((P.x < -1 || P.x > 1) && P.speed > OFF_LIMIT && P.boostT <= 0) P.speed = Math.max(OFF_LIMIT, P.speed + OFF_DECEL * dt);
+    if ((P.x < -1 || P.x > 1) && P.speed > OFF_LIMIT && P.boostT <= 0 && !P.air) P.speed = Math.max(OFF_LIMIT, P.speed + OFF_DECEL * dt);
     P.x = clamp(P.x, -2.5, 2.5);
     // en el túnel las paredes empujan hacia dentro
     if (seg.tunnel && Math.abs(P.x) > 1.15) {
@@ -627,7 +683,7 @@ function update(dt) {
       if (Math.random() < 0.5) addFx({ x: G.W / 2 + Math.sign(P.x) * 20, y: G.H - 30, vx: -Math.sign(P.x) * 60, vy: -40, life: 0.4, col: '#ffd600', sz: 2 });
     }
     // chocar con lo que hay fuera de la carretera
-    if (P.x < -1 || P.x > 1) {
+    if ((P.x < -1 || P.x > 1) && P.airH < 250) {
       for (const s of seg.sprites) {
         const sw = G.sprites[s.kind].w / ROAD_W;
         if (Math.abs(P.x - s.offset) < sw * 0.45 + 0.08) crash(s.offset > P.x ? -1 : 1);
@@ -648,9 +704,7 @@ function update(dt) {
       if (c.taken > 0) continue;
       if (Math.abs(P.x - c.offset) < 0.28) {
         c.taken = 1;
-        G.coins++;
-        G.audio.sfx('coin');
-        if (G.coins % 10 === 0) { G.nitros++; flash('¡+1 nitro! 🔥'); G.audio.sfx('got'); }
+        addCoin();
       }
     }
     // flechas de turbo
@@ -672,6 +726,8 @@ function update(dt) {
     }
   }
   if (before < 0) P.pos = 0;
+  jumpPhysics(dt);
+  G.missT = Math.max(0, G.missT - dt);
 
   // fondo: se desplaza con las curvas
   G.offsets.far = (G.offsets.far + 0.002 * seg.curve * speedPct) % 1;
@@ -686,6 +742,52 @@ function update(dt) {
   G.passT = Math.max(0, G.passT - dt);
   G.audio.engine(speedPct, P.boostT > 0);
   updateHud();
+}
+
+function addCoin() {
+  G.coins++;
+  G.audio.sfx('coin');
+  if (G.coins % 10 === 0) { G.nitros++; flash('¡+1 nitro! 🔥'); G.audio.sfx('got'); }
+}
+
+// Saltos: si la carretera baja más deprisa de lo que cae la moto (en lo alto de una cuesta), ¡volamos!
+function jumpPhysics(dt) {
+  const P = G.player;
+  if (!dt) return;
+  const z = (P.pos + PLAYER_Z) % G.length;
+  const s = segAt(z);
+  const f = (z % SEG) / SEG;
+  const yr = s.p1.y + (s.p2.y - s.p1.y) * f;
+  const vr = (yr - P.yr) / dt;
+  if (P.air) {
+    P.airV -= (GRAV_AIR + Math.max(0, P.yb - yr - 300) * 30) * dt;
+    P.yb += P.airV * dt;
+    P.airTime += dt;
+    if (P.yb <= yr || P.airTime > 1.4) {
+      P.air = false;
+      P.yb = yr;
+      P.airV = vr;
+      if (P.airTime > 0.35) {
+        G.audio.sfx('land');
+        P.boostT = Math.max(P.boostT, 0.5);
+        G.shake = 0.15;
+        flash('🏍️ ¡Salto!');
+      }
+    }
+  } else {
+    const ballistic = P.yb + P.airV * dt - 0.5 * GRAV * dt * dt;
+    if (ballistic > yr + 3 && P.speed > MAX_SPEED * 0.75 && P.crashT <= 0 && G.state === 'race' && Math.abs(vr - P.airV) < 6000) {
+      P.air = true;
+      P.airTime = 0;
+      P.yb = ballistic;
+      P.airV += 900; // un saltito hacia arriba
+    } else {
+      P.yb = yr;
+      P.airV = Math.abs(vr) < 20000 ? vr : 0;
+    }
+  }
+  P.yr = yr;
+  P.airH = Math.max(0, P.yb - yr);
 }
 
 function crash(dir) {
@@ -822,6 +924,12 @@ function shadeHex(hex, f) {
 }
 
 function render() {
+  if (G.gl) {
+    if (G.gl.gl.lost) { dropGL(); return; }
+    renderMotoScene(G, G.gl, G.dt || 1 / 60, CONST);
+    drawOverlay();
+    return;
+  }
   const { W, H, ctx: g, segs, track } = G;
   const P = G.player;
   const base = segAt(P.pos);
@@ -980,6 +1088,38 @@ function render() {
   g.restore();
 }
 
+// Encima del 3D: líneas de velocidad y avisos
+function drawOverlay() {
+  const g = G.ctx;
+  const { W, H } = G;
+  const u = G.ui;
+  const P = G.player;
+  g.clearRect(0, 0, W, H);
+  if (P.boostT > 0 || P.draft || P.speed > MAX_SPEED * 0.97) {
+    g.strokeStyle = P.boostT > 0 ? 'rgba(255,214,0,0.55)' : 'rgba(255,255,255,0.45)';
+    g.lineWidth = 1.5 * u;
+    const n = P.boostT > 0 ? 22 : 10;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r0 = Math.max(W, H) * (0.3 + Math.random() * 0.22);
+      const cx = W / 2; const cy = H * 0.45;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * 0.75);
+      g.lineTo(cx + Math.cos(a) * (r0 + 30 * u), cy + Math.sin(a) * (r0 + 30 * u) * 0.75);
+      g.stroke();
+    }
+  }
+  if (G.passT > 0 && Math.floor(G.passT * 8) % 2) {
+    g.font = `900 ${Math.round(16 * u)}px system-ui, sans-serif`;
+    g.textAlign = 'center';
+    g.fillStyle = '#ffd600';
+    g.strokeStyle = '#2b2340';
+    g.lineWidth = 4 * u;
+    g.strokeText('¡ADELANTAS!', W / 2, H * 0.6);
+    g.fillText('¡ADELANTAS!', W / 2, H * 0.6);
+  }
+}
+
 function leanFrame(set, lean) {
   const k = Math.round(((clamp(lean, -set.max, set.max) / set.max + 1) / 2) * (set.steps - 1));
   return set.frames[k];
@@ -1079,6 +1219,7 @@ function drawPlayer(g) {
   const fr = leanFrame(set, P.crashT > 0 ? P.crashDir * set.max : P.lean);
   g.save();
   g.translate(x, y);
+  if (P.airH > 0) g.translate(0, -Math.min(H * 0.25, P.airH * 0.03 * (H / 250)));
   if (P.crashT > 0) {
     const t = 1.3 - P.crashT;
     g.translate(P.crashDir * t * w * 0.5, -Math.sin(Math.min(1, t * 2) * Math.PI) * h * 0.25);

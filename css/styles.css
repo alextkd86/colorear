@@ -555,6 +555,8 @@ button {
 /* ---------- carreras ---------- */
 .play-body.rc { background: #000; }
 .rc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+.rc-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.rc-canvas.rc-over { image-rendering: auto; pointer-events: none; }
 .rc-hud { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
 .rc-hud span { color: #fff; font-weight: 900; font-size: 1.05rem; background: rgba(0, 0, 0, 0.4); padding: 4px 10px; border-radius: 12px; text-shadow: 0 2px 0 #000; }
 .rc-hud .rc-energy { width: 120px; height: 16px; padding: 0; border: 2px solid #fff; overflow: hidden; display: inline-block; }
