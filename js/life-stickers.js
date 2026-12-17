@@ -1,17 +1,21 @@
 // Mi Vida: álbum de pegatinas. Se ganan con misiones, minijuegos, sorpresas y en Navidad.
 import { $, el, tone, say } from './common.js';
 
-export const STICKER_GROUPS = [['animales', '🐾 Animales'], ['magia', '✨ Magia'], ['aventura', '🚀 Aventura'], ['ricos', '🍦 Cosas ricas'], ['navidad', '🎄 Navidad']];
+export const STICKER_GROUPS = [['animales', '🐾 Animales'], ['magia', '✨ Magia'], ['reino', '👑 Reino mágico'], ['aventura', '🚀 Aventura'], ['ricos', '🍦 Cosas ricas'], ['estilo', '💄 Moda y dulces'], ['navidad', '🎄 Navidad']];
 export const STICKERS = [
   ['perro', '🐶', 'Perrito', 'animales'], ['gato', '🐱', 'Gatito', 'animales'], ['conejo', '🐰', 'Conejo', 'animales'], ['panda', '🐼', 'Panda', 'animales'],
   ['leon', '🦁', 'León', 'animales'], ['koala', '🐨', 'Koala', 'animales'], ['pinguino', '🐧', 'Pingüino', 'animales'], ['zorro', '🦊', 'Zorro', 'animales'],
   ['tortuga', '🐢', 'Tortuga', 'animales'], ['pulpo', '🐙', 'Pulpo', 'animales'], ['delfin', '🐬', 'Delfín', 'animales'], ['mariposa', '🦋', 'Mariposa', 'animales'],
   ['unicornio', '🦄', 'Unicornio', 'magia'], ['dragon', '🐉', 'Dragón', 'magia'], ['hada', '🧚', 'Hada', 'magia'], ['castillo', '🏰', 'Castillo', 'magia'],
   ['corona', '👑', 'Corona', 'magia'], ['varita', '🪄', 'Varita mágica', 'magia'], ['arcoiris', '🌈', 'Arcoíris', 'magia'], ['estrella', '🌟', 'Estrella brillante', 'magia'],
+  ['princesa', '👸', 'Princesa', 'reino'], ['principe', '🤴', 'Príncipe', 'reino'], ['vestidogala', '👗', 'Vestido de gala', 'reino'], ['zapatos', '👠', 'Zapatos de baile', 'reino'],
+  ['anillo', '💍', 'Anillo brillante', 'reino'], ['cisne', '🦢', 'Cisne', 'reino'], ['espejo', '🪞', 'Espejo mágico', 'reino'], ['violin', '🎻', 'Violín del baile', 'reino'],
   ['cohete', '🚀', 'Cohete', 'aventura'], ['planeta', '🪐', 'Planeta', 'aventura'], ['robot', '🤖', 'Robot', 'aventura'], ['dino', '🦖', 'Dinosaurio', 'aventura'],
   ['coche', '🏎️', 'Coche de carreras', 'aventura'], ['volcan', '🌋', 'Volcán', 'aventura'], ['diamante', '💎', 'Diamante', 'aventura'], ['ancla', '⚓', 'Barco pirata', 'aventura'],
   ['helado', '🍦', 'Helado', 'ricos'], ['donut', '🍩', 'Donut', 'ricos'], ['pizza', '🍕', 'Pizza', 'ricos'], ['fresa', '🍓', 'Fresa', 'ricos'],
   ['tarta', '🎂', 'Tarta', 'ricos'], ['piruleta', '🍭', 'Piruleta', 'ricos'],
+  ['cupcake', '🧁', 'Cupcake', 'estilo'], ['pastel', '🍰', 'Trozo de tarta', 'estilo'], ['pintalabios', '💄', 'Pintalabios', 'estilo'], ['unas', '💅', 'Uñas pintadas', 'estilo'],
+  ['bolso', '👜', 'Bolso', 'estilo'], ['gafassol', '🕶️', 'Gafas de sol', 'estilo'], ['pamela', '👒', 'Pamela', 'estilo'], ['trofeo', '🏆', 'Trofeo de moda', 'estilo'],
   ['arbol', '🎄', 'Árbol de Navidad', 'navidad'], ['papanoel', '🎅', 'Papá Noel', 'navidad'], ['muneco', '⛄', 'Muñeco de nieve', 'navidad'], ['reno', '🦌', 'Reno', 'navidad'],
   ['regalo', '🎁', 'Regalo', 'navidad'], ['campana', '🔔', 'Campana', 'navidad'], ['copo', '❄️', 'Copo de nieve', 'navidad'], ['calcetin', '🧦', 'Calcetín', 'navidad'],
 ];

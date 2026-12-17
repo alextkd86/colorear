@@ -748,10 +748,18 @@ button {
 .life-lvl.pop { animation: lvl-pop .5s ease-out; }
 @keyframes lvl-pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @keyframes note-in { from { transform: translate(-50%, -20px); opacity: 0; } }
-.town-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; align-content: start; padding-top: 10px;
-  background: #c5e1a5 repeating-linear-gradient(0deg, transparent 0 128px, #bdbdbd 128px 142px); border-radius: 18px 18px 0 0; margin: 0 8px; }
-.town-place { display: flex; flex-direction: column; align-items: center; padding: 4px; }
+.town-map { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; margin: 0 8px calc(6px + env(safe-area-inset-bottom)); }
+.town-world { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); touch-action: none; user-select: none; -webkit-user-select: none; background: #b3e5fc; }
+.tw-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tw-hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(255,255,255,0.92); border-radius: 16px; padding: 6px 14px; font-weight: 900; pointer-events: none; white-space: nowrap; transition: opacity .6s; }
+.tw-hint.off { opacity: 0; }
+.town-chips { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; }
+.town-chips::-webkit-scrollbar { display: none; }
+.town-place { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 64px; padding: 4px 6px; border-radius: 14px; background: #fff; box-shadow: inset 0 -4px 0 var(--c, #ddd), var(--shadow); }
 .town-place:active { transform: scale(0.94); }
+.town-chips .town-emoji { font-size: 1.5rem; line-height: 1.2; }
+.town-chips .town-name { font-size: 0.68rem; margin: 0; padding: 0; background: none; white-space: nowrap; }
+.season-chip { cursor: pointer; font-weight: 900; }
 .town-roof { width: 92%; height: 28px; background: #8d6e63; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .town-wall { width: 80%; height: 62px; border-radius: 0 0 10px 10px; display: grid; place-items: center; box-shadow: var(--shadow); }
 .town-emoji { font-size: 2.3rem; }
@@ -1036,4 +1044,67 @@ button {
   .ls-body { flex-direction: row; }
   .ls-card { flex: 1; max-height: none; }
   .ls-map { flex: 1; }
+}
+
+/* Mi Vida: Reino mágico */
+.life-kingdom { position: fixed; inset: 0; z-index: 8; background: #f8bbd0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.life-kingdom[hidden] { display: none; }
+.kg-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kg-ui { position: absolute; inset: 0; pointer-events: none; }
+.kg-ui > * { pointer-events: auto; }
+.kg-top { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 10px; display: flex; gap: 8px; }
+.kg-title, .kg-coins { background: rgba(255,255,255,0.92); border-radius: 16px; padding: 6px 12px; font-weight: 900; box-shadow: var(--shadow); }
+.kg-spot { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 22px; background: rgba(255,255,255,0.95); box-shadow: 0 4px 0 rgba(123,31,162,0.35), var(--shadow); font-weight: 900; font-size: 1rem; border: 3px solid #ce93d8; animation: kg-bob 2.4s ease-in-out infinite; white-space: nowrap; }
+.kg-spot-e { font-size: 1.6rem; }
+.kg-atelier { animation-delay: 0.6s; } .kg-ride { animation-delay: 1.2s; } .kg-home { animation-delay: 1.8s; border-color: #ffcc80; }
+@keyframes kg-bob { 0%, 100% { transform: translate(-50%, -50%); } 50% { transform: translate(-50%, -62%); } }
+.kg-skip { position: absolute; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 8px 14px; border-radius: 16px; background: rgba(255,255,255,0.9); font-weight: 900; }
+.kg-back { position: absolute; left: 10px; top: calc(8px + env(safe-area-inset-top)); width: 50px; height: 50px; border-radius: 16px; background: rgba(255,255,255,0.95); box-shadow: var(--shadow); font-size: 1.6rem; }
+.kg-tip { position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(255,255,255,0.92); border-radius: 16px; padding: 6px 14px; font-weight: 900; animation: kg-fade 5s forwards; pointer-events: none; white-space: nowrap; }
+@keyframes kg-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.kg-result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff; border-radius: 26px; padding: 18px 22px; box-shadow: 0 10px 30px rgba(74,20,140,0.35); text-align: center; display: flex; flex-direction: column; gap: 8px; min-width: min(360px, 90vw); border: 4px solid #ce93d8; }
+.kg-r-title { font-size: 1.35rem; font-weight: 900; }
+.kg-r-stars { font-size: 2.4rem; letter-spacing: 6px; }
+.kg-r-line { font-weight: 800; color: var(--muted); }
+.kg-r-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.kg-mount { font-size: 1.3rem; padding: 14px 20px; }
+.kg-panel { position: absolute; right: 0; top: 0; bottom: 0; width: 50%; overflow-y: auto; background: rgba(255,255,255,0.96); padding: calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; box-shadow: -4px 0 16px rgba(0,0,0,0.12); }
+.kg-tabs { display: flex; gap: 8px; }
+.kg-tab { flex: 1; padding: 8px; border-radius: 14px; background: #f3e5f5; font-weight: 900; }
+.kg-tab.on { background: #ce93d8; color: #fff; }
+.kg-row-t { font-weight: 900; font-size: 0.9rem; color: #7b1fa2; margin-bottom: 4px; }
+.kg-opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.kg-opt { padding: 6px 10px; border-radius: 12px; background: #fafafa; box-shadow: 0 2px 0 rgba(0,0,0,0.12); font-weight: 800; font-size: 0.88rem; }
+.kg-opt.on { background: #fff59d; outline: 3px solid #ffb300; }
+.kg-sw { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(0,0,0,0.12); font-size: 1.1rem; }
+.kg-sw.on { outline: 4px solid #7b1fa2; outline-offset: 2px; }
+.kg-saved { width: 40px; height: 40px; }
+.kg-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; position: sticky; bottom: 0; background: rgba(255,255,255,0.96); padding-top: 6px; }
+@media (orientation: portrait) {
+  .kg-spot { font-size: 0.85rem; padding: 6px 10px; gap: 4px; }
+  .kg-spot-e { font-size: 1.3rem; }
+  .kg-panel { left: 0; right: 0; top: auto; width: auto; height: 55%; box-shadow: 0 -4px 16px rgba(0,0,0,0.12); border-radius: 22px 22px 0 0; }
+}
+/* Mi Vida: Taller de tartas y Salón de belleza */
+.life-studio { background: #f3e5f5; }
+.st-tabs { flex-wrap: wrap; }
+.st-tabs .kg-tab { flex: 1 1 auto; font-size: 0.85rem; padding: 7px 8px; }
+.st-hint { font-weight: 800; color: #7b1fa2; font-size: 0.9rem; }
+.st-hint.big { font-size: 1.05rem; text-align: center; padding: 8px 4px; }
+.st-bar { height: 14px; border-radius: 8px; background: #f3e5f5; overflow: hidden; box-shadow: inset 0 0 0 2px #e1bee7; }
+.st-bar span { display: block; height: 100%; background: linear-gradient(90deg, #f48fb1, #ce93d8); border-radius: 8px; transition: width 0.15s; }
+.st-dryer { touch-action: none; user-select: none; -webkit-user-select: none; font-size: 1.2rem; padding: 14px; }
+.st-show { background: linear-gradient(135deg, #ec407a, #ab47bc); }
+.st-pose { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 16px 30px; border-radius: 30px; font-size: 1.5rem; font-weight: 900; color: #4a148c; background: #fff59d; border: 4px solid #ffb300; box-shadow: 0 0 24px #fff59d, 0 6px 0 #f57f17; animation: st-glow 0.5s ease-in-out infinite alternate; }
+.st-pose[hidden] { display: none; }
+@keyframes st-glow { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.1); } }
+.st-blow { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 1.3rem; padding: 14px 24px; }
+#screen-life-town .hud-chip { white-space: nowrap; }
+@media (orientation: portrait) { #screen-life-town .town-title { display: none; } }
+@media (orientation: portrait) {
+  #screen-life-town .town-world { flex: 0 0 54%; }
+  #screen-life-town .town-chips { flex: 1; flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; align-content: flex-start; justify-content: center; }
+  #screen-life-town .town-chips .town-place { min-width: 84px; padding: 6px; }
+  #screen-life-town .town-chips .town-emoji { font-size: 1.7rem; }
+  #screen-life-town .town-chips .town-name { font-size: 0.74rem; }
 }

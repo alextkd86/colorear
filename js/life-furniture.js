@@ -1627,6 +1627,9 @@ export const houseById = (id) => HOUSES.find((h) => h.id === id) || HOUSES[0];
 export const WALKABLE = new Set(['.', ',', 'c', 'g', 'p', 'D', 'E']);
 export const PLACEABLE = new Set(['.', ',', 'c', 'g', 'p']);
 
+// la hierba del jardín cambia con la estación
+let SEASON = 'verano';
+const GRASS = { primavera: ['#a5d6a7', '#9fd09f'], verano: ['#9ccc65', '#94c45d'], otono: ['#c9c26a', '#bfb85f'], invierno: ['#f3f6fa', '#e9eff5'] };
 const FLOOR = {
   '.': ['#e3bf8f', '#e3bf8f'],
   D: ['#e3bf8f', '#e3bf8f'],
@@ -1694,8 +1697,13 @@ function floorDetail(g, T, c, x, y, house) {
     for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(X + T * hash(x, y, i), Y + T * hash(x, y, i + 5), T * 0.022, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = 'rgba(0,0,0,0.04)';
     for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(X + T * hash(x, y, i + 11), Y + T * hash(x, y, i + 17), T * 0.03, 0, Math.PI * 2); g.fill(); }
+  } else if (c === 'g' && SEASON === 'invierno') {
+    // nieve: brillos y alguna huella
+    g.fillStyle = 'rgba(144,202,249,0.35)';
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(X + T * hash(x, y, i), Y + T * hash(x, y, i + 4), T * 0.025, 0, Math.PI * 2); g.fill(); }
+    if (hash(x, y, 9) < 0.1) emoji(g, '❄️', X + T * 0.5, Y + T * 0.5, T * 0.22);
   } else if (c === 'g') {
-    g.strokeStyle = 'rgba(56,142,60,0.55)';
+    g.strokeStyle = SEASON === 'otono' ? 'rgba(141,110,40,0.55)' : 'rgba(56,142,60,0.55)';
     g.lineWidth = Math.max(0.6, T * 0.03);
     g.lineCap = 'round';
     g.beginPath();
@@ -1707,7 +1715,8 @@ function floorDetail(g, T, c, x, y, house) {
       g.moveTo(bx + T * 0.05, by); g.lineTo(bx + T * 0.08, by - T * 0.12);
     }
     g.stroke();
-    if (hash(x, y, 9) < 0.12) emoji(g, hash(x, y, 10) < 0.5 ? '🌼' : '🌸', X + T * 0.5, Y + T * 0.5, T * 0.28);
+    const fl = SEASON === 'otono' ? ['🍂', '🍁'] : SEASON === 'primavera' ? ['🌷', '🌸'] : ['🌼', '🌻'];
+    if (hash(x, y, 9) < (SEASON === 'primavera' ? 0.2 : 0.12)) emoji(g, hash(x, y, 10) < 0.5 ? fl[0] : fl[1], X + T * 0.5, Y + T * 0.5, T * 0.28);
   } else if (c === 'p') {
     g.fillStyle = '#bcaaa4';
     g.strokeStyle = 'rgba(93,64,55,0.35)';
@@ -1759,7 +1768,7 @@ function floorStatic(g, T, house, x0, y0, x1, y1) {
       const c = map[y]?.[x];
       if (!c || c === '#' || c === 'f') continue;
       if (c === 'c') g.fillStyle = (x + y) % 2 ? house.carpet : shade(house.carpet, 0.96);
-      else if (c === 'w') continue; else g.fillStyle = (FLOOR[c] || FLOOR['.'])[(x + y) % 2];
+      else if (c === 'w') continue; else if (c === 'g') g.fillStyle = GRASS[SEASON][(x + y) % 2]; else g.fillStyle = (FLOOR[c] || FLOOR['.'])[(x + y) % 2];
       g.fillRect(x * T, y * T, T + 0.5, T + 0.5);
       floorDetail(g, T, c, x, y, house);
       if (c === 'E') emoji(g, '🚪', x * T + T * 0.5, y * T + T * 0.55, T * 0.5);
@@ -1919,13 +1928,14 @@ export function drawRoom(g, T, house, W) {
   const cols = map[0].length;
   const rows = map.length;
   const dpr = W.dpr || 0;
+  SEASON = GRASS[W.season] ? W.season : 'verano';
   const stable = Math.abs(T - LAST_T) < 0.001;
   LAST_T = T;
   const top = Math.ceil((W.wallH - T + T * 0.6) * dpr) / (dpr || 1);
   const pw = Math.ceil(cols * T * dpr);
   const ph = Math.ceil((rows * T + top) * dpr);
   if (dpr && stable && pw * ph <= 6e6 && typeof document !== 'undefined') {
-    const key = `${house.id}|${T.toFixed(3)}|${dpr}|${W.wallH.toFixed(3)}`;
+    const key = `${house.id}|${T.toFixed(3)}|${dpr}|${W.wallH.toFixed(3)}|${SEASON}`;
     if (!FLOOR_CACHE || FLOOR_CACHE.key !== key) {
       const cv = FLOOR_CACHE?.cv || document.createElement('canvas');
       cv.width = pw;

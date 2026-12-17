@@ -5,6 +5,7 @@ import { xmasInfo } from './life-xmas.js';
 import { drawAvatar, seededAvatar } from './life-avatar.js';
 import { openMini } from './life-mini.js';
 import * as PL from './life-places.js';
+import * as WORLD from './life-world.js';
 
 export const FRIENDS = [
   { id: 'lola', name: 'Lola', g: 'chica' },
@@ -75,6 +76,20 @@ export const GOALS = [
   { id: 'recipe', emoji: '📖', name: 'Cocina una receta del huerto', reward: 40 },
   { id: 'recipesall', emoji: '👩‍🍳', name: 'Cocina las 8 recetas del huerto', reward: 300 },
   { id: 'story', emoji: '📜', name: 'Termina toda tu historia', reward: 500 },
+  { id: 'kingdom', emoji: '🏰', name: 'Viaja al Reino mágico', reward: 40 },
+  { id: 'ball', emoji: '💃', name: 'Baila en el baile real', reward: 50 },
+  { id: 'ball3', emoji: '🌟', name: 'Saca 3 estrellas en el baile real', reward: 120 },
+  { id: 'design', emoji: '👗', name: 'Diseña tu ropa de gala', reward: 50 },
+  { id: 'ride', emoji: '🦄', name: 'Vuela en unicornio o en dragón', reward: 50 },
+  { id: 'cakeshop', emoji: '🎂', name: 'Visita el Taller de tartas', reward: 20 },
+  { id: 'cake', emoji: '🍰', name: 'Decora una tarta', reward: 30 },
+  { id: 'cake3', emoji: '⭐', name: 'Haz una tarta de 3 estrellas', reward: 50 },
+  { id: 'salon', emoji: '💄', name: 'Visita el Salón de belleza', reward: 20 },
+  { id: 'makeover', emoji: '💇', name: 'Cámbiate el look en el salón', reward: 30 },
+  { id: 'runway', emoji: '👠', name: 'Desfila en la pasarela', reward: 40 },
+  { id: 'runway3', emoji: '👑', name: 'Saca 3 estrellas en el desfile', reward: 60 },
+  { id: 'animals5', emoji: '🐾', name: 'Saluda a 5 animales distintos en el barrio', reward: 40 },
+  { id: 'animals12', emoji: '📒', name: 'Saluda a 12 animales distintos en el barrio', reward: 100 },
   { id: 'skill3', emoji: '⭐', name: 'Sube una habilidad a nivel 3', reward: 50 },
   { id: 'money500', emoji: '🪙', name: 'Junta 500 monedas', reward: 50 },
   { id: 'alljobs', emoji: '🏅', name: 'Trabaja en los 4 trabajos', reward: 80 },
@@ -94,6 +109,9 @@ export const GOALS = [
 
 const PLACES = [
   { id: 'home', name: 'Mi casa', emoji: '🏠', color: '#ffcc80' },
+  { id: 'kingdom', name: 'Reino mágico', emoji: '🏰', color: '#f8bbd0' },
+  { id: 'beauty', name: 'Salón de belleza', emoji: '💄', color: '#e1bee7' },
+  { id: 'cakes', name: 'Taller de tartas', emoji: '🎂', color: '#ffe0b2' },
   { id: 'park', name: 'Parque', emoji: '🌳', color: '#a5d6a7' },
   { id: 'school', name: 'Colegio', emoji: '🏫', color: '#90caf9' },
   { id: 'beach', name: 'Playa', emoji: '🏖️', color: '#ffe082' },
@@ -123,7 +141,7 @@ export function todaysFriend(S, k = 0) {
 export function openTown(api) {
   A = api;
   stopPlace();
-  $('#town-back').onclick = () => A.home();
+  $('#town-back').onclick = () => { WORLD.stopWorld(); A.home(); };
   renderTown();
   show('life-town');
 }
@@ -133,46 +151,75 @@ function hud(prefix) {
   $(`#${prefix}-money`).textContent = `🪙 ${A.S.money}`;
 }
 
+function placeSub(p) {
+  const S = A.S;
+  let sub = p.job ? '💼 Trabajo' : '';
+  if (p.id === 'park') sub = `👫 Hoy está ${todaysFriend(S).name}`;
+  if (p.id === 'icecream') sub = '🍦 8 🪙';
+  if (p.id === 'pets') sub = S.pet ? `🐾 ${S.pet.name}` : 'Adopta';
+  if (p.id === 'school') sub = '🕗 De 8 a 17';
+  if (p.id === 'kingdom') sub = '✨ ¡En carroza!';
+  if (p.id === 'beauty') sub = '💇 Peinados y desfile';
+  if (p.id === 'cakes') sub = '🍓 ¡Decora y come!';
+  if (p.id === 'zoo') sub = '🎟️ 10 🪙';
+  if (p.id === 'cinema') sub = '🍿 Pelis';
+  if (p.id === 'veg') {
+    const v = PL.vegInit(S);
+    const ready = v.plots.filter((x) => x && PL.plotProgress(x, S) >= 1).length;
+    const grow = v.plots.filter((x) => x && PL.plotProgress(x, S) < 1).length;
+    sub = ready ? `🧺 ¡${ready} para recoger!` : grow ? `🌱 ${grow} creciendo` : '🌱 Planta semillas';
+  }
+  return sub;
+}
+
 function renderTown() {
   hud('town');
   const S = A.S;
+  const season = A.season();
+  const sb = $('#town-season');
+  sb.textContent = innerWidth < 500 ? `${season.emoji}${A.seasonAuto() ? '' : '🔁'}` : `${season.emoji} ${season.name}${A.seasonAuto() ? '' : ' 🔁'}`;
+  sb.title = season.name;
+  sb.onclick = () => {
+    const ns = A.nextSeason();
+    [784, 988, 1175].forEach((f, i) => tone(f, 0.1, 'triangle', i * 0.08, 0.05));
+    A.note(A.seasonAuto() ? `📅 Estación del calendario: ${ns.emoji} ${ns.name}` : `${ns.emoji} ¡Ahora es ${ns.name.toLowerCase()} en tu mundo!`);
+    renderTown();
+  };
   const map = $('#town-map');
-  map.replaceChildren(...PLACES.map((p) => {
-    let sub = p.job ? '💼 Trabajo' : '';
-    if (p.id === 'park') sub = `👫 Hoy está ${todaysFriend(S).name}`;
-    if (p.id === 'icecream') sub = '🍦 8 🪙';
-    if (p.id === 'pets') sub = S.pet ? `🐾 ${S.pet.name}` : 'Adopta';
-    if (p.id === 'school') sub = '🕗 De 8 a 17';
-    if (p.id === 'zoo') sub = '🎟️ 10 🪙';
-    if (p.id === 'cinema') sub = '🍿 Pelis';
-    if (p.id === 'veg') {
-      const v = PL.vegInit(S);
-      const ready = v.plots.filter((x) => x && PL.plotProgress(x, S) >= 1).length;
-      const grow = v.plots.filter((x) => x && PL.plotProgress(x, S) < 1).length;
-      sub = ready ? `🧺 ¡${ready} para recoger!` : grow ? `🌱 ${grow} creciendo` : '🌱 Planta semillas';
-    }
+  const places = PLACES.map((p) => ({ ...p, sub: placeSub(p) }));
+  const world = el('div', { id: 'town-world', className: 'town-world' });
+  const chips = el('div', { className: 'town-chips' }, ...places.map((p) => {
     const b = el('button', { className: 'town-place' },
-      el('span', { className: 'town-roof' }),
-      el('span', { className: 'town-wall' }, el('span', { className: 'town-emoji', textContent: p.emoji })),
-      el('span', { className: 'town-name', textContent: p.name }),
-      sub ? el('span', { className: 'town-sub', textContent: sub }) : null);
-    b.querySelector('.town-wall').style.background = p.color;
-    b.onclick = () => goPlace(p);
+      el('span', { className: 'town-emoji', textContent: p.emoji }),
+      el('span', { className: 'town-name', textContent: p.name }));
+    b.style.setProperty('--c', p.color);
+    b.onclick = () => { if (!WORLD.walkToPlace(p)) goPlace(p); };
     return b;
   }));
+  map.replaceChildren(world, chips);
+  WORLD.startWorld(world, {
+    places, S, season, weather: A.weather(), hour: A.hour,
+    friends: [todaysFriend(S), todaysFriend(S, 1)],
+    onEnter: (p) => goPlace(p),
+    onAnimal: (kind) => A.animal(kind),
+    onFriend: (f) => A.friendHi(f),
+  });
 }
 
 function goPlace(p) {
   tone(800, 0.06, 'triangle');
-  if (p.id === 'home') { A.home(); return; }
-  if (p.id === 'furniture') { A.shop('dormir'); return; }
-  if (p.id === 'clothes') { A.shop('ropa'); return; }
-  if (p.id === 'super') { A.shop('super'); return; }
-  if (p.job) { A.job(p.id); return; }
   if (p.id === 'school') {
     const h = A.hour();
     if (h < 8 || h >= 17) { A.note('🏫 El cole está cerrado. Abre de 8:00 a 17:00'); return; }
   }
+  WORLD.stopWorld();
+  if (p.id === 'home') { A.home(); return; }
+  if (p.id === 'kingdom') { A.kingdom(() => { if (!A.late()) renderTown(); }); return; }
+  if (p.id === 'beauty' || p.id === 'cakes') { A.studio(p.id === 'cakes' ? 'cake' : 'beauty', () => { if (!A.late()) renderTown(); }); return; }
+  if (p.id === 'furniture') { A.shop('dormir'); return; }
+  if (p.id === 'clothes') { A.shop('ropa'); return; }
+  if (p.id === 'super') { A.shop('super'); return; }
+  if (p.job) { A.job(p.id); return; }
   A.pass(15, {});
   if (A.late()) return;
   openPlace(p);

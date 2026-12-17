@@ -209,10 +209,11 @@
         <button class="icon-btn" id="town-back" aria-label="A casa">🏠</button>
         <h2 class="town-title">🗺️ El barrio</h2>
         <span class="bar-spacer"></span>
+        <button class="hud-chip season-chip" id="town-season" aria-label="Cambiar la estación"></button>
         <span class="hud-chip" id="town-clock"></span>
         <span class="hud-chip" id="town-money"></span>
       </header>
-      <div id="town-map" class="scroll town-map"></div>
+      <div id="town-map" class="town-map"></div>
     </section>
     <section id="screen-life-place" class="screen">
       <header class="bar">
@@ -415,5 +416,7 @@
   <script type="module" src="js/app.js" onerror="window.__offerRescue()"></script>
   <div id="life-mini" class="life-mini" hidden></div>
   <div id="life-story" class="life-story" hidden></div>
+  <div id="life-kingdom" class="life-kingdom" hidden></div>
+  <div id="life-studio" class="life-kingdom life-studio" hidden></div>
 </body>
 </html>

@@ -46,9 +46,22 @@ export const canPrint = (top) => PRINTABLE.has(top);
 export const SPECIAL_TOPS = [
   ['princesa', 'Vestido de princesa'], ['hada', 'Vestido de hada'], ['karate', 'Traje de kárate'], ['superheroe', 'Traje de superhéroe'],
   ['astronauta', 'Traje de astronauta'], ['pirata', 'Ropa de pirata'], ['dino', 'Disfraz de dinosaurio'], ['chef', 'Chaqueta de chef'],
-  ['jersey', 'Jersey de Navidad'],
+  ['jersey', 'Jersey de Navidad'], ['gala', 'Mi vestido de gala'], ['principe', 'Mi traje de príncipe'],
 ];
+// Vestido de gala y traje de príncipe: se diseñan en el Taller del Reino mágico
+export const GALA_STYLES = [['campana', 'Princesa', '🔔'], ['capas', 'Volantes', '🍰'], ['sirena', 'Sirena', '🧜'], ['corto', 'Corto de fiesta', '💃']];
+export const GALA_PATTERNS = [['nada', 'Liso', '⬜'], ['purpurina', 'Purpurina', '✨'], ['estrellas', 'Estrellas', '⭐'], ['corazones', 'Corazones', '💖'], ['flores', 'Flores', '🌸'], ['lunares', 'Lunares', '⚪']];
+export const GALA_SLEEVES = [['globo', 'Globo', '🎈'], ['tirantes', 'Tirantes', '🎀'], ['largas', 'Largas', '🧥']];
+export const GALA_COLORS = ['#f48fb1', '#f06292', '#ce93d8', '#ab47bc', '#90caf9', '#4fc3f7', '#80deea', '#a5d6a7', '#fff59d', '#ffcc80', '#ef5350', '#ffffff', '#b39ddb', '#ffd54f'];
+export const defaultGala = () => ({ style: 'campana', color: '#f48fb1', color2: '#ffd54f', pattern: 'purpurina', sleeves: 'globo' });
+export const defaultPrince = () => ({ color: '#3949ab', sash: '#ffd54f', cape: '#c62828' });
 export const SPECIAL_BOTTOMS = [['tutu', 'Tutú']];
+// salón de belleza: maquillaje y pintacaras (se quita al ducharse)
+export const SHADOW_COLORS = ['#f48fb1', '#ce93d8', '#90caf9', '#80deea', '#a5d6a7', '#ffd54f', '#ffab91', '#b39ddb'];
+export const LIP_COLORS = ['#e57373', '#f06292', '#ec407a', '#ba68c8', '#ff8a65', '#d81b60'];
+export const CHEEKS = [['nada', 'Nada', '✖️'], ['colorete', 'Colorete', '🌸'], ['brillos', 'Brillos', '✨'], ['corazon', 'Corazón', '💖'], ['estrellas', 'Estrellas', '⭐']];
+export const FACE_PAINTS = [['nada', 'Nada', '✖️'], ['mariposa', 'Mariposa', '🦋'], ['gato', 'Gatito', '🐱'], ['tigre', 'Tigre', '🐯'], ['rayo', 'Rayo', '⚡'], ['arcoiris', 'Arcoíris', '🌈'], ['flor', 'Flor', '🌼'], ['antifaz', 'Antifaz de héroe', '🦸']];
+export const PAINT_COLORS = ['#ab47bc', '#42a5f5', '#ef5350', '#66bb6a', '#ffa726', '#f06292', '#26c6da', '#212121'];
 export const SPECIAL_ACCS = [['corona', 'Corona'], ['tiara', 'Tiara'], ['orejas', 'Orejas de gato'], ['sombrero', 'Sombrero'], ['panuelo', 'Pañuelo pirata'], ['gorrochef', 'Gorro de chef'], ['casco', 'Casco espacial'], ['gorronavidad', 'Gorro de Papá Noel'], ['renos', 'Cuernos de reno']];
 
 export function defaultAvatar(gender = 'chica') {
@@ -188,10 +201,11 @@ function limb(g, pts, ws, col, line, flat) {
 const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
 // ---------------------------------------------------------------- colores y cuerpo
-const LONG_SLEEVE = new Set(['larga', 'sudadera', 'camisa', 'chaqueta', 'rebeca', 'pijama', 'superheroe', 'astronauta', 'dino', 'chef', 'pirata', 'jersey', 'karate']);
+const LONG_SLEEVE = new Set(['larga', 'sudadera', 'camisa', 'chaqueta', 'rebeca', 'pijama', 'superheroe', 'astronauta', 'dino', 'chef', 'pirata', 'jersey', 'karate', 'principe']);
+const isFull = (P) => FULL_SKIRT.has(P.top) || (P.top === 'gala' && P.gala.style !== 'corto');
 const NO_SLEEVE = new Set(['tirantes']);
 const PUFF = new Set(['blusa', 'princesa', 'vestido', 'vestidolargo']);
-const DRESS = new Set(['vestido', 'vestidolargo', 'princesa', 'hada']);
+const DRESS = new Set(['vestido', 'vestidolargo', 'princesa', 'hada', 'gala']);
 const FULL_SKIRT = new Set(['princesa', 'vestidolargo']);
 const COVER_LEGS = new Set(['pantalon', 'chandal', 'mallas']);
 
@@ -209,8 +223,11 @@ function palette(av, opt) {
   const girl = av.gender === 'chica';
   const top = pj ? 'pijama' : av.top;
   let bottom = pj ? 'pantalon' : av.bottom;
-  const topColor = pj ? (girl ? '#f8bbd0' : '#90caf9') : av.topColor;
+  const gala = !pj && top === 'gala' ? { ...defaultGala(), ...(av.gala || {}) } : null;
+  const prince = !pj && top === 'principe' ? { ...defaultPrince(), ...(av.prince || {}) } : null;
+  const topColor = pj ? (girl ? '#f8bbd0' : '#90caf9') : gala ? gala.color : prince ? prince.color : av.topColor;
   let bottomColor = pj ? topColor : av.bottomColor;
+  if (prince) { bottom = 'pantalon'; bottomColor = '#fafafa'; }
   if (top === 'karate') { bottom = 'pantalon'; bottomColor = '#fafafa'; }
   if (top === 'superheroe') { bottom = 'mallas'; bottomColor = topColor; }
   if (top === 'astronauta') { bottom = 'pantalon'; bottomColor = '#eceff1'; }
@@ -220,8 +237,8 @@ function palette(av, opt) {
   if (DRESS.has(top) && top !== 'hada') bottom = 'nada';
   const acc = pj ? 'nada' : top === 'astronauta' ? 'casco' : av.acc;
   const realTop = top === 'karate' ? '#fafafa' : top === 'chef' ? '#ffffff' : top === 'astronauta' ? '#eceff1' : topColor;
-  const shoes = pj ? '#f8bbd0' : top === 'astronauta' ? '#90a4ae' : top === 'superheroe' ? shade(topColor, 0.7) : av.shoes;
-  const shoeType = pj ? 'zapatillas' : top === 'astronauta' || top === 'superheroe' ? 'botas' : av.shoeType || (girl ? 'bailarinas' : 'zapatillas');
+  const shoes = pj ? '#f8bbd0' : top === 'astronauta' ? '#90a4ae' : top === 'superheroe' ? shade(topColor, 0.7) : prince ? '#3e2723' : av.shoes;
+  const shoeType = pj ? 'zapatillas' : top === 'astronauta' || top === 'superheroe' || prince ? 'botas' : av.shoeType || (girl ? 'bailarinas' : 'zapatillas');
   return {
     girl,
     B: BODY[girl ? 'chica' : 'chico'],
@@ -229,14 +246,17 @@ function palette(av, opt) {
     skinS: shade(av.skin, 0.9),
     skinL: shade(av.skin, 0.68),
     skinD: shade(av.skin, 0.8),
+    makeup: pj ? null : av.makeup || null,
     hair: av.hairColor,
     hairS: shade(av.hairColor, 0.74),
     hairL: shade(av.hairColor, 0.5),
     hairH: shade(av.hairColor, ['#2a1c13', '#553521'].includes(av.hairColor) ? 1.12 : 1.25),
     top,
     pj,
+    gala,
+    prince,
     topColor: realTop,
-    accentColor: topColor,
+    accentColor: gala ? gala.color2 : prince ? prince.sash : topColor,
     topL: lineOf(realTop),
     bottom,
     bottomColor,
@@ -349,8 +369,29 @@ function ear(g, P, x, flip) {
 function eye(g, P, ex, ey, s, opt) {
   const closed = opt.eyesClosed || opt.blink;
   g.lineCap = 'round';
+  // ojos de corazón (enamorado de algo) y de estrella (¡qué ilusión!)
+  if ((opt.mood === 'love' || opt.mood === 'star') && !opt.eyesClosed) {
+    const k = 1 + Math.sin((opt.faceT || 0) * 8) * 0.08;
+    if (opt.mood === 'love') {
+      g.beginPath(); g.moveTo(ex, ey + 1.5 * k);
+      g.bezierCurveTo(ex - 2.6 * k, ey - 0.1, ex - 1.2 * k, ey - 2.3 * k, ex, ey - 0.8 * k);
+      g.bezierCurveTo(ex + 1.2 * k, ey - 2.3 * k, ex + 2.6 * k, ey - 0.1, ex, ey + 1.5 * k);
+      g.fillStyle = '#ec407a'; g.fill(); g.strokeStyle = '#ad1457'; g.lineWidth = 0.25; g.stroke();
+    } else {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2; const r = (i % 2 ? 0.85 : 2.1) * k; g.lineTo(ex + Math.cos(a) * r, ey + Math.sin(a) * r); }
+      g.closePath(); g.fillStyle = '#ffca28'; g.fill(); g.strokeStyle = '#f57f17'; g.lineWidth = 0.25; g.stroke();
+    }
+    ell(g, ex - 0.6, ey - 0.7, 0.35, 0.35); g.fillStyle = '#ffffff'; g.fill();
+    return;
+  }
+  if (opt.mood === 'wink' && s > 0 && !opt.eyesClosed) {
+    g.beginPath(); g.moveTo(ex - s * 1.6, ey + 0.2); g.quadraticCurveTo(ex, ey - 1.4, ex + s * 1.7, ey + 0.3);
+    g.strokeStyle = '#3b2a22'; g.lineWidth = P.girl ? 0.75 : 0.65; g.stroke();
+    return;
+  }
   // ojos de risa (al celebrar o con cosquillas): arcos hacia arriba
-  if (opt.laugh && !opt.eyesClosed) {
+  if ((opt.laugh || opt.mood === 'laugh') && !opt.eyesClosed) {
     g.beginPath(); g.moveTo(ex - s * 1.6, ey + 0.5); g.quadraticCurveTo(ex + s * 0.1, ey - 1.7, ex + s * 1.7, ey + 0.4);
     g.strokeStyle = '#3b2a22'; g.lineWidth = P.girl ? 0.75 : 0.65; g.stroke();
     if (P.lashes) { g.beginPath(); g.moveTo(ex + s * 1.6, ey + 0.2); g.lineTo(ex + s * 2.3, ey - 0.3); g.lineWidth = 0.4; g.stroke(); }
@@ -443,6 +484,14 @@ function brows(g, P, av, opt) {
 function mouth(g, P, opt) {
   const my = -83.3;
   g.lineCap = 'round';
+  // hablando: la boca se abre y se cierra
+  if (opt.mouth === 'talk') {
+    const o = (Math.sin((opt.faceT || 0) * 15) + 1) / 2;
+    ell(g, 0, my + 0.4, 1.3 + o * 0.3, 0.35 + o * 1.1); fs(g, '#8e2f2f', null);
+    if (o > 0.4) { ell(g, 0, my + 0.9 + o * 0.4, 0.8, 0.35); g.fillStyle = '#ef8a8a'; g.fill(); }
+    return;
+  }
+  if ((opt.mood === 'love' || opt.mood === 'star' || opt.mood === 'laugh') && opt.mouth !== 'yawn') opt = { ...opt, mouth: 'open' };
   if (opt.mouth === 'yawn') {
     ell(g, 0, my + 0.2, 1.7, 2.1); fs(g, '#7a2323', null);
     ell(g, 0, my + 1.2, 1.1, 0.6); fs(g, '#ef8a8a', null);
@@ -466,14 +515,98 @@ function mouth(g, P, opt) {
     return;
   }
   // sonrisa
-  if (P.girl) { ell(g, 0, my + 0.55, 1.15, 0.5); g.fillStyle = 'rgba(229,115,115,0.55)'; g.fill(); }
+  const lips = P.makeup?.lips;
+  if (lips) {
+    g.beginPath(); g.moveTo(-2, my - 0.4); g.quadraticCurveTo(-0.7, my - 1.1, 0, my - 0.6); g.quadraticCurveTo(0.7, my - 1.1, 2, my - 0.4);
+    g.quadraticCurveTo(0, my + 1.9, -2, my - 0.4); g.closePath(); g.fillStyle = lips; g.fill();
+    ell(g, -0.5, my + 0.6, 0.5, 0.22); g.fillStyle = 'rgba(255,255,255,0.45)'; g.fill();
+  } else if (P.girl) { ell(g, 0, my + 0.55, 1.15, 0.5); g.fillStyle = 'rgba(229,115,115,0.55)'; g.fill(); }
   g.beginPath(); g.moveTo(-1.9, my - 0.35); g.quadraticCurveTo(0, my + 1.25, 1.9, my - 0.35);
-  g.strokeStyle = '#9a4040'; g.lineWidth = 0.55; g.stroke();
+  g.strokeStyle = lips ? shade(lips, 0.6) : '#9a4040'; g.lineWidth = 0.55; g.stroke();
   g.beginPath(); g.moveTo(-2.1, my - 0.25); g.lineTo(-1.8, my - 0.55); g.moveTo(2.1, my - 0.25); g.lineTo(1.8, my - 0.55);
   g.lineWidth = 0.35; g.stroke();
 }
 
+function makeupUnder(g, P) {
+  const M = P.makeup;
+  if (!M) return;
+  const pc = M.paintColor || '#ab47bc';
+  if (M.paint === 'mariposa') {
+    // alas de mariposa alrededor de los ojos
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(s * 0.6, -89.5);
+      g.bezierCurveTo(s * 2, -96.8, s * 7.6, -96.4, s * 6.4, -90.4);
+      g.bezierCurveTo(s * 7.4, -86.4, s * 3.4, -84.8, s * 0.6, -88.6);
+      g.closePath();
+      g.globalAlpha = 0.55; g.fillStyle = pc; g.fill(); g.globalAlpha = 1;
+      g.strokeStyle = shade(pc, 0.6); g.lineWidth = 0.3; g.stroke();
+      for (const [dx, dy, r] of [[4.6, -94, 0.7], [5.6, -88, 0.5], [2.6, -94.6, 0.45]]) { ell(g, s * dx, dy, r, r); g.fillStyle = 'rgba(255,255,255,0.75)'; g.fill(); }
+    }
+    g.beginPath(); g.moveTo(0, -92.8); g.lineTo(0, -88); g.strokeStyle = shade(pc, 0.5); g.lineWidth = 0.5; g.stroke();
+  }
+  if (M.paint === 'antifaz') {
+    g.beginPath();
+    g.moveTo(-6.8, -90.4); g.quadraticCurveTo(-6.6, -93.2, -3.4, -92.6); g.quadraticCurveTo(0, -92.4, 3.4, -92.6); g.quadraticCurveTo(6.6, -93.2, 6.8, -90.4);
+    g.quadraticCurveTo(6.4, -86.8, 3.2, -87.4); g.quadraticCurveTo(0.8, -87.6, 0, -88.4); g.quadraticCurveTo(-0.8, -87.6, -3.2, -87.4); g.quadraticCurveTo(-6.4, -86.8, -6.8, -90.4);
+    g.closePath(); g.fillStyle = pc; g.fill(); g.strokeStyle = shade(pc, 0.6); g.lineWidth = 0.3; g.stroke();
+    for (const s of [-1, 1]) { ell(g, s * 3.05, -89.3, 2.3, 1.5); g.fillStyle = P.skin; g.fill(); }
+  }
+  if (M.eyes) {
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(s * 1.2, -89.2); g.quadraticCurveTo(s * 3.2, -92.6, s * 5.3, -89.6); g.quadraticCurveTo(s * 3.2, -90.6, s * 1.2, -89.2);
+      g.globalAlpha = 0.7; g.fillStyle = M.eyes; g.fill(); g.globalAlpha = 1;
+    }
+  }
+}
+function makeupOver(g, P, opt) {
+  const M = P.makeup;
+  if (!M) return;
+  const pc = M.paintColor || '#ab47bc';
+  g.lineCap = 'round';
+  // mejillas
+  for (const s of [-1, 1]) {
+    const cx = s * 4.7;
+    const cy = -85.4;
+    if (M.cheeks === 'colorete') { blush(g, cx, cy, 2.4, 1.5, 0.7); }
+    if (M.cheeks === 'brillos') for (const [dx, dy, r] of [[-0.9, -0.4, 0.55], [0.8, 0.3, 0.45], [0.1, 1, 0.35], [1.2, -0.9, 0.3]]) { sparkleShape(g, cx + dx, cy + dy, r * 1.4); g.fillStyle = ['#fff59d', '#ffffff', '#f8bbd0', '#b3e5fc'][Math.round(r * 10) % 4]; g.fill(); }
+    if (M.cheeks === 'corazon' && s > 0) heartShape(g, cx + 0.3, cy - 0.2, 1.3, '#ec407a');
+    if (M.cheeks === 'estrellas') starShape(g, cx + 0.2 * s, cy, 1.1, s > 0 ? '#ffd54f' : '#ce93d8');
+  }
+  // pintacaras
+  if (M.paint === 'gato') {
+    ell(g, 0.3, -86.4, 0.9, 0.65); g.fillStyle = '#3b2a22'; g.fill();
+    g.strokeStyle = '#3b2a22'; g.lineWidth = 0.3;
+    for (const s of [-1, 1]) for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(s * 2.6, -85.4 + k * 0.6); g.lineTo(s * 6.6, -85.8 + k * 1.3); g.stroke(); }
+  }
+  if (M.paint === 'tigre') {
+    g.strokeStyle = '#ef6c00'; g.lineWidth = 0.7;
+    for (const s of [-1, 1]) {
+      for (const k of [0, 1, 2]) { g.beginPath(); g.moveTo(s * 7.2, -88 + k * 1.6); g.quadraticCurveTo(s * 5.6, -87.4 + k * 1.6, s * 4.6, -88.1 + k * 1.8); g.stroke(); }
+      g.beginPath(); g.moveTo(s * 1.4, -97.4); g.lineTo(s * 2.4, -94.8); g.stroke();
+    }
+    g.beginPath(); g.moveTo(0, -98); g.lineTo(0, -95.4); g.stroke();
+    ell(g, 0.3, -86.5, 0.7, 0.5); g.fillStyle = '#3b2a22'; g.fill();
+  }
+  if (M.paint === 'rayo') { boltPath(g); g.fillStyle = pc; g.fill(); g.strokeStyle = shade(pc, 0.6); g.lineWidth = 0.2; g.stroke(); }
+  if (M.paint === 'arcoiris') rainbowArc(g, -4.6, -84.6, 2.4);
+  if (M.paint === 'flor') {
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; ell(g, 4.9 + Math.cos(a) * 0.85, -85.6 + Math.sin(a) * 0.85, 0.62, 0.62); g.fillStyle = pc; g.fill(); }
+    ell(g, 4.9, -85.6, 0.5, 0.5); g.fillStyle = '#ffd54f'; g.fill();
+  }
+}
+function boltPath(g) {
+  g.beginPath(); g.moveTo(5.8, -91.2); g.lineTo(3.6, -86.9); g.lineTo(5, -86.9); g.lineTo(3.9, -83.8); g.lineTo(6.8, -88.1); g.lineTo(5.3, -88.1); g.lineTo(6.6, -91.2); g.closePath();
+}
+function rainbowArc(g, x, y, r) {
+  ['#ef5350', '#ffa726', '#ffee58', '#66bb6a', '#42a5f5', '#ab47bc'].forEach((c, i) => { g.beginPath(); g.arc(x, y, r - i * r * 0.133, Math.PI, 0); g.strokeStyle = c; g.lineWidth = r * 0.142; g.stroke(); });
+}
+function sparkleShape(g, x, y, r) {
+  g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.closePath();
+}
+
 function faceFront(g, P, av, opt) {
+  makeupUnder(g, P);
   for (const s of [-1, 1]) {
     const ex = s * 3.05;
     g.save(); g.translate(ex, -89); g.scale(1.08, 1.08); g.translate(-ex, 89);
@@ -487,8 +620,9 @@ function faceFront(g, P, av, opt) {
   g.beginPath(); g.moveTo(0.4, -88.4); g.quadraticCurveTo(1, -86.6, 0.1, -86); g.strokeStyle = P.skinL; g.lineWidth = 0.4; g.stroke();
   g.fillStyle = 'rgba(120,60,50,0.28)';
   for (const s of [-1, 1]) { ell(g, s * 0.6, -86.15, 0.3, 0.17); g.fill(); }
-  // mofletes
-  for (const s of [-1, 1]) blush(g, s * 4.6, -85.5, 2.2, 1.3, P.girl ? 0.42 : 0.26);
+  // mofletes (más colorados si está enamorado o le da vergüenza)
+  const shy = opt.mood === 'love' || opt.mood === 'shy';
+  for (const s of [-1, 1]) blush(g, s * 4.6, -85.5, shy ? 2.6 : 2.2, shy ? 1.6 : 1.3, shy ? 0.75 : P.girl ? 0.42 : 0.26);
   // luz en la frente y sombra bajo el labio
   ell(g, -1.6, -94.6, 2.6, 1.2); g.fillStyle = 'rgba(255,255,255,0.13)'; g.fill();
   ell(g, 0, -81.9, 1.1, 0.35); g.fillStyle = 'rgba(150,80,60,0.12)'; g.fill();
@@ -496,6 +630,7 @@ function faceFront(g, P, av, opt) {
     g.fillStyle = shade(P.skin, 0.7);
     for (const [fx, fy] of [[-4.4, -86.6], [-3.4, -86], [-5.1, -85.8], [4.4, -86.6], [3.4, -86], [5.1, -85.8], [-1.4, -87.2], [1.4, -87.2], [-2.3, -86.4], [2.3, -86.4]]) { ell(g, fx, fy, 0.22, 0.22); g.fill(); }
   }
+  makeupOver(g, P, opt);
   mouth(g, P, opt);
 }
 
@@ -539,8 +674,10 @@ function headSide(g, P, av, opt) {
   g.beginPath(); g.arc(-0.5, -88.2, 0.9, -1.2, 1.4); g.strokeStyle = P.skinD; g.lineWidth = 0.35; g.stroke();
   const ey = -89.1;
   g.lineCap = 'round';
-  if (opt.eyesClosed || opt.blink) {
-    g.beginPath(); g.moveTo(3.8, ey); g.quadraticCurveTo(5, ey + 0.8, 6.3, ey); g.strokeStyle = '#3b2a22'; g.lineWidth = 0.5; g.stroke();
+  if ((opt.mood === 'love' || opt.mood === 'star') && !opt.eyesClosed) {
+    eye(g, P, 5.3, ey, 1, { ...opt, mood: opt.mood });
+  } else if (opt.eyesClosed || opt.blink || ((opt.laugh || opt.mood === 'laugh' || opt.mood === 'wink'))) {
+    g.beginPath(); g.moveTo(3.8, ey); g.quadraticCurveTo(5, ey + (opt.eyesClosed || opt.blink ? 0.8 : -1.2), 6.3, ey); g.strokeStyle = '#3b2a22'; g.lineWidth = 0.5; g.stroke();
   } else {
     g.beginPath(); g.moveTo(3.9, ey + 0.1); g.quadraticCurveTo(5.4, ey - 1.6, 6.5, ey - 0.3); g.quadraticCurveTo(5.6, ey + 1, 3.9, ey + 0.1); g.closePath();
     fs(g, '#ffffff', null);
@@ -554,8 +691,27 @@ function headSide(g, P, av, opt) {
   g.strokeStyle = P.hairL; g.lineWidth = P.girl ? 0.55 : 0.85; g.stroke();
   blush(g, 4.4, -85.5, 2.1, 1.2, P.girl ? 0.42 : 0.26);
   if (P.freckles) { g.fillStyle = shade(P.skin, 0.7); for (const [fx, fy] of [[4, -86.6], [5.2, -86], [3.4, -85.8]]) { ell(g, fx, fy, 0.22, 0.22); g.fill(); } }
-  if (opt.mouth === 'open' || opt.mouth === 'yawn') { ell(g, 7, -83.4, 0.8, 1); fs(g, '#8e2b2b', null); }
-  else { g.beginPath(); g.moveTo(6.2, -83.6); g.quadraticCurveTo(6.9, -82.9, 7.4, -83.4); g.strokeStyle = '#9a4040'; g.lineWidth = 0.5; g.stroke(); }
+  const M = P.makeup;
+  if (M) {
+    if (M.cheeks === 'colorete') blush(g, 4.3, -85.4, 2.3, 1.4, 0.7);
+    if (M.cheeks === 'corazon') heartShape(g, 4.2, -85.6, 1.2, '#ec407a');
+    if (M.cheeks === 'estrellas') starShape(g, 4.2, -85.5, 1.1, '#ffd54f');
+    if (M.cheeks === 'brillos') { sparkleShape(g, 3.8, -85.8, 0.8); g.fillStyle = '#fff59d'; g.fill(); sparkleShape(g, 4.9, -85, 0.6); g.fillStyle = '#ffffff'; g.fill(); }
+    if (M.paint === 'gato') { g.strokeStyle = '#3b2a22'; g.lineWidth = 0.3; for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(6.2, -85.6 + k * 0.6); g.lineTo(3.2, -85.9 + k * 1.2); g.stroke(); } }
+    if (M.paint === 'tigre') { g.strokeStyle = '#ef6c00'; g.lineWidth = 0.7; for (const k of [0, 1, 2]) { g.beginPath(); g.moveTo(1.6, -88 + k * 1.6); g.quadraticCurveTo(2.8, -87.4 + k * 1.6, 3.6, -88.1 + k * 1.8); g.stroke(); } }
+    if (M.paint === 'flor') flowerShape(g, 4.2, -85.6, 1.6, M.paintColor || '#ab47bc');
+    if (M.paint === 'rayo') { g.save(); g.translate(4.3, -84.6); g.scale(0.7, 0.7); g.translate(-5.2, 87.5); boltPath(g); g.fillStyle = M.paintColor || '#ab47bc'; g.fill(); g.restore(); }
+    if (M.paint === 'arcoiris') rainbowArc(g, 4.2, -84.8, 2);
+    if (M.paint === 'antifaz') {
+      g.beginPath(); g.moveTo(2.4, -92.4); g.quadraticCurveTo(6.6, -93.2, 7.2, -90.2); g.quadraticCurveTo(6.6, -87.2, 3.2, -87.6); g.closePath();
+      g.ellipse(5.3, -89.3, 1.6, 1.3, 0, 0, Math.PI * 2);
+      g.fillStyle = M.paintColor || '#ab47bc'; g.fill('evenodd');
+    }
+    if (M.eyes) { g.beginPath(); g.moveTo(3.8, -90.2); g.quadraticCurveTo(5.4, -92.2, 6.6, -90.5); g.quadraticCurveTo(5.4, -91.1, 3.8, -90.2); g.globalAlpha = 0.7; g.fillStyle = M.eyes; g.fill(); g.globalAlpha = 1; }
+  }
+  if (opt.mouth === 'talk') { const o = (Math.sin((opt.faceT || 0) * 15) + 1) / 2; ell(g, 7, -83.3, 0.7, 0.3 + o * 0.7); fs(g, '#8e2b2b', null); }
+  else if (opt.mouth === 'open' || opt.mouth === 'yawn' || ['love', 'star', 'laugh'].includes(opt.mood)) { ell(g, 7, -83.4, 0.8, 1); fs(g, '#8e2b2b', null); }
+  else { g.beginPath(); g.moveTo(6.2, -83.6); g.quadraticCurveTo(6.9, -82.9, 7.4, -83.4); g.strokeStyle = P.makeup?.lips || '#9a4040'; g.lineWidth = P.makeup?.lips ? 0.65 : 0.5; g.stroke(); }
   if (P.top === 'dino') { dinoHood(g, P, 'side'); return; }
   sideCap(g, P, av);
 }
@@ -926,8 +1082,32 @@ function topFront(g, P, back) {
     g.beginPath(); g.moveTo(0, -63.4); g.lineTo(-2, -59.4); g.lineTo(2, -59.4); g.closePath(); fs(g, '#388e3c', null);
     ell(g, 0, -63.6, 0.7, 0.7); fs(g, '#ffd54f', null);
     neck();
+  } else if (t === 'principe') {
+    // botones dorados, banda cruzada, cinturón y hombreras
+    const gold = '#ffd54f';
+    g.fillStyle = gold;
+    for (const y of [-71, -66.4, -61.8, -57.2, -52.6]) for (const x of [-2.6, 2.6]) { ell(g, x, y, 0.55, 0.55); g.fill(); }
+    g.beginPath(); g.moveTo(-B.sh + 2.6, -74.2); g.lineTo(B.wa - 0.4, -50.6); g.lineTo(B.wa - 0.4, -47.8); g.lineTo(-B.sh + 2.6, -71); g.closePath(); fs(g, P.accentColor, shade(P.accentColor, 0.6), 0.35);
+    g.fillStyle = '#4e342e'; g.fillRect(-B.wa - 0.4, -50.2, 2 * B.wa + 0.8, 2);
+    rrect(g, -1.2, -50.6, 2.4, 2.8, 0.4); fs(g, gold, '#b28704', 0.3);
+    g.beginPath(); g.moveTo(-B.neck - 1.6, -75.5); g.quadraticCurveTo(0, -73, B.neck + 1.6, -75.5); g.strokeStyle = gold; g.lineWidth = 0.9; g.stroke();
+    for (const sd of [-1, 1]) {
+      ell(g, sd * (B.sh - 1.4), -74.4, 2.6, 1.3); fs(g, gold, '#b28704', 0.35);
+      g.strokeStyle = gold; g.lineWidth = 0.35;
+      for (let i = 0; i < 5; i++) { const fx = sd * (B.sh - 3.2 + i * 0.9); g.beginPath(); g.moveTo(fx, -73.4); g.lineTo(fx, -71.4); g.stroke(); }
+    }
   } else if (dress) {
     neck();
+    if (t === 'gala') {
+      // escote con ribete del color del adorno y brillos en el cuerpo
+      g.strokeStyle = P.accentColor; g.lineWidth = 0.8;
+      g.beginPath(); g.moveTo(-B.neck - 1.6, -75.2); g.quadraticCurveTo(0, -70.8, B.neck + 1.6, -75.2); g.stroke();
+      ell(g, 0, -71.2, 0.9, 0.9); fs(g, '#ffffff', shade(P.accentColor, 0.7), 0.3);
+      if (P.gala.pattern === 'purpurina' || P.gala.pattern === 'estrellas') {
+        g.fillStyle = 'rgba(255,255,255,0.85)';
+        for (const [x, y] of [[-4, -66], [3.6, -63], [-2, -60], [4.4, -58.6], [-5, -58]]) { ell(g, x, y, 0.35, 0.35); g.fill(); }
+      }
+    }
     if (t === 'princesa') { g.strokeStyle = '#ffd54f'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(-B.neck - 1.4, -75); g.quadraticCurveTo(0, -71.6, B.neck + 1.4, -75); g.stroke(); }
   }
 }
@@ -951,7 +1131,8 @@ function skirt(g, P, view, sit) {
   }
   let hem;
   let w;
-  const long = FULL_SKIRT.has(t) || (!dress && P.bottom === 'faldalarga');
+  if (t === 'gala') { galaSkirt(g, P, view, k, ox, waistY, waistW); return; }
+  const long = isFull(P) || (!dress && P.bottom === 'faldalarga');
   if (t === 'princesa') { hem = -2 - UP; w = 19; }
   else if (t === 'vestidolargo' || P.bottom === 'faldalarga') { hem = -10 - UP; w = 13.4; }
   else if (t === 'hada') { hem = -32; w = 14; }
@@ -987,6 +1168,114 @@ function skirt(g, P, view, sit) {
   }
   if (dress) { g.fillStyle = shade(c, 0.8); g.fillRect(ox - waistW, waistY - 0.6, 2 * waistW, 1.8); if (view !== 'side' && t === 'vestido') { ell(g, 0, waistY + 0.3, 1.2, 0.9); fs(g, shade(c, 0.7), null); } }
   if (t === 'hada') { g.beginPath(); for (let i = 0; i <= 6; i++) { const x = ox - w * k + (i * 2 * w * k) / 6; g.lineTo(x, hem + (i % 2 ? 2.6 : 0)); } g.strokeStyle = shade(c, 0.7); g.lineWidth = 0.5; g.stroke(); }
+}
+
+// Falda del vestido de gala: princesa (campana), volantes, sirena o corto; con estampado y lazo.
+function galaSkirt(g, P, view, k, ox, waistY, waistW) {
+  const G2 = P.gala;
+  const c = P.topColor;
+  const c2 = P.accentColor;
+  const L = P.topL;
+  const longHem = -2 - UP;
+  const scallop = (w, hem, n = 8, d = 1.4) => {
+    for (let i = 1; i <= n; i++) {
+      const x = ox - w * k + (i * 2 * w * k) / n;
+      g.quadraticCurveTo(x - (w * k) / n, hem + (i % 2 ? d : d * 0.4), x, hem + (i === n ? 0 : 0.2));
+    }
+  };
+  const bell = (w, hem, top = waistY, tw = waistW) => {
+    g.beginPath();
+    g.moveTo(ox - tw, top);
+    g.bezierCurveTo(ox - (tw + 3) * (view === 'side' ? 0.8 : 1), top + 9, ox - w * k * 0.95, hem - 14, ox - w * k, hem);
+    scallop(w, hem);
+    g.bezierCurveTo(ox + w * k * 0.95, hem - 14, ox + (tw + 3) * (view === 'side' ? 0.8 : 1), top + 9, ox + tw, top);
+    g.closePath();
+  };
+  let outline;
+  if (G2.style === 'sirena') {
+    outline = () => {
+      g.beginPath();
+      g.moveTo(ox - waistW, waistY);
+      g.bezierCurveTo(ox - (waistW + 2.6) * (view === 'side' ? 0.7 : 1), waistY + 8, ox - 8 * k, -30, ox - 6.4 * k, -22);
+      g.quadraticCurveTo(ox - 9 * k, -12, ox - 17 * k, longHem);
+      scallop(17, longHem, 10, 1.8);
+      g.quadraticCurveTo(ox + 9 * k, -12, ox + 6.4 * k, -22);
+      g.bezierCurveTo(ox + 8 * k, -30, ox + (waistW + 2.6) * (view === 'side' ? 0.7 : 1), waistY + 8, ox + waistW, waistY);
+      g.closePath();
+    };
+  } else if (G2.style === 'corto') outline = () => bell(15.5, -33);
+  else outline = () => bell(G2.style === 'capas' ? 18.5 : 20.5, longHem);
+  outline();
+  shaded(g, c, ox - 20 * k, ox + 20 * k, L);
+  // volantes: capas de abajo arriba
+  if (G2.style === 'capas') {
+    for (const [hy, ww, col] of [[-16, 15.6, shade(c2, 1.25)], [-30, 12.4, c]]) {
+      g.beginPath();
+      g.moveTo(ox - ww * k, hy);
+      scallop(ww, hy, 8, 1.8);
+      g.lineTo(ox + ww * k * 0.9, hy - 9);
+      g.quadraticCurveTo(ox, hy - 11, ox - ww * k * 0.9, hy - 9);
+      g.closePath();
+      shaded(g, col, ox - ww * k, ox + ww * k, L);
+    }
+  }
+  if (G2.style === 'sirena') {
+    g.strokeStyle = shade(c2, 1.1); g.lineWidth = 0.7;
+    g.beginPath(); g.moveTo(ox - 6.6 * k, -22); g.quadraticCurveTo(ox, -20, ox + 6.6 * k, -22); g.stroke();
+  }
+  // estampado (recortado a la falda)
+  g.save();
+  outline();
+  g.clip();
+  const motif = G2.pattern;
+  if (motif !== 'nada') {
+    const step = motif === 'lunares' ? 4.4 : 6;
+    let row = 0;
+    for (let y = waistY + 4; y < longHem + 2; y += step, row++) {
+      for (let x = -22 + (row % 2) * (step / 2); x <= 22; x += step) {
+        const px = ox + x * k;
+        if (motif === 'purpurina') {
+          const r = ((x * 7 + y * 13) & 3) === 0 ? 0.55 : 0.32;
+          g.fillStyle = ((x * 3 + y) & 1) ? 'rgba(255,255,255,0.9)' : shade(c2, 1.15);
+          ell(g, px, y, r, r); g.fill();
+        } else if (motif === 'lunares') { g.fillStyle = 'rgba(255,255,255,0.8)'; ell(g, px, y, 0.9, 0.9); g.fill(); }
+        else if (motif === 'estrellas') starShape(g, px, y, 1.3, c2);
+        else if (motif === 'corazones') heartShape(g, px, y, 1.2, c2);
+        else if (motif === 'flores') flowerShape(g, px, y, 1.3, c2);
+      }
+    }
+  }
+  // pliegues y brillo
+  g.strokeStyle = 'rgba(0,0,0,0.1)'; g.lineWidth = 0.45;
+  for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(ox + i * 2 * k, waistY + 2); g.quadraticCurveTo(ox + i * 3.6 * k, -30, ox + i * 5.6 * k, longHem); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,0.18)';
+  g.beginPath(); g.ellipse(ox - 6 * k, -30, 3 * k, 14, 0.15, 0, Math.PI * 2); g.fill();
+  g.restore();
+  // fajín y lazo
+  g.fillStyle = c2; g.fillRect(ox - waistW, waistY - 0.8, 2 * waistW, 2.2);
+  if (view !== 'back') {
+    const bx = ox + (view === 'side' ? -waistW * 0.4 : -waistW * 0.55);
+    for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(bx, waistY + 0.3); g.lineTo(bx + sd * 3, waistY - 1.6); g.lineTo(bx + sd * 3, waistY + 2.2); g.closePath(); fs(g, c2, shade(c2, 0.6), 0.3); }
+    g.beginPath(); g.moveTo(bx - 0.6, waistY + 1); g.lineTo(bx - 1.8, waistY + 6); g.moveTo(bx + 0.6, waistY + 1); g.lineTo(bx + 1.6, waistY + 5.6); g.strokeStyle = c2; g.lineWidth = 0.9; g.stroke();
+    ell(g, bx, waistY + 0.3, 0.9, 0.9); fs(g, shade(c2, 0.85), null);
+  }
+}
+function starShape(g, x, y, r, col) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2; const rr2 = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
+  g.closePath(); g.fillStyle = col; g.fill();
+}
+function heartShape(g, x, y, r, col) {
+  g.beginPath();
+  g.moveTo(x, y + r * 0.9);
+  g.bezierCurveTo(x - r * 1.4, y - r * 0.1, x - r * 0.6, y - r * 1.1, x, y - r * 0.35);
+  g.bezierCurveTo(x + r * 0.6, y - r * 1.1, x + r * 1.4, y - r * 0.1, x, y + r * 0.9);
+  g.fillStyle = col; g.fill();
+}
+function flowerShape(g, x, y, r, col) {
+  g.fillStyle = col;
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; ell(g, x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.45, r * 0.45); g.fill(); }
+  g.fillStyle = '#fff59d'; ell(g, x, y, r * 0.35, r * 0.35); g.fill();
 }
 
 function wings(g, view) {
@@ -1228,7 +1517,9 @@ function armDraw(g, P, pts, dark, opts = {}) {
   const t = P.top;
   const skin = dark ? P.skinS : P.skin;
   const sc = dark ? shade(P.topColor, 0.88) : P.topColor;
-  const long = LONG_SLEEVE.has(t);
+  const long = LONG_SLEEVE.has(t) || (t === 'gala' && P.gala.sleeves === 'largas');
+  const noSleeve = NO_SLEEVE.has(t) || (t === 'gala' && P.gala.sleeves === 'tirantes');
+  const puff = PUFF.has(t) || (t === 'gala' && P.gala.sleeves === 'globo');
   const [S, E, W] = pts;
   if (long) {
     limb(g, pts, [B.up + 0.75, B.fo + 0.7, B.wr + 0.8], sc, P.topL);
@@ -1238,8 +1529,8 @@ function armDraw(g, P, pts, dark, opts = {}) {
     }
   } else {
     limb(g, pts, [B.up, B.fo, B.wr], skin, P.skinL);
-    if (!NO_SLEEVE.has(t)) {
-      if (PUFF.has(t)) {
+    if (!noSleeve) {
+      if (puff) {
         ell(g, S[0] + (E[0] - S[0]) * 0.14, S[1] + (E[1] - S[1]) * 0.18, B.up + 1.4, 2.8, Math.atan2(E[1] - S[1], E[0] - S[0]) - Math.PI / 2);
         shaded(g, sc, S[0] - 3, S[0] + 3, P.topL);
       } else {
@@ -1282,7 +1573,7 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
   g.lineJoin = 'round';
   g.lineCap = 'round';
   const dress = DRESS.has(P.top);
-  const fullSkirt = FULL_SKIRT.has(P.top);
+  const fullSkirt = isFull(P);
   const hasSkirt = dress || P.bottom === 'falda' || P.bottom === 'faldalarga' || P.bottom === 'tutu';
   const capeColor = ['#ef5350', '#ff9800', '#f06292', '#b71c1c'].includes(P.accentColor) ? '#1e88e5' : '#e53935';
 
@@ -1305,7 +1596,7 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
     };
     g.save();
     g.translate(0, UP);
-    if (P.top === 'superheroe') cape(g, 'side', capeColor);
+    if (P.top === 'superheroe' || P.prince) cape(g, 'side', P.prince ? P.prince.cape : capeColor);
     if (P.top === 'hada') wings(g, 'side');
     if (P.top === 'astronauta') backpack(g, 'side');
     if (P.top === 'dino') tail(g, P, 'side');
@@ -1363,14 +1654,17 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
 
   const back = view === 'back';
   const sw = walking ? Math.sin(step) : 0;
+  // el pelo largo y la falda se balancean al andar, al bailar y un poquito al respirar
+  const sway = opt.sway ?? (walking ? Math.sin(step) * 0.075 : opt.arms === 'cheer' || opt.arms === 'open' ? Math.sin((opt.armT || 0) * 7) * 0.06 : opt.breath != null ? Math.sin(opt.breath * 1.7) * 0.022 : 0);
+  const swayAt = (py, k = 1) => { g.translate(0, py); g.transform(1, 0, -sway * k, 1, 0, 0); g.translate(0, -py); };
   if (sit) g.translate(0, UP);
   if (!back) {
     g.save();
     if (!sit) g.translate(0, UP);
-    if (P.top === 'superheroe') cape(g, 'front', capeColor);
+    if (P.top === 'superheroe' || P.prince) { g.save(); swayAt(-74, 0.8); cape(g, 'front', P.prince ? P.prince.cape : capeColor); g.restore(); }
     if (P.top === 'hada') wings(g, 'front');
     if (P.top === 'dino') tail(g, P, 'front');
-    if (P.top !== 'dino') inHead(g, () => frontBack(g, P, av));
+    if (P.top !== 'dino') { g.save(); swayAt(-95); inHead(g, () => frontBack(g, P, av)); g.restore(); }
     g.restore();
   }
   // piernas
@@ -1406,7 +1700,7 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
   }
   if (!sit) g.translate(0, UP);
   if (!sit) hips(g, P);
-  if (hasSkirt) skirt(g, P, 'front', sit && !fullSkirt);
+  if (hasSkirt) { g.save(); if (!sit) swayAt(-52, -0.9); skirt(g, P, 'front', sit && !fullSkirt); g.restore(); }
   // respirar (de pie y quieto): sube y baja un poco el cuerpo
   if (opt.breath != null && !walking && !sit) g.translate(0, -(Math.sin(opt.breath * 2.4) + 1) * 0.35);
   // cuello
@@ -1429,19 +1723,39 @@ export function drawAvatar(g, av, x, y, h, opt = {}) {
       armDraw(g, P, [S, [B.ax + 6, -79.4], [B.ax + 6.2 + w * 3, -90.4 + Math.abs(w) * 0.5]], false, { open: true, thumb: -1 });
       continue;
     }
+    if ((gest === 'talk' || gest === 'clap') && !back) continue; // van por delante del cuerpo (se pintan después)
+    if (gest === 'open') {
+      const w = Math.sin(at * 4 + (s > 0 ? 0 : 1)) * 1.2;
+      armDraw(g, P, [S, [s * (B.ax + 5.4), -69 + w * 0.3], [s * (B.ax + 10.6), -67.4 + w]], back, { open: true, thumb: -s });
+      continue;
+    }
     // brazos colgando (al andar se balancean)
     const swing = sw * (s > 0 ? 1 : -1) * 3.2;
     armDraw(g, P, [S, [s * (B.ax + 1.3), -59.6 + swing * 0.25], [s * (B.ax + 1.7) + swing * 0.45, -48.4 + swing]], back);
   }
   topFront(g, P, back);
-  if (back && P.top === 'superheroe') cape(g, 'back', capeColor);
+  if ((gest === 'talk' || gest === 'clap') && !back) {
+    for (const s of [-1, 1]) {
+      const S = [s * B.ax, -71.8];
+      if (gest === 'talk') {
+        // manos que acompañan al hablar
+        const w = Math.sin(at * (s > 0 ? 5 : 3.6) + (s > 0 ? 0 : 2));
+        const up = s > 0 ? 1 : 0.4;
+        armDraw(g, P, [S, [s * (B.ax + 1.8), -61.8], [s * (B.ax - 0.6 + w * 1.5 * up), -62.5 - up * (3.4 + w * 1.8)]], false, { open: true, thumb: -s });
+      } else {
+        const o = (Math.sin(at * 16) + 1) / 2;
+        armDraw(g, P, [S, [s * (B.ax + 2.2), -61.4], [s * (1.1 + o * 2.6), -66.6]], false, { open: true, thumb: -s });
+      }
+    }
+  }
+  if (back && (P.top === 'superheroe' || P.prince)) cape(g, 'back', P.prince ? P.prince.cape : capeColor);
   if (back && P.top === 'astronauta') backpack(g, 'back');
   if (back && P.top === 'hada') wings(g, 'back');
   if (back && P.top === 'dino') tail(g, P, 'back');
   if (back) {
     inHead(g, () => {
       headBack(g, P, av);
-      if (P.top !== 'dino') backOver(g, P, av);
+      if (P.top !== 'dino') { g.save(); swayAt(-96); backOver(g, P, av); g.restore(); }
       accessory(g, P, 'back');
     });
   } else {

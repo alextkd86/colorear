@@ -16,6 +16,9 @@ import { giftReady, openGift } from './life-gift.js';
 import * as FAM from './life-family.js';
 import * as PL from './life-places.js';
 import * as STORY from './life-story.js';
+import { openKingdom } from './life-kingdom.js';
+import { openStudio } from './life-studio.js';
+import * as WORLD from './life-world.js';
 
 const NEEDS = [
   { id: 'hunger', name: 'Comida', emoji: '🍔', decay: 6, sleep: 2, say: '¡Tengo hambre!' },
@@ -63,7 +66,7 @@ export function initLife() {
   window.addEventListener('resize', () => { if (G) resize(); });
   window.__life = () => ({ S, G });
   window.__lifeAct = (n, u) => startAction(n, !!u);
-  window.__lifeFns = { addXP, showGift, giveGift, surprise, startParty, birthday, ev, openMissions, burstConfetti, sticker, xmasSetup, openXmasCal, openXmasGifts, setXM: (d) => { XM = xmasInfo(d); updateXmasBtn(); }, XM: () => XM, tickle };
+  window.__lifeFns = { addXP, showGift, giveGift, surprise, startParty, birthday, ev, openMissions, burstConfetti, sticker, xmasSetup, openXmasCal, openXmasGifts, setXM: (d) => { XM = xmasInfo(d); updateXmasBtn(); }, XM: () => XM, tickle, moveHouse: (id) => { const h = houseById(id); if (!S.houses[id]) S.houses[id] = { items: h.items.map((it) => ({ ...it, uid: S.nextUid++ })) }; moveHouse(h, true); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden && G) save(); });
 }
 
@@ -445,6 +448,10 @@ function openGame() {
     pkg: false,
     fx: [],
     parts: [],
+    tw: [],
+    face: null,
+    twirl: null,
+    faceIdx: 0,
     out: false,
     callFriend: null,
     ch: { x: 1, y: 1, dir: 'front', faceT: 0, pose: 'stand', step: 0, path: [], queue: [], cur: null, at: null, from: null, hold: null, anim: null, bubble: null, blinkT: 2, label: '' },
@@ -651,6 +658,10 @@ function update(dt) {
   }
   if (!low || S.needs[low.id] >= 25) G.thoughtSaid = '';
   if (G.cheerT > 0) G.cheerT -= dt;
+  // al celebrar, ojos de estrella
+  if (G.cheerT > 0 && (!G.face || G.time > G.face.until)) G.face = { mood: Math.random() < 0.5 ? 'star' : 'laugh', until: G.time + Math.min(1.6, G.cheerT) };
+  // brillos mágicos al andar con ropa de princesa, hada o tiara
+  if (!G.sleeper && !ch.swim && magicLook() && Math.random() < dt * (ch.path.length ? 12 : 1.6)) twinkle(ch.x + 0.5 + (Math.random() - 0.5) * 0.7, ch.y + 0.4 - Math.random() * 1.6 * AV.ageHeight(S.av.age), 1);
   if (!ch.path.length && !ch.slide) {
     ch.faceT += dt;
     if (ch.faceT > 2.5 && !ch.facing && ch.dir !== 'front') ch.dir = 'front';
@@ -772,8 +783,8 @@ const ACTIONS = {
   },
   wash: { label: 'Lavarse las manos', emoji: '🧼', steps: () => (missing('sink') ? null : [go('sink'), act({ mins: 5, use: true, gain: { hygiene: 10 } })]) },
   water: { label: 'Beber agua', emoji: '🥛', steps: () => (missing('sink') ? null : [go('sink'), act({ mins: 3, hold: '🥛', gain: { hunger: 3 } })]) },
-  shower: { label: 'Ducharse', emoji: '🚿', steps: () => (missing('shower') ? null : [go('shower'), act({ mins: 30, use: true, gain: { hygiene: 85 }, icon: '🫧', song: true, water: true, mini: 'wash', end: () => ev('wash') })]) },
-  bath: { label: 'Darse un baño', emoji: '🛁', steps: () => (missing('tub') ? null : [go('tub'), act({ mins: 40, gain: { hygiene: 90, fun: 15 }, song: true, water: true, mini: 'wash', end: () => ev('wash') })]) },
+  shower: { label: 'Ducharse', emoji: '🚿', steps: () => (missing('shower') ? null : [go('shower'), act({ mins: 30, use: true, gain: { hygiene: 85 }, icon: '🫧', song: true, water: true, mini: 'wash', end: () => { ev('wash'); washFace(); } })]) },
+  bath: { label: 'Darse un baño', emoji: '🛁', steps: () => (missing('tub') ? null : [go('tub'), act({ mins: 40, gain: { hygiene: 90, fun: 15 }, song: true, water: true, mini: 'wash', end: () => { ev('wash'); washFace(); } })]) },
   sleep: {
     label: 'Dormir', emoji: '😴',
     steps: () => {
@@ -1279,6 +1290,8 @@ function routeTile(x, y) {
 function think() {
   const ch = G.ch;
   if (ch.cur || ch.queue.length || G.idle < 1.2 || G.idleMin < 8) return;
+  // si el niño tiene un menú abierto, no le cambiamos nada por debajo
+  if (!$('#life-menu').hidden) return;
   const h = hour();
   const n = S.needs;
   G.idle = 0;
@@ -1549,6 +1562,89 @@ function tickle() {
   addFloat('🎈 +4');
 }
 
+const FACES = [
+  ['love', '😍', ['¡Qué bonito!', '¡Me encanta!', '¡Te quiero mucho!']],
+  ['star', '🤩', ['¡Qué ilusión!', '¡Es increíble!', '¡Guau!']],
+  ['wink', '😉', ['¡Guiño, guiño!', '¡Es un secreto!', '¡Ya sabes!']],
+  ['surprised', '😮', ['¡Oh!', '¿De verdad?', '¡Halaaa!']],
+  ['shy', '☺️', ['Me da vergüenza…', 'Jiji…', 'Gracias…']],
+  ['laugh', '😆', ['¡Ja, ja, ja!', '¡Qué risa!', '¡Jo, jo!']],
+];
+function makeFace() {
+  closeMenu();
+  if (G.sleeper) { toast('😴 ¡Shhh! Está durmiendo'); return; }
+  const [mood, e, lines] = FACES[G.faceIdx % FACES.length];
+  G.faceIdx++;
+  G.face = { mood, until: G.time + 2.4 };
+  if (mood === 'love') emitParts('💖', 4);
+  if (mood === 'star') { emitParts('⭐', 3); magicBurst(12); }
+  if (mood === 'laugh') G.gest = { kind: 'clap', until: G.time + 1.6 };
+  sayLine(`${e} ${pick(lines)}`);
+  [784, 988, 1175].forEach((f, i) => tone(f, 0.08, 'triangle', i * 0.08, 0.05));
+  S.needs.fun = clamp(S.needs.fun + 1);
+}
+
+function magicLook() {
+  return ['gala', 'princesa', 'hada'].includes(S.av.top) || ['tiara', 'corona'].includes(S.av.acc);
+}
+
+// brillos mágicos: estrellitas de colores que flotan y titilan
+const TW_COLS = ['#fff59d', '#f8bbd0', '#b3e5fc', '#e1bee7', '#ffffff', '#ffe082'];
+function twinkle(x, y, n = 1, sp = 0.3) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = sp * (0.4 + Math.random() * 0.8);
+    G.tw.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.15, t: 0, life: 0.8 + Math.random() * 0.8, s: 0.07 + Math.random() * 0.08, col: TW_COLS[Math.floor(Math.random() * TW_COLS.length)], ph: Math.random() * 6 });
+  }
+}
+function magicBurst(n = 30) {
+  const ch = G.ch;
+  const hh = 1.7 * AV.ageHeight(S.av.age);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = 0.25 + Math.random() * 0.2;
+    const q = { x: ch.x + 0.5 + Math.cos(a) * r, y: ch.y + 0.2 - Math.random() * hh, vx: Math.cos(a) * (0.8 + Math.random() * 0.7), vy: -0.3 - Math.random() * 0.6, t: 0, life: 1 + Math.random() * 0.7, s: 0.08 + Math.random() * 0.09, col: TW_COLS[i % TW_COLS.length], ph: Math.random() * 6 };
+    G.tw.push(q);
+  }
+}
+function drawTwinkles() {
+  const { g, T } = G;
+  if (!G.tw.length) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (const q of G.tw) {
+    const k = q.t / q.life;
+    const a = (k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8) * (0.65 + Math.sin(G.time * 18 + q.ph) * 0.35);
+    if (a <= 0) continue;
+    const r = q.s * T * (0.7 + Math.sin(G.time * 10 + q.ph) * 0.3);
+    const x = q.x * T;
+    const y = q.y * T;
+    g.globalAlpha = a * 0.2;
+    g.fillStyle = q.col;
+    g.beginPath(); g.arc(x, y, r * 0.9, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = a;
+    g.beginPath();
+    g.moveTo(x, y - r * 1.6); g.quadraticCurveTo(x, y, x + r * 1.6, y); g.quadraticCurveTo(x, y, x, y + r * 1.6); g.quadraticCurveTo(x, y, x - r * 1.6, y); g.quadraticCurveTo(x, y, x, y - r * 1.6);
+    g.fill();
+  }
+  g.restore();
+}
+
+function twirl() {
+  closeMenu();
+  if (G.sleeper) { toast('😴 ¡Shhh! Está durmiendo'); return; }
+  const ch = G.ch;
+  if (ch.pose === 'sit' || ch.swim) { toast('🪑 Primero tiene que levantarse'); return; }
+  G.twirl = { t0: G.time, until: G.time + 1.7 };
+  G.face = { mood: 'star', until: G.time + 2.2 };
+  magicBurst(magicLook() ? 34 : 22);
+  for (let i = 0; i < 8; i++) setTimeout(() => { if (G) magicBurst(magicLook() ? 5 : 3); }, 120 + i * 170);
+  [1047, 1319, 1568, 2093, 1568, 2093].forEach((f, i) => tone(f, 0.16, 'sine', i * 0.11, 0.045));
+  sayLine(pick(magicLook() ? ['¡Soy una princesa mágica!', '¡Mira cómo brilla!', '¡Vueltas de reina!'] : ['¡Vueltas mágicas!', '¡Mira cómo brilla!', '¡Uiii!']));
+  S.needs.fun = clamp(S.needs.fun + 3);
+  addFloat('✨ +3');
+}
+
 function jump() {
   closeMenu();
   if (G.sleeper) { toast('😴 ¡Shhh! Está durmiendo'); return; }
@@ -1583,6 +1679,9 @@ function doneBurst(s) {
   let bv = 0;
   for (const [k, v] of Object.entries(s.gain || {})) if (v > bv && BURST[k]) { bv = v; best = k; }
   const e = best ? BURST[best] : '✨';
+  if (best === 'hunger' || best === 'social') G.face = { mood: 'love', until: G.time + 1.4 };
+  else if (best === 'fun') G.face = { mood: 'star', until: G.time + 1.4 };
+  twinkle(G.ch.x + 0.5, G.ch.y - 0.8, 6, 0.6);
   emitParts(e, 4);
   emitParts('✨', 3);
   tone(1318, 0.08, 'sine', 0, 0.05);
@@ -1686,6 +1785,8 @@ function openCharMenu(px, py) {
     { emoji: '🎤', label: 'Cantar', onClick: () => sing() },
     { emoji: '👋', label: 'Saludar', onClick: () => startAction('hello') },
     { emoji: '🤭', label: 'Cosquillas', onClick: () => tickle() },
+    { emoji: '✨', label: 'Girar con magia', onClick: () => twirl() },
+    { emoji: FACES[G.faceIdx % FACES.length][1], label: 'Poner caras', onClick: () => makeFace() },
     ...(has('wardrobe') ? [{ emoji: '👗', label: 'Cambiarse de ropa', onClick: () => startAction('dress', true) }] : []),
     ...(S.pet && G.pet ? [{ emoji: PETS[S.pet.kind].emoji, label: `Jugar con ${S.pet.name}`, onClick: () => startAction('petplay', true) }] : []),
     ...(S.baby ? [{ emoji: '👶', label: `Cuidar a ${S.baby.name}`, onClick: () => { closeMenu(); openBabyMenu(px, py); } }] : []),
@@ -1865,9 +1966,51 @@ function clockText() {
   return `${darkness() > 0.5 ? '🌙' : '☀️'} Día ${day()} · ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+// estación: la del calendario del juego, o la que se haya elegido con el botón del barrio
+function season() {
+  const pk = S.seasonPick && S.seasonPick !== 'auto' ? WORLD.SEASONS.find((x) => x.id === S.seasonPick) : null;
+  return pk || WORLD.seasonOf(day(), xmasInfo().on);
+}
+// si no es invierno, no nieva (sale el sol)
+function weatherNow() {
+  const w = S.today?.weather;
+  return w === 'snow' && season().id !== 'invierno' ? 'sun' : w;
+}
+function nextSeason() {
+  const order = ['auto', 'primavera', 'verano', 'otono', 'invierno'];
+  S.seasonPick = order[(order.indexOf(S.seasonPick || 'auto') + 1) % order.length];
+  S.seasonSaid = season().id;
+  save();
+  return season();
+}
+
+const ANIMAL_NAMES = { gato: 'Gato', perro: 'Perro', paloma: 'Paloma', pato: 'Pato', patito: 'Patito', mariposa: 'Mariposa', abeja: 'Abeja', conejo: 'Conejo', ardilla: 'Ardilla', erizo: 'Erizo', zorro: 'Zorro', cangrejo: 'Cangrejo', caracol: 'Caracol', jirafa: 'Jirafa', elefante: 'Elefante', mono: 'Mono', pinguino: 'Pingüino' };
+function metAnimal(kind) {
+  if (!S.animals) S.animals = {};
+  const first = !S.animals[kind];
+  S.animals[kind] = (S.animals[kind] || 0) + 1;
+  S.needs.fun = clamp(S.needs.fun + 1);
+  ev('animal');
+  const n = Object.keys(S.animals).length;
+  if (first) note(`📒 ¡Animal nuevo! ${ANIMAL_NAMES[kind] || kind} (${n} de ${WORLD.ANIMAL_KINDS.length})`);
+  if (n >= 5) goal('animals5');
+  if (n >= 12) goal('animals12');
+}
+
 function townApi() {
   return {
     S,
+    season,
+    seasonAuto: () => !S.seasonPick || S.seasonPick === 'auto',
+    nextSeason,
+    weather: weatherNow,
+    animal: metAnimal,
+    friendHi: (f) => {
+      if (!S.today) return;
+      S.today.hi = S.today.hi || {};
+      if (!S.today.hi[f.id]) { S.today.hi[f.id] = true; friendUp(f.id, 3); }
+      ev('hi');
+    },
     pass: passTime,
     goal,
     skill: addSkill,
@@ -1893,6 +2036,41 @@ function townApi() {
     sticker,
     hour,
     note,
+    kingdom: (onExit) => {
+      save();
+      openKingdom({
+        S, pass: passTime, goal, ev, sticker, save, onExit,
+        earn: (n) => { S.money += n; ev('earn', n); },
+        wear: (kind, design, jewel) => {
+          S.av.top = kind;
+          if (kind === 'gala') {
+            S.av.gala = design;
+            S.gowns = [design, ...(S.gowns || []).filter((d) => JSON.stringify(d) !== JSON.stringify(design))].slice(0, 6);
+            S.av.acc = jewel;
+          } else {
+            S.av.prince = design;
+            S.av.acc = jewel === 'corona' ? 'corona' : 'nada';
+          }
+          for (const k of [`top:${kind}`, ...(['tiara', 'corona'].includes(S.av.acc) ? [`acc:${S.av.acc}`] : [])]) if (!S.wardrobe.includes(k)) S.wardrobe.push(k);
+          save();
+        },
+      });
+    },
+    studio: (kind, onExit) => {
+      save();
+      openStudio({
+        S, pass: passTime, goal, ev, sticker, save, onExit,
+        earn: (n) => { S.money += n; ev('earn', n); },
+        setLook: (look) => {
+          S.av.hair = look.hair;
+          S.av.hairColor = look.hairColor;
+          if (look.makeup) S.av.makeup = { ...look.makeup };
+          else delete S.av.makeup;
+          save();
+        },
+        addTreat: (k) => { S.pantry[k] = (S.pantry[k] || 0) + 1; },
+      }, kind);
+    },
     family: () => {
       const d = day();
       const st = S.baby ? FAM.babyStage(S.baby) : 0;
@@ -2374,6 +2552,8 @@ function updateOneGuest(gu, dt, dmin) {
   if (gu.talkT <= 0) {
     gu.talkT = 2.5 + Math.random() * 3;
     gu.bubble = { text: pick(partyOn() ? ['🎉', '🎵', '😄', '🥳', '💃', '🕺'] : ['💬', '😄', '😂', '👍', '❤️', '🎵']), until: G.time + 1.5 };
+    const fm = { '😂': 'laugh', '❤️': 'love', '🥳': 'star', '😄': Math.random() < 0.5 ? 'wink' : 'happy' }[gu.bubble.text];
+    if (fm) gu.face = { mood: fm, until: G.time + 1.5 };
     const base = gu.f.g === 'chica' ? 600 : 430;
     for (let i = 0; i < 3; i++) tone(base + Math.random() * 200, 0.06, 'triangle', i * 0.08, 0.035);
   }
@@ -2830,6 +3010,12 @@ const MISSIONS = [
   { id: 'harvest', emoji: '🧺', text: 'Recoge verduras de tu huerto', ev: 'harvest', n: 1 },
   { id: 'recipe', emoji: '📖', text: 'Cocina una receta del huerto', ev: 'recipe', n: 1, need: 'stove' },
   { id: 'cinema', emoji: '🎬', text: 'Ve al cine', ev: 'cinema', n: 1 },
+  { id: 'ball', emoji: '💃', text: 'Baila en el Reino mágico', ev: 'ball', n: 1 },
+  { id: 'ride', emoji: '🦄', text: 'Vuela en unicornio o dragón', ev: 'ride', n: 1 },
+  { id: 'cake', emoji: '🎂', text: 'Decora una tarta en el Taller de tartas', ev: 'cake', n: 1 },
+  { id: 'makeover', emoji: '💇', text: 'Cámbiate el look en el Salón de belleza', ev: 'makeover', n: 1 },
+  { id: 'runway', emoji: '👠', text: 'Desfila en la pasarela', ev: 'runway', n: 1 },
+  { id: 'animal', emoji: '🐾', text: 'Saluda a 3 animales en el barrio', ev: 'animal', n: 3 },
 ];
 const MISSION_REWARD = 25;
 const CHEST_REWARD = 60;
@@ -2843,14 +3029,18 @@ function rollDay() {
   const picked = [];
   while (picked.length < 3 && pool.length) picked.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
   const w = rnd();
-  const winter = [11, 0, 1].includes(new Date().getMonth());
+  const sid = WORLD.seasonOf(d, xmasInfo().on).id;
   S.today = {
     day: d,
     missions: picked.map((m) => ({ id: m.id, p: 0, done: false })),
     chest: false,
     events: 0,
     lastHour: Math.floor(S.t / 60),
-    weather: xmasInfo().on ? (w < 0.1 ? 'rain' : w < 0.55 ? 'snow' : 'sun') : w < 0.2 ? 'rain' : w < (winter ? 0.38 : 0.26) ? 'snow' : 'sun',
+    weather: xmasInfo().on ? (w < 0.1 ? 'rain' : w < 0.55 ? 'snow' : 'sun')
+      : sid === 'invierno' ? (w < 0.12 ? 'rain' : w < 0.5 ? 'snow' : 'sun')
+        : sid === 'otono' ? (w < 0.32 ? 'rain' : 'sun')
+          : sid === 'primavera' ? (w < 0.22 ? 'rain' : 'sun')
+            : (w < 0.08 ? 'rain' : 'sun'),
     fireworks: rnd() < 0.33,
     bday: d % 7 === 0,
     bdayDone: false,
@@ -2926,6 +3116,13 @@ function showLvl() {
   note(l >= LVL_MAX ? `⭐ ¡Nivel ${l}! ¡Eres una estrella!` : `⭐ Nivel ${l} · te faltan ${left} estrellas para el nivel ${l + 1}.\nHaz cosas en casa, juega y trabaja para ganar más.${next}`);
 }
 
+// al ducharse o bañarse se quita el maquillaje y el pintacaras
+function washFace() {
+  if (!S.av.makeup) return;
+  delete S.av.makeup;
+  toast('🫧 Se ha quitado el maquillaje');
+}
+
 function ev(name, n = 1) {
   if (S && STORY.storyEv(S, name, n)) setTimeout(storyCheck, 300);
   if (!S?.today) return;
@@ -2961,14 +3158,14 @@ function updateMissionChip() {
   const b = $('#life-missions');
   if (!b || !S?.today) return;
   const done = S.today.missions.filter((m) => m.done).length;
-  const wx = { rain: '🌧️', snow: '❄️', sun: '☀️' }[S.today.weather];
+  const wx = { rain: '🌧️', snow: '❄️', sun: '☀️' }[weatherNow()];
   b.textContent = `🎯 ${done}/${S.today.missions.length}  ${S.today.bday ? '🎂' : wx}`;
   b.classList.toggle('all', done === S.today.missions.length);
 }
 
 function openMissions() {
   const t = S.today;
-  const wx = { rain: '🌧️ Hoy llueve', snow: '❄️ Hoy nieva', sun: '☀️ Hoy hace sol' }[t.weather];
+  const wx = { rain: '🌧️ Hoy llueve', snow: '❄️ Hoy nieva', sun: '☀️ Hoy hace sol' }[weatherNow()];
   const items = t.missions.map((m) => {
     const def = MISSIONS.find((x) => x.id === m.id);
     const prog = def.n > 1 && !m.done ? ` (${Math.min(m.p, def.n)}/${def.n})` : '';
@@ -3045,7 +3242,7 @@ function storyCheck() {
   // la primera vez se avisa de que hay historia
   if (!st.introSaid && S.tutorial && !G.tut && G.time > 6) {
     st.introSaid = true;
-    note('📜 ¡Nuevo! Tu historia tiene 10 capítulos con metas y grandes premios. Toca 📜 arriba a la derecha');
+    note(`📜 ¡Nuevo! Tu historia tiene ${STORY.CHAPTERS.length} capítulos con metas y grandes premios. Toca 📜 arriba a la derecha`);
   }
   if (STORY.chapterReady(S) && !st.notified) {
     st.notified = true;
@@ -3371,6 +3568,9 @@ function updateSurprises(dt, dmin) {
   G.fx = G.fx.filter((f) => f.t < f.life);
   for (const q of G.parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 1.2 * dt; }
   G.parts = G.parts.filter((q) => q.t < q.life);
+  for (const q of G.tw) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - dt * 1.5; q.vy = q.vy * (1 - dt * 1.5) - dt * 0.25; }
+  G.tw = G.tw.filter((q) => q.t < q.life);
+  if (G.tw.length > 260) G.tw.splice(0, G.tw.length - 260);
   checkPerfect();
   // en fiesta, si no hace nada, baila
   if (partyOn() && !G.ch.cur && !G.ch.queue.length && G.idle > 1.5 && G.guests.length) startAction('dance');
@@ -3378,8 +3578,14 @@ function updateSurprises(dt, dmin) {
 
 function dayStartExtras() {
   const t = S.today;
-  if (t.weather === 'rain') toast('🌧️ Hoy llueve. ¡Qué bien se está en casa!');
-  else if (t.weather === 'snow') toast('❄️ ¡Hoy nieva! Mira por la ventana');
+  const se = season();
+  if (S.seasonSaid !== se.id) {
+    const first = !S.seasonSaid;
+    S.seasonSaid = se.id;
+    if (!first) setTimeout(() => { if (G) note(se.hello); }, 2500);
+  }
+  if (weatherNow() === 'rain') toast('🌧️ Hoy llueve. ¡Qué bien se está en casa!');
+  else if (weatherNow() === 'snow') toast('❄️ ¡Hoy nieva! Mira por la ventana');
   xmasSetup();
   if (XM.on && doorsLeft()) setTimeout(() => { if (G) note('🎄 ¡Hay una puerta nueva en el calendario de Adviento! Toca 🎄'); }, 3800);
   if (giftsFrom()) setTimeout(() => { if (G) note(giftsFrom() === 'reyes' ? '👑 ¡Han venido los Reyes Magos! Toca 🎄' : '🎅 ¡Ha venido Papá Noel! Toca 🎄'); }, 3800);
@@ -3399,7 +3605,7 @@ function addFloatAt(text, x, y) {
 
 // tiempo (lluvia, nieve) en las zonas de fuera
 function drawWeather() {
-  const w = S.today?.weather;
+  const w = weatherNow();
   if (!w || w === 'sun') return;
   const { g, T } = G;
   const map = G.house.map;
@@ -3619,7 +3825,8 @@ function render() {
     wallH: T * 1.7,
     darkness: darkness(),
     clockMin: clockMin(),
-    weather: S.today?.weather,
+    weather: weatherNow(),
+    season: season().id,
     xmas: XM.on,
     xmasGifts: !!giftsFrom(),
     dpr,
@@ -3627,7 +3834,7 @@ function render() {
     drawBaby: drawBabyInCrib,
   };
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#c5e1a5';
+  g.fillStyle = { primavera: '#c8e6c9', verano: '#c5e1a5', otono: '#ddd59a', invierno: '#eef3f8' }[W.season] || '#c5e1a5';
   g.fillRect(0, 0, G.vw, G.vh);
   // la cámara se ajusta al píxel de la pantalla para que el suelo guardado se vea nítido
   const ox = Math.round(-G.cam.x * dpr) / dpr;
@@ -3671,6 +3878,7 @@ function render() {
     }
   }
   drawNeedHint();
+  drawTwinkles();
   drawParts();
   drawStorkFx();
   // color de la hora: amanecer rosado y atardecer naranja
@@ -3781,8 +3989,19 @@ function drawChar() {
   };
   if (G.cheerT > 0 || ch.talking || ch.cur?.eat) opt.dir = 'front';
   const s = ch.cur;
+  opt.faceT = G.time;
   if (s?.eat && Math.floor(G.time * 3) % 2) opt.mouth = 'open';
-  if (ch.talking && Math.floor(G.time * 5) % 2) opt.mouth = 'open';
+  // hablando: la boca se mueve de verdad (también mientras sale el bocadillo)
+  const talkNow = !G.sleeper && (ch.talking || (ch.bubble && G.time < ch.bubble.until - 0.9));
+  if (talkNow && !s?.eat) opt.mouth = 'talk';
+  // la cara del momento (enamorado, estrellas, guiño…)
+  if (!G.sleeper && G.face && G.time < G.face.until) {
+    opt.mood = G.face.mood;
+    if (opt.mood === 'shy') opt.look = -0.9;
+    if (opt.mood === 'laugh') opt.laugh = true;
+    if (opt.mood !== 'wink' && opt.mood !== 'shy') opt.blink = false;
+    if (ch.pose !== 'walk') opt.dir = 'front';
+  }
   if (ch.swim) {
     // en la piscina: solo se ve de los hombros para arriba
     const bob = Math.sin(G.time * 3) * T * 0.05;
@@ -3802,6 +4021,9 @@ function drawChar() {
   if (still) opt.breath = G.time;
   if (still && !s && G.idle > 3 && !ch.facing && opt.dir === 'front') opt.look = Math.max(-1, Math.min(1, Math.sin(G.time * 0.8) * 1.6)) * (Math.sin(G.time * 0.31) > -0.2 ? 1 : 0);
   if (still && !s && S.needs.energy < 35 && G.time % 9 < 1.6 && ch.pose === 'stand') { opt.arms = 'yawn'; opt.dir = 'front'; }
+  // de vez en cuando guiña un ojo (si está contento y quieto)
+  if (still && !s && opt.mood === 'happy' && opt.dir === 'front' && G.time % 13 > 12.4) opt.mood = 'wink';
+  if (talkNow && !opt.arms && !opt.hold && ch.pose === 'stand' && opt.dir === 'front') { opt.arms = 'talk'; opt.armT = G.time; }
   if (opt.hold === '👋') { opt.hold = null; opt.arms = 'wave'; opt.dir = 'front'; }
   if (G.gest && G.time < G.gest.until && !G.sleeper) {
     opt.arms = G.gest.kind;
@@ -3811,6 +4033,14 @@ function drawChar() {
   }
   if (opt.arms) opt.armT = G.time;
   if (G.cheerT > 0 && ch.pose !== 'sit') { opt.arms = 'cheer'; opt.armT = G.time; opt.hold = null; opt.mouth = 'open'; y -= Math.abs(Math.sin(G.time * 9)) * T * 0.3; }
+  // girar con magia: da vueltas con los brazos abiertos y el vestido vuela
+  if (G.twirl && G.time < G.twirl.until && ch.pose !== 'sit' && !G.sleeper) {
+    const k = G.time - G.twirl.t0;
+    opt.dir = ['front', 'right', 'back', 'left'][Math.floor(k * 7) % 4];
+    opt.arms = 'open'; opt.armT = G.time; opt.hold = null;
+    opt.sway = Math.sin(k * 14) * 0.12;
+    y -= Math.sin(Math.min(1, k / (G.twirl.until - G.twirl.t0)) * Math.PI) * T * 0.25;
+  }
   if (ch.anim === 'dance' || ch.anim === 'bounce') {
     const bounce = ch.anim === 'bounce';
     opt.pose = 'walk';
@@ -3945,10 +4175,11 @@ function drawGuest(gu) {
   if (dancing) y -= Math.abs(Math.sin(G.time * 6 + gu.x)) * T * 0.15;
   const talking = gu.bubble && G.time < gu.bubble.until;
   AV.drawAvatar(g, gu.f.av, x, y, T * 2.1, {
-    pose: gu.path.length || dancing ? 'walk' : 'stand', step: dancing ? G.time * 9 : gu.step || 0, mood: 'happy',
+    pose: gu.path.length || dancing ? 'walk' : 'stand', step: dancing ? G.time * 9 : gu.step || 0,
     dir: dancing ? ['front', 'left', 'back', 'right'][Math.floor(G.time * 2.2) % 4] : gu.path.length ? gu.dir : 'front',
-    blink: (G.time % 3.1) < 0.12, mouth: talking && Math.floor(G.time * 5) % 2 ? 'open' : undefined,
-    breath: G.time + gu.x, arms: !dancing && !gu.path.length && talking ? 'wave' : undefined, armT: G.time,
+    blink: (G.time % 3.1) < 0.12, mouth: talking ? 'talk' : undefined, faceT: G.time + gu.x,
+    mood: gu.face && G.time < gu.face.until ? gu.face.mood : 'happy',
+    breath: G.time + gu.x, arms: !dancing && !gu.path.length && talking ? (gu.bubble.until - G.time > 2 ? 'wave' : 'talk') : undefined, armT: G.time,
   });
   g.font = `800 ${T * 0.24}px system-ui, sans-serif`;
   g.textAlign = 'center';

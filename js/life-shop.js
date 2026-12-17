@@ -19,7 +19,7 @@ export const SUPER = [
 // Ropa y disfraces
 const CLOTH_PRICES = { princesa: 120, hada: 100, karate: 80, superheroe: 120, astronauta: 150, pirata: 90, dino: 110, chef: 60, tutu: 50, corona: 80, tiara: 60, orejas: 40, sombrero: 40, panuelo: 30, gorrochef: 30, casco: 70, jersey: 70, gorronavidad: 40, renos: 40 };
 export const CLOTHES = [
-  ...SPECIAL_TOPS.map(([id, name]) => ({ kind: 'top', id, name })),
+  ...SPECIAL_TOPS.filter(([id]) => id !== 'gala' && id !== 'principe').map(([id, name]) => ({ kind: 'top', id, name })), // los de gala se diseñan en el Reino mágico
   ...SPECIAL_BOTTOMS.map(([id, name]) => ({ kind: 'bottom', id, name })),
   ...SPECIAL_ACCS.map(([id, name]) => ({ kind: 'acc', id, name })),
 ].map((c) => ({ ...c, price: CLOTH_PRICES[c.id] || 50, season: XMAS_CLOTHES.has(c.id) ? 'xmas' : undefined }));

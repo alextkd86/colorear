@@ -107,6 +107,26 @@ export const CHAPTERS = [
     ],
     reward: { money: 1000, item: 'throne', sticker: 'magia', text: '1000 🪙, un trono y una pegatina' },
   },
+  {
+    emoji: '🏰', name: 'El Reino mágico',
+    story: 'Una carroza dorada te espera en el barrio. ¡En el Reino mágico hay un baile en el castillo!',
+    goals: [
+      { id: 'design', emoji: '👗', text: 'Diseña tu ropa de gala en el Taller', ev: 'design', n: 1 },
+      { id: 'ball', emoji: '💃', text: 'Baila en el baile real', ev: 'ball', n: 1 },
+      { id: 'ride', emoji: '🦄', text: 'Vuela en unicornio o en dragón', ev: 'ride', n: 1 },
+    ],
+    reward: { money: 300, item: 'bedroyal', sticker: 'reino', text: '300 🪙, una cama de princesa y una pegatina' },
+  },
+  {
+    emoji: '👠', name: '¡Estrella de la moda!',
+    story: 'En el barrio han abierto un Salón de belleza y un Taller de tartas. ¡Hoy hay un gran desfile!',
+    goals: [
+      { id: 'cake', emoji: '🎂', text: 'Decora una tarta en el Taller de tartas', ev: 'cake', n: 1 },
+      { id: 'makeover', emoji: '💇', text: 'Cámbiate el look en el Salón de belleza', ev: 'makeover', n: 1 },
+      { id: 'runway', emoji: '👠', text: 'Desfila en la pasarela', ev: 'runway', n: 1 },
+    ],
+    reward: { money: 350, cloth: { girl: 'top:princesa', boy: 'top:superheroe' }, sticker: 'estilo', text: '350 🪙, un disfraz y una pegatina' },
+  },
 ];
 
 export function storyInit(S) {
@@ -205,7 +225,7 @@ export function openStory(api) {
   inner.style.height = `${H}px`;
   inner.append(svg);
   // adornos a los lados
-  const deco = ['🌳', '🌷', '🌻', '🍄', '🌲', '🦋', '🌼', '🐞', '🌳', '🌸'];
+  const deco = ['🌳', '🌷', '🌻', '🍄', '🌲', '🦋', '🌼', '🐞', '🌳', '🌸', '🦄'];
   for (let i = 0; i < CHAPTERS.length; i++) {
     const e = el('span', { className: 'ls-deco', textContent: deco[i % deco.length] });
     e.style.left = `${pos[i][0] > 50 ? 10 : 82}%`;

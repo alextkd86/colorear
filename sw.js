@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // IMPORTANTE: al cambiar cualquier archivo, sube el número de VERSION.
-const VERSION = 'colorear-v29';
+const VERSION = 'colorear-v33';
 const DRAWINGS = [
   'luchador_punetazo',
   'batalla_punos',
@@ -74,6 +74,10 @@ const FILES = [
   'js/life-family.js',
   'js/life-places.js',
   'js/life-story.js',
+  'js/life-kingdom.js',
+  'js/life-kingdom-art.js',
+  'js/life-studio.js',
+  'js/life-world.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png',
