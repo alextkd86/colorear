@@ -5,6 +5,7 @@
 // (los mismos del juego) de pie dentro de la casa, con su sombra. La cámara gira con el dedo.
 import { THREE, sharedGL, starField, Quality, envMap } from './race-gl.js';
 import { TYPES } from './life-furniture.js';
+import { TREE_PAL, TREE_TINSEL } from './life-games.js';
 
 export const WALL_H = 2.45;
 const INNER_H = 1.15;
@@ -563,15 +564,23 @@ const FURN = {
     k.cyl(0.5, 0.2, 0.5, 0.06, 0.25, '#5d4037');
     for (let i = 0; i < 4; i++) k.cone(0.5, 0.35 + i * 0.38, 0.5, 0.5 - i * 0.1, 0.62, i % 2 ? '#2e7d32' : '#388e3c', 16);
     const bulbs = [];
-    const cols = ['#ff1744', '#ffd600', '#2979ff', '#00e676', '#ff4081'];
+    const D = ctx.deco || {};
+    const cols = TREE_PAL[D.balls] || ['#ff1744', '#ffd600', '#2979ff', '#00e676', '#ff4081'];
+    const tin = TREE_TINSEL[D.tinsel] || '#ffd54f';
+    k.torus(0.5, 0.62, 0.5, 0.36, tin, Math.PI / 2 + 0.25); k.torus(0.5, 1.05, 0.5, 0.25, tin, Math.PI / 2 - 0.25);
     for (let i = 0; i < 18; i++) {
       const lvl = i % 4; const a = i * 2.4; const y = 0.5 + lvl * 0.38 + (i % 3) * 0.08; const r = (0.46 - lvl * 0.1) * (1 - ((i % 3) * 0.08) / 0.62) * 0.85;
       const m = glowMat(cols[i % 5]);
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), m); b.position.set(0.5 + Math.cos(a) * r, y, 0.5 + Math.sin(a) * r); k.mesh(b, false);
       bulbs.push(m);
     }
-    const sm = glowMat('#ffd600'); sm.emissiveIntensity = 1.4;
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), sm); star.position.set(0.5, 1.95, 0.5); star.scale.set(1, 1.2, 0.5); k.mesh(star, false);
+    const top = D.top || 'star';
+    const sm = glowMat({ star: '#ffd600', heart: '#ff4081', snow: '#b3e5fc', crown: '#ffca28', angel: '#ffffff' }[top] || '#ffd600'); sm.emissiveIntensity = 1.2;
+    const star = new THREE.Group(); star.position.set(0.5, 1.95, 0.5); k.group.add(star);
+    if (top === 'heart') { for (const dx of [-0.06, 0.06]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), sm); b.position.set(dx, 0.03, 0); star.add(b); } const c = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.15, 12), sm); c.rotation.z = Math.PI; c.position.y = -0.07; star.add(c); }
+    else if (top === 'crown') { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.1, 16, 1, true), sm); sm.side = THREE.DoubleSide; star.add(c); for (let i = 0; i < 5; i++) { const q = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), sm); q.position.set(Math.cos(i * 1.26) * 0.12, 0.07, Math.sin(i * 1.26) * 0.12); star.add(q); } }
+    else if (top === 'angel') { const body = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 12), sm); body.position.y = -0.02; const head = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), new THREE.MeshStandardMaterial({ color: '#ffe0b2' })); head.position.y = 0.12; const hm = glowMat('#ffd600'); hm.emissiveIntensity = 1.5; const halo = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 16), hm); halo.rotation.x = Math.PI / 2; halo.position.y = 0.2; star.add(body, head, halo); }
+    else { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), sm); o.scale.set(1, 1.2, top === 'snow' ? 1 : 0.5); star.add(o); }
     ctx.bulbs = bulbs; ctx.star = star;
     const gifts = new THREE.Group();
     for (const [x, z, c] of [[0.18, 0.85, '#e53935'], [0.82, 0.8, '#1e88e5'], [0.5, 0.95, '#43a047']]) {
@@ -946,7 +955,7 @@ function buildItems(V, items, season, xmas) {
     const f = FURN[it.type];
     if (!f) continue;
     const k = new Kit();
-    const ctx = { season, xmas };
+    const ctx = { season, xmas, deco: V.deco };
     f(k, it, ctx);
     const g = k.done();
     g.position.set(it.x, 0, it.y);
@@ -990,7 +999,8 @@ export function renderLife3D(V, F) {
   // casa, muebles y paredes cortadas (se rehacen solo si algo cambia)
   const cutKey = `${F.house.id}|${F.season}|${Math.round(V.yaw / (Math.PI / 10))}`;
   if (cutKey !== V.cutKey) { V.cutKey = cutKey; buildHouse(V, F.house, F.season, Math.round(V.yaw / (Math.PI / 10)) * (Math.PI / 10)); }
-  const sig = `${F.house.id}|${F.season}|${F.xmas ? 1 : 0}|${F.items.map((i) => `${i.uid}:${i.type}:${i.x}:${i.y}:${i.color || ''}`).join(',')}`;
+  V.deco = F.treeDeco;
+  const sig = `${F.house.id}|${F.season}|${F.xmas ? 1 : 0}|${JSON.stringify(F.treeDeco || '')}|${F.items.map((i) => `${i.uid}:${i.type}:${i.x}:${i.y}:${i.color || ''}`).join(',')}`;
   if (sig !== V.sig) { V.sig = sig; buildItems(V, F.items, F.season, F.xmas); }
   const { cols, rows } = V.size;
 

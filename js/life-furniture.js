@@ -1,5 +1,6 @@
 // Mi Vida: muebles dibujados con canvas en vista 3/4 (desplazados hacia arriba según su altura).
 // Cada mueble ocupa w×h casillas. (px, py) = esquina superior izquierda de su sitio en el suelo.
+import { TREE_PAL, TREE_TOP, TREE_TINSEL } from './life-games.js';
 
 const INK = 'rgba(59,47,47,0.85)';
 
@@ -536,10 +537,10 @@ Object.assign(DRAW, {
 
 // ---------- muebles nuevos: Navidad, castillo y casa del árbol ----------
 const XCOLS = ['#ff5252', '#ffd740', '#40c4ff', '#69f0ae', '#ff80ab'];
-function bulbs(g, T, pts, W, r = 0.055) {
+function bulbs(g, T, pts, W, r = 0.055, pal = XCOLS) {
   pts.forEach(([px, py], i) => {
     const lit = (Math.floor(W.time * 2.5) + i) % 3 !== 0;
-    const c = XCOLS[i % XCOLS.length];
+    const c = pal[i % pal.length];
     if (lit) { g.fillStyle = c + '55'; g.beginPath(); g.arc(px, py, T * r * 2.2, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = lit ? c : shade(c, 0.55);
     g.beginPath(); g.arc(px, py, T * r, 0, Math.PI * 2); g.fill();
@@ -569,18 +570,22 @@ Object.assign(DRAW, {
       }
     }
     // espumillón
-    g.strokeStyle = '#ffd54f'; g.lineWidth = Math.max(1, T * 0.035);
+    const D = W.treeDeco;
+    g.strokeStyle = (D && TREE_TINSEL[D.tinsel]) || '#ffd54f'; g.lineWidth = Math.max(1, T * 0.035);
     g.beginPath(); g.moveTo(cx - T * 0.45, base - T * 0.32); g.quadraticCurveTo(cx, base - T * 0.18, cx + T * 0.4, base - T * 0.55); g.stroke();
     g.beginPath(); g.moveTo(cx - T * 0.32, base - T * 0.85); g.quadraticCurveTo(cx, base - T * 0.72, cx + T * 0.28, base - T * 1.05); g.stroke();
-    bulbs(g, T, pts, W);
-    // estrella
+    bulbs(g, T, pts, W, 0.055, (D && TREE_PAL[D.balls]) || XCOLS);
+    // estrella (o la punta elegida al decorar)
     const sy = base - T * 1.66;
     const tw = 1 + Math.sin(W.time * 4) * 0.08;
-    g.save(); g.translate(cx, sy); g.scale(tw, tw);
-    g.beginPath();
-    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5; const r = T * (i % 2 ? 0.09 : 0.21); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-    g.closePath(); paint(g, '#ffd740', T);
-    g.restore();
+    if (D && D.top && D.top !== 'star' && TREE_TOP[D.top]) emoji(g, TREE_TOP[D.top], cx, sy, T * 0.46 * tw);
+    else {
+      g.save(); g.translate(cx, sy); g.scale(tw, tw);
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5; const r = T * (i % 2 ? 0.09 : 0.21); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.closePath(); paint(g, '#ffd740', T);
+      g.restore();
+    }
     if (W.xmasGifts) {
       emoji(g, '🎁', x + T * 0.12, y + T * 0.72, T * 0.42);
       emoji(g, '🎁', x + T * 0.9, y + T * 0.78, T * 0.36);

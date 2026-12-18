@@ -20,7 +20,7 @@ import { openKingdom } from './life-kingdom.js';
 import { openStudio } from './life-studio.js';
 import * as WORLD from './life-world.js';
 import * as L3 from './life-3d.js';
-import { openTricks, TRICKS } from './life-games.js';
+import { openTricks, TRICKS, openTreeDeco, openStory, openSnowFight, STORIES } from './life-games.js';
 
 const NEEDS = [
   { id: 'hunger', name: 'Comida', emoji: '🍔', decay: 6, sleep: 2, say: '¡Tengo hambre!' },
@@ -705,6 +705,73 @@ function searchTap(it) {
   return true;
 }
 
+// ---------- árbol, cuentos y bolas de nieve ----------
+const snowy = () => season().id === 'invierno' || XM.on;
+function overlayOpen() { closeMenu(); cancelAll(); G.mini = true; }
+function overlayClose() { if (G) { G.mini = false; G.last = performance.now(); } }
+function openTreeDecoNow() {
+  if (!G) return;
+  overlayOpen();
+  openTreeDeco({
+    deco: S.xmas?.deco,
+    onSave: (d) => {
+      if (S.xmas) S.xmas.deco = d;
+      jingle();
+      G.cheerT = 1.6;
+      magicBurst(20);
+      note('🎄 ¡Qué árbol más bonito! +15 🪙');
+      earn(15);
+      goal('treedeco');
+      ev('xmas');
+      save();
+    },
+    close: overlayClose,
+  });
+}
+function openStoryNow() {
+  if (!G) return;
+  overlayOpen();
+  S.storiesRead ||= [];
+  openStory({
+    read: S.storiesRead,
+    onEnd: (id) => {
+      if (!S.storiesRead.includes(id)) S.storiesRead.push(id);
+      S.needs.fun = clamp(S.needs.fun + 10);
+      addXP(3);
+      ev('story');
+      if (S.storiesRead.length >= 3) goal('stories3');
+      if (S.storiesRead.length >= STORIES.length) goal('storiesall');
+      setTimeout(() => { if (G) { G.mini = false; startAction(hour() >= 19 || hour() < 7 ? 'sleep' : 'nap', true); } }, 50);
+      save();
+    },
+    close: overlayClose,
+  });
+}
+function startSnow(gu) {
+  if (!G) return;
+  if (G.sleeper) { toast('😴 Primero hay que despertarse'); return; }
+  overlayOpen();
+  openSnowFight({
+    winter: snowy(),
+    small: AV.ageHeight(S.av.age) < 0.95 || S.easy,
+    friend: gu ? gu.f.name : null,
+    onEnd: (score, stars) => {
+      const coins = stars * 5 + Math.floor(score / 2);
+      earn(coins);
+      addXP(stars * 3);
+      S.needs.fun = clamp(S.needs.fun + 20);
+      if (gu && G.guests.includes(gu)) friendUp(gu.f.id, 6);
+      G.cheerT = 1.4;
+      note(`${snowy() ? '⛄' : '💦'} ¡${score} ${score === 1 ? 'acierto' : 'aciertos'}! ${'⭐'.repeat(stars)} +${coins} 🪙`);
+      ev('snow');
+      goal('snowfight');
+      if (stars === 3) goal('snowfight3');
+      save();
+    },
+    close: overlayClose,
+  });
+}
+
 // ---------- trucos de la mascota ----------
 function teachTricks(e) {
   if (!e) return;
@@ -845,7 +912,7 @@ function render3D(dt) {
   if (G.pkg) { const [ex, ey] = exitOf(G.house); paint3D('pkg', 1.4, 1.5, ex + 0.5, ey + 0.9, drawPackage, { x: ex + 0.5, z: ey + 0.6 }); }
   ch.dir = keepDir;
   L3.renderLife3D(V, {
-    dt, house: G.house, items: G.items, season: season().id, xmas: XM.on, xmasGifts: !!giftsFrom(), hour: hour(), darkness: darkness(),
+    dt, house: G.house, items: G.items, season: season().id, xmas: XM.on, xmasGifts: !!giftsFrom(), treeDeco: S.xmas?.deco || null, hour: hour(), darkness: darkness(),
     weather: G.decor ? null : weatherNow(), lights: S.lights, tvId: G.tvId, useId: G.useId, plate: S.plate, zoom: G.zoom,
     focus: { x: ch.x + 0.5, z: ch.y + 0.55 },
   });
@@ -1232,6 +1299,8 @@ const ACTIONS = {
   },
   xmaslook: { label: 'Mirar las luces', emoji: '✨', steps: () => [go('xmastree'), act({ mins: 10, gain: { fun: 12 }, icon: '✨', end: () => { jingle(); ev('xmas'); } })] },
   advent: { label: 'Calendario de Adviento', emoji: '📅', steps: () => { setTimeout(openXmasCal, 0); return null; } },
+  treedeco: { label: 'Decorar el árbol', emoji: '🎨', steps: () => { setTimeout(openTreeDecoNow, 0); return null; } },
+  story: { label: 'Cuento y a dormir', emoji: '📖', steps: () => { setTimeout(openStoryNow, 0); return null; } },
   xmasopen: { label: '¡Abrir los regalos!', emoji: '🎁', steps: () => { setTimeout(openXmasGifts, 0); return null; } },
   snowplay: { label: 'Jugar con la nieve', emoji: '❄️', steps: () => [go('snowman'), act({ mins: 15, anim: 'bounce', gain: { fun: 22, energy: -2 }, icon: '❄️' })] },
   warm: { label: 'Calentarse en la chimenea', emoji: '🔥', steps: () => [go('fireplace'), act({ mins: 20, gain: { energy: 10, fun: 8 }, icon: '😊' })] },
@@ -1937,6 +2006,7 @@ function openItemMenu(it, px, py) {
   let title = `${t.emoji} ${t.name}`;
   let acts = [...t.acts];
   if (GROUPS.bed.includes(it.type) && G.sleeper && G.hideId === it.uid) acts = ['wake'];
+  else if (GROUPS.bed.includes(it.type)) acts = [...acts, 'story'];
   if (it.type === 'fridge') {
     title += ` · 🥕 ${S.food}`;
     for (const k of Object.keys(TREATS)) if ((S.pantry[k] || 0) > 0) acts.push(`treat_${k}`);
@@ -1944,7 +2014,7 @@ function openItemMenu(it, px, py) {
   if (it.type === 'dining') acts = S.plate && S.plate.id === it.uid ? ['eat'] : ['cook', 'recipes', 'snack'];
   if (it.type === 'stove' || it.type === 'fridge') acts = [...acts.filter((x) => x !== 'recipes'), 'recipes'];
   if (GROUPS.lamp.includes(it.type)) title = `💡 Luz ${S.lights ? 'encendida' : 'apagada'}`;
-  if (it.type === 'xmastree' && XM.on) acts = [...(giftsFrom() ? ['xmasopen'] : []), 'advent', ...acts];
+  if (it.type === 'xmastree' && XM.on) acts = [...(giftsFrom() ? ['xmasopen'] : []), 'advent', 'treedeco', ...acts];
   if (it.type === 'crib' && S.baby && babyInCrib()) { openBabyMenu(px, py); return; }
   if (!acts.length) { toast(`${t.emoji} ¡Qué ${t.name.toLowerCase()} más bonito!`); return; }
   openMenu(title, acts.map((id) => {
@@ -2193,6 +2263,7 @@ function openCharMenu(px, py) {
     ...(S.pet && G.pet ? [{ emoji: PETS[S.pet.kind].emoji, label: `Jugar con ${S.pet.name}`, onClick: () => startAction('petplay', true) }] : []),
     ...(S.baby ? [{ emoji: '👶', label: `Cuidar a ${S.baby.name}`, onClick: () => { closeMenu(); openBabyMenu(px, py); } }] : []),
     ...(huntLeft() ? [{ emoji: '🔎', label: `Buscar tesoros (${huntLeft()})`, onClick: () => startHunt() }] : []),
+    { emoji: snowy() ? '⛄' : '💦', label: snowy() ? 'Guerra de bolas de nieve' : 'Guerra de globos de agua', onClick: () => startSnow(null) },
     ...(G.pet && !G.out && !G.search ? [{ emoji: '🙈', label: `Escondite con ${G.pet.sp.name}`, onClick: () => startSeek('pet', G.pet) }] : []),
     { emoji: '🤔', label: '¿Qué necesitas?', onClick: () => { closeMenu(); sayLine(S.needs[low.id] < 60 ? low.say : m > 70 ? '¡Estoy feliz!' : '¡Estoy bien!'); } },
   ], px, py);
@@ -2989,6 +3060,7 @@ function openGuestMenu(gu, px, py) {
     menuItem('chat'),
     { emoji: '💃', label: 'Bailar juntos', onClick: () => startAction('dance') },
     ...(!G.search ? [{ emoji: '🙈', label: 'Jugar al escondite', onClick: () => startSeek('friend', gu) }] : []),
+    { emoji: snowy() ? '⛄' : '💦', label: snowy() ? 'Bolas de nieve' : 'Globos de agua', onClick: () => startSnow(gu) },
     { emoji: '👋', label: 'Despedirse', onClick: () => { closeMenu(); leaveGuest(gu); } },
   ], px, py);
 }
@@ -3415,6 +3487,8 @@ const MISSIONS = [
   { id: 'hideseek', emoji: '🙈', text: 'Juega al escondite en casa', ev: 'hideseek', n: 1 },
   { id: 'treasure', emoji: '🔎', text: 'Encuentra 3 tesoros escondidos', ev: 'treasure', n: 3 },
   { id: 'trick', emoji: '🎪', text: 'Enseña trucos a tu mascota', ev: 'trick', n: 1, pet: true },
+  { id: 'story', emoji: '📖', text: 'Escucha un cuento en la cama', ev: 'story', n: 1, need: 'bed' },
+  { id: 'snow', emoji: '⛄', text: 'Juega a la guerra de bolas', ev: 'snow', n: 1 },
   { id: 'read', emoji: '📖', text: 'Lee un libro', ev: 'read', n: 1, need: 'shelf' },
   { id: 'dance', emoji: '💃', text: 'Baila 2 veces', ev: 'dance', n: 2 },
   { id: 'pet', emoji: '🐾', text: 'Juega con tu mascota', ev: 'pet', n: 1, pet: true },
@@ -4292,6 +4366,7 @@ function render() {
     season: season().id,
     xmas: XM.on,
     xmasGifts: !!giftsFrom(),
+    treeDeco: S.xmas?.deco || null,
     dpr,
     babyCrib: babyInCrib() ? babyCrib().uid : null,
     drawBaby: drawBabyInCrib,
