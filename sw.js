@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // IMPORTANTE: al cambiar cualquier archivo, sube el número de VERSION.
-const VERSION = 'colorear-v39';
+const VERSION = 'colorear-v40';
 const DRAWINGS = [
   'luchador_punetazo',
   'batalla_punos',
@@ -64,6 +64,20 @@ const FILES = [
   'js/racer-gl.js',
   'js/moto-gl.js',
   'js/vendor/three.module.min.js',
+  'js/vendor/pp/CopyShader.js',
+  'js/vendor/pp/EffectComposer.js',
+  'js/vendor/pp/GTAOPass.js',
+  'js/vendor/pp/GTAOShader.js',
+  'js/vendor/pp/LuminosityHighPassShader.js',
+  'js/vendor/pp/MaskPass.js',
+  'js/vendor/pp/OutputPass.js',
+  'js/vendor/pp/OutputShader.js',
+  'js/vendor/pp/Pass.js',
+  'js/vendor/pp/PoissonDenoiseShader.js',
+  'js/vendor/pp/RenderPass.js',
+  'js/vendor/pp/ShaderPass.js',
+  'js/vendor/pp/SimplexNoise.js',
+  'js/vendor/pp/UnrealBloomPass.js',
   'js/life.js',
   'js/life-avatar.js',
   'js/life-furniture.js',
