@@ -8,7 +8,7 @@ import * as AV from './life-avatar.js';
 import { TYPES, houseById, drawHouse, worldSize } from './life-furniture.js';
 import { buildWalk, canPlace, exitOf, sides, N4 } from './life-layout.js';
 import { openShop, refreshShop, thumb, wearing } from './life-shop.js';
-import { xmasInfo, openAdvent, closeAdvent, ADVENT, SANTA, REYES } from './life-xmas.js';
+import { xmasInfo, openAdvent, closeAdvent, ADVENT, SANTA, REYES, WISHES, openLetter } from './life-xmas.js';
 import { pickSticker, addSticker, stickerPopup, stickerCount, STICKERS } from './life-stickers.js';
 import { openTown, openDiary, stopPlace, FRIENDS, friendById, friendWord, hearts, PETS, SKILLS, GOALS, skillLevel } from './life-town.js';
 import { JOBS, startJob, stopJob, levelFromShifts } from './life-jobs.js';
@@ -19,6 +19,7 @@ import * as STORY from './life-story.js';
 import { openKingdom } from './life-kingdom.js';
 import { openStudio } from './life-studio.js';
 import * as WORLD from './life-world.js';
+import * as L3 from './life-3d.js';
 
 const NEEDS = [
   { id: 'hunger', name: 'Comida', emoji: '🍔', decay: 6, sleep: 2, say: '¡Tengo hambre!' },
@@ -465,6 +466,7 @@ function openGame() {
   G.canvas.onpointerup = onUp;
   G.canvas.onpointercancel = (e) => { G.ptr = null; G.pointers.delete(e.pointerId); G.pinch = null; if (G.decor) G.decor.drag = null; };
   $('#life-zoom').onclick = (e) => { e.stopPropagation(); toggleZoom(); };
+  $('#life-3d').onclick = (e) => { e.stopPropagation(); toggle3D(); };
   $('#life-lvl').onclick = (e) => { e.stopPropagation(); showLvl(); };
   $('#life-story-btn').onclick = (e) => { e.stopPropagation(); showStory(); };
   buildPanel();
@@ -475,6 +477,9 @@ function openGame() {
   resize();
   centerCam(true);
   xmasSetup();
+  if (S.view3d) set3D(true, true);
+  update3DBtn();
+  if (S.tutorial && !S.goals.view3d && !S.tip3d) { S.tip3d = true; setTimeout(() => { if (G && !G.v3) toast('✨ ¡Novedad! Toca 🧊 3D para ver tu casa en 3D'); }, 4000); }
   G.raf = requestAnimationFrame(frame);
   say(`¡Hola! Soy ${S.av.name}`);
   G.gest = { kind: 'wave', until: 1.6 };
@@ -515,6 +520,7 @@ function stopGame() {
   $('#life-toast').hidden = true;
   if (!G) return;
   cancelAnimationFrame(G.raf);
+  if (G.v3) { L3.disposeLife3D(G.v3); G.v3 = null; }
   save();
   G = null;
 }
@@ -544,7 +550,170 @@ function resize() {
   G.canvas.style.height = `${maxH}px`;
   $('#life-stage').style.width = `${maxW}px`;
   $('#life-stage').style.height = `${maxH}px`;
+  if (G.v3) L3.resizeLife3D(G.v3, maxW, maxH);
   setZoom(G.zoom, true);
+}
+
+// ---------- la casa en 3D ----------
+function update3DBtn() {
+  const b = $('#life-3d');
+  if (b) { b.textContent = G?.v3 ? '🖼️ 2D' : '🧊 3D'; b.hidden = !!G?.decor; b.classList.toggle('glow', !S.goals?.view3d); }
+}
+function set3D(on, quiet) {
+  if (on && !G.v3) {
+    const V = L3.createLife3D();
+    if (!V) { if (!quiet) toast('😕 Este aparato no puede ver la casa en 3D'); S.view3d = false; update3DBtn(); return; }
+    G.v3 = V;
+    V.gl.canvas.className = 'life-gl';
+    $('#life-stage').insertBefore(V.gl.canvas, G.canvas);
+    G.canvas.classList.add('over3d');
+    L3.resizeLife3D(V, G.vw, G.vh);
+    if (!quiet) { toast('🧊 ¡Casa en 3D! Arrastra para girarla'); tone(660, 0.08, 'triangle'); tone(990, 0.12, 'triangle', 0.08); }
+  } else if (!on && G.v3) {
+    L3.disposeLife3D(G.v3);
+    G.v3 = null;
+    G.canvas.classList.remove('over3d');
+    if (!quiet) tone(520, 0.08, 'triangle');
+  }
+  if (!quiet) S.view3d = on;
+  update3DBtn();
+}
+function toggle3D() { closeMenu(); set3D(!G.v3); if (G.v3) goal('view3d'); save(); }
+
+// Pinta una figura (personaje, mascota, invitado...) para ponerla de pie en la casa 3D.
+const TS3 = 84;
+function paint3D(key, wT, hT, ax, ay, fn, o) {
+  const sp = L3.sprite(G.v3, key, Math.round(wT * TS3), Math.round(hT * TS3));
+  const c = sp.ctx;
+  const sg = G.g; const sT = G.T;
+  G.g = c; G.T = TS3; G.in3D = true;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, sp.canvas.width, sp.canvas.height);
+  c.setTransform(1, 0, 0, 1, sp.canvas.width / 2 - ax * TS3, sp.canvas.height - TS3 * 0.2 - ay * TS3);
+  try { fn(c); } catch (err) { console.warn(err); } finally { G.g = sg; G.T = sT; G.in3D = false; }
+  sp.used = true;
+  sp.w = wT * L3.K3;
+  sp.h = hT * L3.K3;
+  sp.x = o.x; sp.z = o.z; sp.y = -0.2 * L3.K3 + (o.y || 0);
+  sp.flat = !!o.flat; sp.push = o.push; sp.noPick = !!o.noPick;
+  return sp;
+}
+
+const DIRS = ['front', 'right', 'back', 'left'];
+function turnDir(d, yaw) {
+  const a = DIRS.indexOf(d);
+  if (a < 0) return d;
+  const q = Math.round(-yaw / (Math.PI / 2));
+  return DIRS[(((a + q) % 4) + 4) % 4];
+}
+function render3D(dt) {
+  const V = G.v3;
+  const ch = G.ch;
+  // si otro juego se llevó el lienzo 3D, lo volvemos a poner aquí
+  if (V.gl.canvas.parentNode !== $('#life-stage')) { $('#life-stage').insertBefore(V.gl.canvas, G.canvas); L3.resizeLife3D(V, G.vw, G.vh); V.q.apply(); }
+  // si nadie toca en un rato, la cámara da un paseo suave alrededor de la casa
+  if (G.time - (G.touchT ?? 0) > 30 && $('#life-menu').hidden) {
+    V.autoA = (V.autoA ?? Math.asin(Math.max(-1, Math.min(1, V.yaw / 0.9)))) + dt * 0.07;
+    V.yaw = Math.sin(V.autoA) * 0.9;
+  } else V.autoA = null;
+  const keepDir = ch.dir;
+  ch.dir = turnDir(ch.dir || 'front', V.yaw);
+  // figuras
+  if (!G.hideId && !G.out) {
+    const sit = ch.pose === 'sit';
+    paint3D('me', 2.6, 3.5, ch.x + 0.5, ch.y + 0.7, drawChar, { x: ch.x + 0.5, z: ch.y + 0.55, y: sit ? 0.04 : ch.swim ? -0.35 : 0, push: sit ? 0.34 : 0.3 });
+  }
+  const hid = G.hideId != null && V.items.get(G.hideId);
+  if (hid && hid.ctx.head) {
+    const sp = L3.sprite(V, 'head', 110, 110);
+    sp.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    sp.ctx.clearRect(0, 0, 110, 110);
+    try { AV.drawHead(sp.ctx, S.av, 55, 58, 34, { eyesClosed: G.sleeper }); } catch (_) { /* nada */ }
+    const [hx, hy, hz] = hid.ctx.head;
+    Object.assign(sp, { used: true, w: 0.62, h: 0.62, x: hid.it.x + hx, y: hy + (hid.ctx.headUp ? 0 : 0.05), z: hid.it.y + hz, flat: !hid.ctx.headUp, push: hid.ctx.headUp ? 0.05 : 0 });
+  }
+  G.guests.forEach((gu, i) => paint3D(`guest:${i}`, 2.6, 3.5, gu.x + 0.5, gu.y + 0.7, () => drawGuest(gu), { x: gu.x + 0.5, z: gu.y + 0.55 }));
+  (G.pets || []).forEach((e, i) => { if (!(G.out && e === G.pet)) paint3D(`pet:${i}`, 1.8, 1.9, e.x + 0.5, e.y + 0.75, () => drawPet(e), { x: e.x + 0.5, z: e.y + 0.55 }); });
+  if (S.baby && G.babyE && !babyInCrib()) paint3D('baby', 1.8, 2.4, G.babyE.x + 0.5, G.babyE.y + 0.74, drawBabyE, { x: G.babyE.x + 0.5, z: G.babyE.y + 0.55 });
+  if (S.baby && babyInCrib()) {
+    const cr = babyCrib();
+    const sp = L3.sprite(V, 'crib', 120, 90);
+    sp.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    sp.ctx.clearRect(0, 0, 120, 90);
+    try { drawBabyInCrib(sp.ctx, 60, 62, 70); } catch (_) { /* nada */ }
+    Object.assign(sp, { used: true, w: 0.8, h: 0.6, x: cr.x + 0.5, y: 0.52, z: cr.y + 0.5, flat: true, push: 0 });
+  }
+  if (G.critter) paint3D('critter', 1, 1, G.critter.x, G.critter.y + 0.35, drawCritter, { x: G.critter.x, z: G.critter.y, y: 0.1 });
+  if (G.pkg) { const [ex, ey] = exitOf(G.house); paint3D('pkg', 1.4, 1.5, ex + 0.5, ey + 0.9, drawPackage, { x: ex + 0.5, z: ey + 0.6 }); }
+  ch.dir = keepDir;
+  L3.renderLife3D(V, {
+    dt, house: G.house, items: G.items, season: season().id, xmas: XM.on, xmasGifts: !!giftsFrom(), hour: hour(), darkness: darkness(),
+    weather: G.decor ? null : weatherNow(), lights: S.lights, tvId: G.tvId, useId: G.useId, plate: S.plate, zoom: G.zoom,
+    focus: { x: ch.x + 0.5, z: ch.y + 0.55 },
+  });
+  // encima: bocadillos, dibujitos, brillos y avisos, colocados donde está el personaje
+  const g = G.g;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, G.canvas.width, G.canvas.height);
+  const fx = Math.sin(V.yaw) * 0.3; const fz = Math.cos(V.yaw) * 0.3;
+  const feet = L3.project3D(V, ch.x + 0.5 + fx, 0, ch.y + 0.55 + fz);
+  const up = L3.project3D(V, ch.x + 0.5 + fx, 1, ch.y + 0.55 + fz);
+  const k = Math.max(6, Math.hypot(up.x - feet.x, up.y - feet.y) * L3.K3);
+  const sT = G.T; const scx = G.cam.x; const scy = G.cam.y;
+  G.T = k;
+  G.cam.x = (ch.x + 0.5) * k - feet.x;
+  G.cam.y = (ch.y + 0.7) * k - feet.y + G.top;
+  g.setTransform(G.dpr, 0, 0, G.dpr, -G.cam.x * G.dpr, (G.top - G.cam.y) * G.dpr);
+  try { drawTwinkles(); drawParts(); drawStorkFx(); if (!G.decor) drawBubbles(); } catch (err) { console.warn(err); }
+  G.T = sT; G.cam.x = scx; G.cam.y = scy;
+  g.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+  const hint = needHintItem();
+  const tutIt = G.tut && TUT[G.tut.i].canvas ? G.items.find((x) => x.type === TUT[G.tut.i].canvas) : null;
+  for (const [it, emo] of [[hint?.best, hint?.low.emoji], [tutIt, '👇']]) {
+    if (!it) continue;
+    const t = TYPES[it.type];
+    const pk = (Math.sin(G.time * 4) + 1) / 2;
+    const top = L3.project3D(V, it.x + t.w / 2, (t.tall || 1) * 1.15 + 0.5 + pk * 0.15, it.y + t.h / 2);
+    if (top.behind) continue;
+    g.fillStyle = 'rgba(255,255,255,0.94)';
+    g.strokeStyle = `rgba(255,193,7,${0.6 + pk * 0.4})`;
+    g.lineWidth = 3;
+    g.beginPath(); g.arc(top.x, top.y, 17, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.font = '20px system-ui, "Apple Color Emoji", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#000';
+    g.fillText(emo, top.x, top.y + 1);
+  }
+  drawScreenFx();
+}
+
+function tap3D(px, py) {
+  const V = G.v3;
+  const r = L3.pick3D(V, px, py);
+  if (!r) return;
+  if (r.kind === 'sprite') {
+    const [kind, i] = r.key.split(':');
+    if (kind === 'me') { if (!G.sleeper && !G.ch.cur) { G.gest = { kind: 'wave', until: G.time + 1.3 }; tone(1046, 0.08, 'triangle'); } openCharMenu(px, py); return; }
+    if (kind === 'head' && G.hideId != null) { const it = G.byUid.get(G.hideId); if (it) openItemMenu(it, px, py); return; }
+    if (kind === 'guest' && G.guests[+i]) { openGuestMenu(G.guests[+i], px, py); return; }
+    if (kind === 'pet' && G.pets?.[+i]) { focusPet(G.pets[+i]); openPetMenu(px, py); return; }
+    if (kind === 'baby' || kind === 'crib') { openBabyMenu(px, py); return; }
+    if (kind === 'critter') { catchCritter(); return; }
+    if (kind === 'pkg') { openPackage(); return; }
+  }
+  if (r.kind === 'item') { openItemMenu(r.it, px, py); return; }
+  const tx = Math.floor(r.wx);
+  const ty = Math.floor(r.wy);
+  const c = G.house.map[ty]?.[tx];
+  if (c === 'w') { openMenu('🏊 Piscina', [{ emoji: '🏊', label: 'Nadar', onClick: () => wakeAnd('swim') }], px, py); return; }
+  if (c === 'E') { openMenu('🚪 Puerta', ['work', 'outside'].map((id) => menuItem(id)), px, py); return; }
+  if (G.walk[ty]?.[tx]) {
+    if (G.sleeper) { toast('😴 Está durmiendo. Toca la cama para despertar'); return; }
+    G.marker = { x: tx, y: ty, t: G.time };
+    walkTo(tx, ty);
+    tone(800, 0.05, 'triangle', 0, 0.05);
+  }
 }
 
 // zoom de 0 (lejos) a 1 (cerca), manteniendo quieto el centro de lo que se ve
@@ -616,7 +785,10 @@ function frame(now) {
     if (Math.abs(G.zoomTo - z) < 0.01) { setZoom(G.zoomTo, false); G.zoomTo = null; } else setZoom(z, false);
   }
   if (!G.decor && G.time - G.panT > 4) centerCam(false);
-  render();
+  if (G.v3) {
+    if (G.v3.gl.lost) { set3D(false, true); S.view3d = false; render(); return; }
+    render3D(dt);
+  } else render();
 }
 
 function update(dt) {
@@ -1385,7 +1557,17 @@ function pinchDist() {
 
 function onDown(e) {
   e.preventDefault();
+  G.touchT = G.time;
   G.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (G.v3) {
+    try { G.canvas.setPointerCapture(e.pointerId); } catch (_) { /* nada */ }
+    if (G.pointers.size === 2) { G.pinch = { d0: pinchDist(), z0: G.zoom }; G.ptr = null; return; }
+    if (G.pointers.size > 2) return;
+    if (!$('#life-menu').hidden) { closeMenu(); G.ptr = null; return; }
+    const p = localPoint(e);
+    G.ptr = { sx: p.px, sy: p.py, lx: p.px, ly: p.py, moved: false, mode: 'orbit' };
+    return;
+  }
   try { G.canvas.setPointerCapture(e.pointerId); } catch (_) { /* nada */ }
   if (G.pointers.size === 2) {
     // dos dedos: acercar o alejar
@@ -1413,6 +1595,26 @@ function onDown(e) {
 function onMove(e) {
   if (!G) return;
   if (G.pointers.has(e.pointerId)) G.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (G.v3) {
+    if (G.pinch && G.pointers.size === 2) {
+      G.zoomTo = null;
+      G.zoom = Math.max(0, Math.min(1, G.pinch.z0 + (pinchDist() / G.pinch.d0 - 1) * 1.2));
+      S.zoom = G.zoom;
+      return;
+    }
+    if (!G.ptr) return;
+    const p = localPoint(e);
+    const P = G.ptr;
+    if (Math.hypot(p.px - P.sx, p.py - P.sy) > 8) P.moved = true;
+    if (P.moved) {
+      const V = G.v3;
+      V.yaw = Math.max(-1.35, Math.min(1.35, V.yaw - (p.px - P.lx) * 0.009));
+      V.pitch = Math.max(0.42, Math.min(1.38, V.pitch + (p.py - P.ly) * 0.006));
+    }
+    P.lx = p.px;
+    P.ly = p.py;
+    return;
+  }
   if (G.pinch && G.pointers.size === 2) {
     const T = G.pinch.T0 * (pinchDist() / G.pinch.d0);
     G.zoomTo = null;
@@ -1456,6 +1658,7 @@ function onUp(e) {
   const P = G.ptr;
   G.ptr = null;
   const p = localPoint(e);
+  if (P.mode === 'orbit') { if (!P.moved && G.v3) tap3D(p.px, p.py); return; }
   if (P.mode === 'drag') {
     const d = G.decor.drag;
     G.decor.drag = null;
@@ -2722,7 +2925,10 @@ function moveHouse(h, isNew) {
 function enterDecor() {
   closeMenu();
   cancelAll();
+  G.was3D = !!G.v3;
+  if (G.v3) set3D(false, true);
   G.decor = { sel: null, drag: null };
+  update3DBtn();
   setDecorPanel(true);
   updateDecorPanel();
   toast('🛠️ Arrastra los muebles para moverlos');
@@ -2737,6 +2943,8 @@ function exitDecor() {
     ch.x = ex; ch.y = ey;
   }
   setDecorPanel(false);
+  if (G.was3D) { G.was3D = false; set3D(true, true); }
+  update3DBtn();
   save();
 }
 
@@ -2955,6 +3163,7 @@ async function takePhoto() {
   c.width = Math.round(src.width * k);
   c.height = Math.round(src.height * k);
   const g = c.getContext('2d');
+  if (G.v3) { try { g.drawImage(L3.snap3D(G.v3), 0, 0, c.width, c.height); } catch (_) { /* nada */ } }
   g.drawImage(src, 0, 0, c.width, c.height);
   g.fillStyle = 'rgba(255,255,255,0.85)';
   const fs = Math.round(c.width * 0.045);
@@ -3343,6 +3552,45 @@ function updateXmasBtn() {
 function openXmasCal() {
   closeMenu();
   if (giftsFrom()) { openXmasGifts(); return; }
+  const b = $('#life-xmas').getBoundingClientRect();
+  const st = $('#life-stage').getBoundingClientRect();
+  const letter = S.xmas?.letter;
+  openMenu('🎄 Navidad', [
+    { emoji: '📅', label: 'Calendario de Adviento', onClick: () => { closeMenu(); openAdventNow(); } },
+    { emoji: '✉️', label: letter ? 'Ver mi carta' : XM.reyes ? 'Carta (ya ha pasado)' : 'Carta a Papá Noel y los Reyes', onClick: () => { closeMenu(); if (!letter && XM.reyes) { toast('👑 Los Reyes ya han venido. ¡El año que viene!'); return; } openLetterNow(); } },
+  ], b.left - st.left + b.width / 2, b.bottom - st.top + 6);
+}
+
+function openLetterNow() {
+  if (!S.xmas || S.xmas.year !== XM.year) xmasSetup();
+  openLetter({
+    S,
+    send: (list) => {
+      S.xmas.letter = list;
+      jingle();
+      tone(1046, 0.1, 'triangle', 0.1); tone(1568, 0.16, 'triangle', 0.22);
+      note('📮 ¡Carta enviada! Papá Noel y los Reyes Magos ya la tienen ✨');
+      say('¡Carta enviada!');
+      if (G) { G.cheerT = 1.6; magicBurst(24); }
+      goal('xmasletter');
+      save();
+    },
+    close: () => { if (G) G.last = performance.now(); },
+  });
+}
+
+// Los deseos de la carta llegan con los regalos
+function giveWish(id) {
+  const w = WISHES.find((x) => x.id === id);
+  if (!w) return '';
+  if (w.kind === 'item') { const ok = autoPlace(w.type); return `${w.emoji} ${w.name[0].toUpperCase()}${w.name.slice(1)} (${ok ? 'ya está en tu casa' : 'está en el almacén'})`; }
+  if (w.kind === 'cloth') { if (!S.wardrobe.includes(w.key)) S.wardrobe.push(w.key); return `${w.emoji} ${w.name[0].toUpperCase()}${w.name.slice(1)} (en tu armario)`; }
+  if (w.kind === 'money') { S.money += w.n; return `${w.emoji} ${w.name}`; }
+  if (w.kind === 'stickers') { for (let i = 0; i < w.n; i++) setTimeout(() => sticker('navidad'), 900 + i * 600); return `${w.emoji} ${w.name}`; }
+  return '';
+}
+
+function openAdventNow() {
   openAdvent({
     S,
     info: XM,
@@ -3398,7 +3646,9 @@ function openXmasGifts() {
   sfx.win();
   jingle();
   const from = who === 'reyes' ? '👑👑👑 ¡Los Reyes Magos' : '🎅 ¡Papá Noel';
-  const text = `${from} te han traído regalos!\n\n${gift.emoji} ${gift.name[0].toUpperCase()}${gift.name.slice(1)} (${placed ? 'ya está en tu casa' : 'está en el almacén'})\n🪙 ${gift.n} monedas\n🌟 Y una pegatina`;
+  const wishes = (S.xmas.letter || []).slice(who === 'reyes' ? 1 : 0, who === 'reyes' ? 3 : 1).map(giveWish).filter(Boolean);
+  const wtxt = wishes.length ? `✉️ ¡Lo que pediste en tu carta!\n${wishes.join('\n')}\n\n` : '';
+  const text = `${from} te han traído regalos!\n\n${wtxt}${gift.emoji} ${gift.name[0].toUpperCase()}${gift.name.slice(1)} (${placed ? 'ya está en tu casa' : 'está en el almacén'})\n🪙 ${gift.n} monedas\n🌟 Y una pegatina`;
   say(who === 'reyes' ? '¡Los Reyes Magos te han traído regalos!' : '¡Papá Noel te ha traído regalos!');
   if (G) G.cheerT = 2;
   dialog({ text: text.replace('te han traído', who === 'reyes' ? 'te han traído' : 'te ha traído'), buttons: [{ label: '🥳 ¡Gracias!', value: true }] }).then(() => { sticker('navidad'); updateXmasBtn(); });
@@ -3974,7 +4224,7 @@ function drawChar() {
   let y = (ch.y + 0.7) * T;
   const h = T * 2.15;
   const m = mood();
-  if (ch.pose !== 'sit' && !ch.swim) {
+  if (ch.pose !== 'sit' && !ch.swim && !G.in3D) {
     g.fillStyle = 'rgba(0,0,0,0.15)';
     g.beginPath(); g.ellipse(x, y, T * 0.35, T * 0.12, 0, 0, Math.PI * 2); g.fill();
   }
@@ -4091,11 +4341,11 @@ function drawGrowFx(x, y, h) {
 
 // Si algo está en rojo y no hace nada, brilla el mueble que lo arregla (para los más pequeños).
 const HINT_GROUPS = { hunger: ['fridge', 'stove', 'dining'], energy: ['bed', 'seat'], hygiene: ['shower', 'tub', 'sink'], fun: ['tv', 'toybox', 'piano', 'easel', 'trampoline', 'slide'] };
-function drawNeedHint() {
+function needHintItem() {
   const ch = G.ch;
-  if (G.decor || G.tut || G.sleeper || G.out || G.mini || ch.cur || ch.queue.length || G.idle < 2) return;
+  if (G.decor || G.tut || G.sleeper || G.out || G.mini || ch.cur || ch.queue.length || G.idle < 2) return null;
   const low = lowestNeed();
-  if (S.needs[low.id] >= 30 || !HINT_GROUPS[low.id]) return;
+  if (S.needs[low.id] >= 30 || !HINT_GROUPS[low.id]) return null;
   let best = null;
   let bd = 1e9;
   for (const grp of HINT_GROUPS[low.id]) {
@@ -4106,7 +4356,13 @@ function drawNeedHint() {
     }
     if (best) break;
   }
-  if (!best) return;
+  return best ? { best, low } : null;
+}
+
+function drawNeedHint() {
+  const hint = needHintItem();
+  if (!hint) return;
+  const { best, low } = hint;
   const { g, T } = G;
   const t = TYPES[best.type];
   const k = (Math.sin(G.time * 4) + 1) / 2;
@@ -4140,8 +4396,10 @@ function drawPet(e) {
   const info = PETS[sp.kind];
   const hop = moving || play ? Math.abs(Math.sin(G.time * (play ? 7 : info.slow ? 4 : 10))) * T * (play ? 0.4 : info.slow ? 0.04 : 0.12) : 0;
   const y = (e.y + 0.75) * T;
-  g.fillStyle = 'rgba(0,0,0,0.15)';
-  g.beginPath(); g.ellipse(x, y, T * 0.3, T * 0.1, 0, 0, Math.PI * 2); g.fill();
+  if (!G.in3D) {
+    g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.ellipse(x, y, T * 0.3, T * 0.1, 0, 0, Math.PI * 2); g.fill();
+  }
   g.save();
   g.translate(x, y - hop);
   if (!e.flip) g.scale(-1, 1);
@@ -4169,8 +4427,10 @@ function drawGuest(gu) {
   const { g, T } = G;
   const x = (gu.x + 0.5) * T;
   let y = (gu.y + 0.7) * T;
-  g.fillStyle = 'rgba(0,0,0,0.15)';
-  g.beginPath(); g.ellipse(x, y, T * 0.35, T * 0.12, 0, 0, Math.PI * 2); g.fill();
+  if (!G.in3D) {
+    g.fillStyle = 'rgba(0,0,0,0.15)';
+    g.beginPath(); g.ellipse(x, y, T * 0.35, T * 0.12, 0, 0, Math.PI * 2); g.fill();
+  }
   const dancing = (G.ch.anim === 'dance' || partyOn()) && !gu.path.length;
   if (dancing) y -= Math.abs(Math.sin(G.time * 6 + gu.x)) * T * 0.15;
   const talking = gu.bubble && G.time < gu.bubble.until;

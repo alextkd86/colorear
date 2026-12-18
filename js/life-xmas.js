@@ -81,3 +81,61 @@ export function openAdvent(api) {
   say('Calendario de Adviento');
 }
 export function closeAdvent() { const b = $('#life-advent'); if (b) b.hidden = true; }
+
+// ✉️ La carta: se eligen 3 deseos. Papá Noel trae el primero (25 dic) y los Reyes los otros dos (6 ene).
+export const WISHES = [
+  { id: 'piano', kind: 'item', type: 'piano', emoji: '🎹', name: 'un piano' },
+  { id: 'aquarium', kind: 'item', type: 'aquarium', emoji: '🐠', name: 'un acuario' },
+  { id: 'trampoline', kind: 'item', type: 'trampoline', emoji: '🤸', name: 'una cama elástica' },
+  { id: 'slide', kind: 'item', type: 'slide', emoji: '🛝', name: 'un tobogán' },
+  { id: 'easel', kind: 'item', type: 'easel', emoji: '🎨', name: 'un caballete' },
+  { id: 'teddy', kind: 'item', type: 'teddy', emoji: '🧸', name: 'un osito gigante' },
+  { id: 'toybox', kind: 'item', type: 'toybox', emoji: '🧩', name: 'una caja de juguetes' },
+  { id: 'bedroyal', kind: 'item', type: 'bedroyal', emoji: '🛏️', name: 'una cama de princesa' },
+  { id: 'throne', kind: 'item', type: 'throne', emoji: '🪑', name: 'un trono' },
+  { id: 'hammock', kind: 'item', type: 'hammock', emoji: '🏝️', name: 'una hamaca' },
+  { id: 'corona', kind: 'cloth', key: 'acc:corona', emoji: '👑', name: 'una corona' },
+  { id: 'casco', kind: 'cloth', key: 'acc:casco', emoji: '🚀', name: 'un casco de astronauta' },
+  { id: 'money', kind: 'money', n: 300, emoji: '🪙', name: '300 monedas' },
+  { id: 'stickers', kind: 'stickers', n: 3, emoji: '🌟', name: '3 pegatinas' },
+];
+
+// api: { S, send(list), close() }
+export function openLetter(api) {
+  const box = $('#life-advent');
+  const S = api.S;
+  const sent = S.xmas?.letter;
+  let pick = sent ? [...sent] : [];
+  const draw = () => {
+    const tiles = WISHES.map((w) => {
+      const on = pick.includes(w.id);
+      const b = el('button', { className: `adv-wish ${on ? 'on' : ''}` },
+        el('span', { className: 'adv-wish-e', textContent: w.emoji }),
+        el('span', { className: 'adv-wish-n', textContent: w.name[0].toUpperCase() + w.name.slice(1) }),
+        ...(on ? [el('span', { className: 'adv-wish-k', textContent: String(pick.indexOf(w.id) + 1) })] : []));
+      b.onclick = () => {
+        if (sent) { tone(500, 0.06, 'triangle'); return; }
+        if (on) pick = pick.filter((x) => x !== w.id);
+        else if (pick.length < 3) pick.push(w.id);
+        else { tone(300, 0.1, 'square', 0, 0.05); say('Solo puedes pedir 3 cosas'); return; }
+        tone(on ? 600 : 900, 0.06, 'triangle');
+        draw();
+      };
+      return b;
+    });
+    const name = S.av?.name || '';
+    box.replaceChildren(
+      el('div', { className: 'adv-card letter' },
+        el('div', { className: 'adv-head' },
+          el('div', { className: 'adv-title', textContent: '✉️ Mi carta de Navidad' }),
+          el('button', { className: 'adv-close', textContent: '✖', onclick: () => { box.hidden = true; api.close?.(); } })),
+        el('div', { className: 'adv-sub', textContent: sent ? `Querido Papá Noel y Reyes Magos: me he portado muy bien. Os pido estas 3 cosas. Un abrazo, ${name} 💌` : 'Elige 3 deseos. 🎅 Papá Noel trae el 1º el 25 de diciembre y 👑 los Reyes Magos el 2º y el 3º el 6 de enero.' }),
+        el('div', { className: 'adv-grid wishes' }, ...tiles),
+        sent ? el('div', { className: 'adv-sub', textContent: '📮 ¡Carta enviada! Ahora a esperar...' })
+          : el('button', { className: 'big-btn adv-send', textContent: pick.length === 3 ? '📮 ¡Enviar la carta!' : `Elige ${3 - pick.length} más`, disabled: pick.length !== 3, onclick: () => { api.send(pick); box.hidden = true; } })));
+  };
+  draw();
+  box.hidden = false;
+  say(sent ? 'Esta es tu carta' : 'Escribe tu carta a Papá Noel y a los Reyes Magos');
+}
+

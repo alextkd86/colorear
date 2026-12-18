@@ -90,6 +90,7 @@ export const GOALS = [
   { id: 'runway3', emoji: '👑', name: 'Saca 3 estrellas en el desfile', reward: 60 },
   { id: 'animals5', emoji: '🐾', name: 'Saluda a 5 animales distintos en el barrio', reward: 40 },
   { id: 'animals12', emoji: '📒', name: 'Saluda a 12 animales distintos en el barrio', reward: 100 },
+  { id: 'view3d', emoji: '🧊', name: 'Mira tu casa en 3D', reward: 30 },
   { id: 'skill3', emoji: '⭐', name: 'Sube una habilidad a nivel 3', reward: 50 },
   { id: 'money500', emoji: '🪙', name: 'Junta 500 monedas', reward: 50 },
   { id: 'alljobs', emoji: '🏅', name: 'Trabaja en los 4 trabajos', reward: 80 },
@@ -105,6 +106,7 @@ export const GOALS = [
   { id: 'stickersall', emoji: '🏆', name: '¡Completa el álbum de pegatinas!', reward: 500 },
   { id: 'advent', emoji: '📅', name: 'Abre una puerta del calendario de Adviento', reward: 30, season: true },
   { id: 'xmasgifts', emoji: '🎅', name: 'Abre los regalos de Navidad', reward: 50, season: true },
+  { id: 'xmasletter', emoji: '✉️', name: 'Escribe la carta a Papá Noel y los Reyes', reward: 40, season: true },
 ];
 
 const PLACES = [

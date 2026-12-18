@@ -809,6 +809,11 @@ button {
 .rescue-note { font-size: 0.9rem; color: var(--muted); }
 .life-zoom { position: absolute; right: 8px; bottom: 8px; z-index: 3; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.92); box-shadow: var(--shadow); font-size: 1.35rem; display: grid; place-items: center; }
 .life-stage { background: #c5e1a5; }
+.life-stage canvas.life-gl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; }
+#life-canvas { position: relative; z-index: 1; }
+.life-3d { position: absolute; right: 8px; bottom: 58px; z-index: 3; height: 40px; padding: 0 12px; border-radius: 20px; background: rgba(255,255,255,0.92); box-shadow: var(--shadow); font-weight: 900; font-size: 0.95rem; }
+.life-3d[hidden] { display: none; }
+.life-3d.glow { background: #fff59d; animation: xmas-glow 1.2s ease-in-out infinite; }
 .lc-preview { position: relative; }
 .lc-turn { position: absolute; right: 8px; bottom: 8px; width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.92); box-shadow: var(--shadow); font-size: 1.5rem; display: grid; place-items: center; }
 .cr-opt.special { background: #fff8e1; border-color: #ffca28; }
@@ -906,6 +911,17 @@ button {
 @keyframes door-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg) scale(1.05); } 75% { transform: rotate(4deg) scale(1.05); } }
 @keyframes door-open { to { transform: perspective(300px) rotateY(-80deg); opacity: .4; } }
 @media (orientation: landscape) { .adv-grid { grid-template-columns: repeat(8, 1fr); } .adv-door .adv-gift { font-size: 1.2rem; } }
+.adv-card.letter { background: linear-gradient(#fff8e1, #ffecb3); color: #5d4037; border: 4px solid #c62828; }
+.adv-card.letter .adv-title { color: #c62828; }
+.adv-card.letter .adv-close { color: #5d4037; }
+.adv-grid.wishes { grid-template-columns: repeat(4, 1fr); margin: 8px 0; }
+@media (orientation: landscape) { .adv-grid.wishes { grid-template-columns: repeat(7, 1fr); } }
+.adv-wish { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: #fff; border: 2px solid #ffe0b2; color: #5d4037; font-weight: 800; font-size: 0.68rem; line-height: 1.1; }
+.adv-wish-e { font-size: 1.6rem; }
+.adv-wish.on { background: #fff59d; border-color: #c62828; transform: scale(1.04); }
+.adv-wish-k { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: #c62828; color: #fff; display: grid; place-items: center; font-size: 0.8rem; }
+.adv-send { width: 100%; margin-top: 4px; }
+.adv-send:disabled { opacity: 0.55; }
 
 /* Mi Vida: pegatinas */
 /* regalo del día */
