@@ -1046,7 +1046,13 @@ export function renderLife3D(V, F) {
 
   // muebles con vida: tele, lámparas, fuego, peces, luces del árbol...
   const lights = [];
-  for (const { it, g, ctx } of V.items.values()) {
+  for (const e of V.items.values()) {
+    const { it, g, ctx } = e;
+    if (e.poke != null) {
+      const k = V.t - e.poke;
+      if (k < 0.6) g.scale.set(1 + Math.sin(k * 26) * 0.04 * (1 - k / 0.6), 1 + Math.sin(k * 26 + 1.5) * 0.12 * (1 - k / 0.6), 1);
+      else { g.scale.set(1, 1, 1); e.poke = null; }
+    }
     const on = F.lights && dk > 0.05;
     if (ctx.glow) for (const m of ctx.glow) m.emissiveIntensity = on ? 1.3 : it.type === 'candelabra' ? 0.9 : 0;
     if (ctx.screen) { const tvOn = F.tvId === it.uid; ctx.screen.emissiveIntensity = tvOn ? 1.1 : 0; ctx.screen.color.set(tvOn ? '#ffffff' : '#0d1117'); if (tvOn) ctx.screen.map.offset.x = (V.t * 0.05) % 1; }
@@ -1116,6 +1122,9 @@ export function renderLife3D(V, F) {
   V.q.frame(dt);
   V.gl.renderer.render(V.scene, V.cam);
 }
+
+// un mueble «bota» al tocarlo (buscando en el escondite)
+export function poke(V, uid) { const e = V.items.get(uid); if (e) e.poke = V.t; }
 
 // para hacer fotos: pinta ahora y devuelve el lienzo
 export function snap3D(V) { V.gl.renderer.render(V.scene, V.cam); return V.gl.canvas; }

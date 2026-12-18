@@ -20,6 +20,7 @@ import { openKingdom } from './life-kingdom.js';
 import { openStudio } from './life-studio.js';
 import * as WORLD from './life-world.js';
 import * as L3 from './life-3d.js';
+import { openTricks, TRICKS } from './life-games.js';
 
 const NEEDS = [
   { id: 'hunger', name: 'Comida', emoji: '🍔', decay: 6, sleep: 2, say: '¡Tengo hambre!' },
@@ -67,7 +68,7 @@ export function initLife() {
   window.addEventListener('resize', () => { if (G) resize(); });
   window.__life = () => ({ S, G });
   window.__lifeAct = (n, u) => startAction(n, !!u);
-  window.__lifeFns = { addXP, showGift, giveGift, surprise, startParty, birthday, ev, openMissions, burstConfetti, sticker, xmasSetup, openXmasCal, openXmasGifts, setXM: (d) => { XM = xmasInfo(d); updateXmasBtn(); }, XM: () => XM, tickle, moveHouse: (id) => { const h = houseById(id); if (!S.houses[id]) S.houses[id] = { items: h.items.map((it) => ({ ...it, uid: S.nextUid++ })) }; moveHouse(h, true); } };
+  window.__lifeFns = { tapItem: (uid) => openItemMenu(G.byUid.get(uid), G.vw / 2, G.vh / 2), startHunt, startSeek: (k) => startSeek(k, k === 'pet' ? G.pet : G.guests[0]), teachTricks: () => teachTricks(G.pet), petShow: () => petShow(G.pet), openCharMenu: () => openCharMenu(G.vw / 2, G.vh / 2), openPetMenu: () => { focusPet(G.pet); openPetMenu(G.vw / 2, G.vh / 2); }, addXP, showGift, giveGift, surprise, startParty, birthday, ev, openMissions, burstConfetti, sticker, xmasSetup, openXmasCal, openXmasGifts, setXM: (d) => { XM = xmasInfo(d); updateXmasBtn(); }, XM: () => XM, tickle, moveHouse: (id) => { const h = houseById(id); if (!S.houses[id]) S.houses[id] = { items: h.items.map((it) => ({ ...it, uid: S.nextUid++ })) }; moveHouse(h, true); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden && G) save(); });
 }
 
@@ -467,6 +468,15 @@ function openGame() {
   G.canvas.onpointercancel = (e) => { G.ptr = null; G.pointers.delete(e.pointerId); G.pinch = null; if (G.decor) G.decor.drag = null; };
   $('#life-zoom').onclick = (e) => { e.stopPropagation(); toggleZoom(); };
   $('#life-3d').onclick = (e) => { e.stopPropagation(); toggle3D(); };
+  $('#life-search').onclick = (e) => {
+    e.stopPropagation();
+    if (!G.search) return;
+    const sr = G.search;
+    if (sr.kind === 'hunt') { G.search = null; updateSearchChip(); toast('🔎 Puedes seguir buscando cuando quieras (en tu menú)'); return; }
+    const name = sr.name;
+    endSearch(false);
+    toast(`😜 ¡${name} estaba escondido aquí!`);
+  };
   $('#life-lvl').onclick = (e) => { e.stopPropagation(); showLvl(); };
   $('#life-story-btn').onclick = (e) => { e.stopPropagation(); showStory(); };
   buildPanel();
@@ -479,6 +489,8 @@ function openGame() {
   xmasSetup();
   if (S.view3d) set3D(true, true);
   update3DBtn();
+  updateSearchChip();
+  if (S.tutorial && S.huntNote !== day() && huntLeft()) { S.huntNote = day(); setTimeout(() => { if (G && !G.search) note('🔎 ¡Hoy hay tesoros escondidos en casa! Toca a tu personaje y elige «Buscar tesoros»'); }, 7000); }
   if (S.tutorial && !S.goals.view3d && !S.tip3d) { S.tip3d = true; setTimeout(() => { if (G && !G.v3) toast('✨ ¡Novedad! Toca 🧊 3D para ver tu casa en 3D'); }, 4000); }
   G.raf = requestAnimationFrame(frame);
   say(`¡Hola! Soy ${S.av.name}`);
@@ -552,6 +564,192 @@ function resize() {
   $('#life-stage').style.height = `${maxH}px`;
   if (G.v3) L3.resizeLife3D(G.v3, maxW, maxH);
   setZoom(G.zoom, true);
+}
+
+// ---------- juegos en casa: escondite y tesoros ----------
+const HIDE_OK = (it) => it.type !== 'rug' && TYPES[it.type] && !TYPES[it.type].flat;
+const itemC = (it) => [it.x + TYPES[it.type].w / 2, it.y + TYPES[it.type].h / 2];
+const TREASURES = ['💎', '⭐', '🍬', '🎀', '🪙', '🧸', '🌈', '🦄'];
+function huntToday() {
+  if (!S.hunt || S.hunt.day !== day() || S.hunt.home !== S.home) {
+    const spots = G.items.filter(HIDE_OK).sort(() => Math.random() - 0.5).slice(0, 5).map((it) => it.uid);
+    S.hunt = { day: day(), home: S.home, spots, found: [] };
+  }
+  S.hunt.spots = S.hunt.spots.filter((u) => G.byUid.has(u));
+  return S.hunt;
+}
+function huntLeft() { if (!G || G.out) return 0; const h = huntToday(); return h.spots.filter((u) => !h.found.includes(u)).length; }
+function updateSearchChip() {
+  const b = $('#life-search');
+  if (!b) return;
+  const sr = G?.search;
+  b.hidden = !sr;
+  if (!sr) return;
+  b.textContent = sr.kind === 'hunt' ? `🔎 Tesoros ${S.hunt.found.length}/${S.hunt.spots.length} · ✖` : `🙈 Busca a ${sr.name} · ✖`;
+}
+function startSeek(kind, who) {
+  closeMenu();
+  if (G.search || !who) return;
+  if (G.sleeper) { toast('😴 Primero hay que despertarse'); return; }
+  const spots = G.items.filter(HIDE_OK);
+  if (!spots.length) return;
+  cancelAll();
+  const spot = spots[Math.floor(Math.random() * spots.length)];
+  const name = kind === 'pet' ? who.sp.name : who.f.name;
+  who.hidden = true;
+  who.path = [];
+  G.search = { kind, who, name, spots: [spot.uid], tries: 0, max: 7, t0: G.time };
+  G.ch.bubble = { text: '🙈 1, 2, 3...', until: G.time + 3 };
+  G.gest = { kind: 'yawn', until: G.time + 2.8 };
+  say(`Uno, dos, tres... ¡Voy a buscar a ${name}!`);
+  tone(523, 0.12, 'triangle'); tone(659, 0.12, 'triangle', 0.9); tone(784, 0.2, 'triangle', 1.8);
+  setTimeout(() => { if (G?.search && G.search.who === who) toast(`🙈 ¿Dónde está ${name}? Toca los muebles para buscar`); }, 3000);
+  updateSearchChip();
+}
+function startHunt() {
+  closeMenu();
+  if (G.search) return;
+  const h = huntToday();
+  const left = h.spots.filter((u) => !h.found.includes(u));
+  if (!left.length) { toast('🔎 ¡Hoy ya los has encontrado todos! Mañana habrá más'); return; }
+  G.search = { kind: 'hunt', name: 'tesoros', spots: left, tries: 0, max: 99, t0: G.time - 9 };
+  say(`¡Hay ${left.length} tesoros escondidos en casa! Toca los muebles para buscarlos`);
+  toast('🔎 Toca los muebles para buscar los tesoros. ¡Te digo si está caliente o frío!');
+  updateSearchChip();
+}
+function endSearch(found) {
+  const sr = G.search;
+  if (!sr) return;
+  G.search = null;
+  if (sr.who) {
+    const it = G.byUid.get(sr.spots[0]);
+    const near = it ? sides(it, G.walk)[0] : null;
+    if (near) { sr.who.x = near[0]; sr.who.y = near[1]; }
+    sr.who.hidden = false;
+    sr.who.path = [];
+    if (sr.kind === 'friend') sr.who.bubble = { text: found ? '😆 ¡Me has pillado!' : '😜 ¡Estaba aquí!', until: G.time + 2.5 };
+  }
+  updateSearchChip();
+}
+function searchTap(it) {
+  const sr = G.search;
+  if (sr.kind !== 'hunt' && !(sr.kind === 'friend' ? G.guests.includes(sr.who) : (G.pets || []).includes(sr.who))) { endSearch(false); return false; }
+  if (G.time - sr.t0 < 3) { toast('🙈 ¡Espera, que está contando!'); return true; }
+  closeMenu();
+  sr.tries++;
+  if (G.v3) L3.poke(G.v3, it.uid);
+  faceTo(it);
+  const [cx, cy] = itemC(it);
+  const t = TYPES[it.type];
+  if (sr.spots.includes(it.uid)) {
+    if (sr.kind === 'hunt') {
+      const e = TREASURES[Math.floor(Math.random() * TREASURES.length)];
+      S.hunt.found.push(it.uid);
+      sr.spots = sr.spots.filter((u) => u !== it.uid);
+      earn(10);
+      addXP(4);
+      addFloatAt(`${e} +10`, cx, it.y - (t.tall || 0) - 0.2);
+      emitParts(e, 5);
+      twinkle(cx, it.y - (t.tall || 0), 10, 0.7);
+      tone(1046, 0.08, 'triangle'); tone(1318, 0.1, 'triangle', 0.08); tone(1568, 0.16, 'triangle', 0.16);
+      ev('treasure');
+      if (!sr.spots.length) {
+        G.search = null;
+        earn(50);
+        G.cheerT = 2;
+        burstConfetti();
+        sfx.win();
+        say('¡Has encontrado todos los tesoros!');
+        note('🏆 ¡Todos los tesoros del día! +50 🪙 y una pegatina');
+        sticker('aventura');
+        goal('hunt5');
+      } else { say(`¡Un tesoro! Quedan ${sr.spots.length}`); toast(`${e} ¡Tesoro! Quedan ${sr.spots.length}`); }
+      updateSearchChip();
+      save();
+      return true;
+    }
+    const who = sr.who;
+    const name = sr.name;
+    endSearch(true);
+    const prize = Math.max(5, 22 - sr.tries * 3);
+    earn(prize);
+    addXP(6);
+    G.cheerT = 1.8;
+    G.face = { mood: 'laugh', until: G.time + 1.8 };
+    magicBurst(18);
+    tone(784, 0.1, 'triangle'); tone(1046, 0.1, 'triangle', 0.1); tone(1318, 0.2, 'triangle', 0.2);
+    if (sr.kind === 'friend') { friendUp(who.f.id, 8); say(`¡Te encontré, ${name}!`); }
+    else { who.sp.love = Math.min(100, who.sp.love + 15); petSound(who.sp.kind); say(`¡Te encontré, ${name}!`); }
+    note(`🙈 ¡Has encontrado a ${name} en ${sr.tries === 1 ? '1 intento' : `${sr.tries} intentos`}! +${prize} 🪙`);
+    goal('hideseek');
+    ev('hideseek');
+    save();
+    return true;
+  }
+  // pistas: caliente o frío según lo cerca que esté
+  let d = 1e9;
+  for (const u of sr.spots) { const o = G.byUid.get(u); if (o) { const [ox, oy] = itemC(o); d = Math.min(d, Math.hypot(ox - cx, oy - cy)); } }
+  const [word, e] = d < 2.6 ? ['¡Caliente, caliente!', '🔥'] : d < 5.5 ? ['Templado...', '🌤️'] : ['¡Frío, frío!', '🥶'];
+  addFloatAt(e, cx, it.y - (t.tall || 0) - 0.2);
+  G.ch.bubble = { text: `${e} ${word}`, until: G.time + 1.8 };
+  say(sr.kind === 'hunt' ? `Aquí no hay nada. ${word}` : `Aquí no está. ${word}`);
+  tone(d < 2.6 ? 880 : d < 5.5 ? 660 : 330, 0.12, 'triangle');
+  if (sr.kind !== 'hunt' && sr.tries >= sr.max) {
+    const name = sr.name;
+    endSearch(false);
+    say(`¡${name} estaba aquí!`);
+    toast(`😜 ¡${name} sale de su escondite! La próxima vez seguro que le encuentras`);
+    if (sr.kind === 'pet') petSound(sr.who.sp.kind);
+  }
+  updateSearchChip();
+  return true;
+}
+
+// ---------- trucos de la mascota ----------
+function teachTricks(e) {
+  if (!e) return;
+  focusPet(e);
+  const sp = e.sp;
+  closeMenu();
+  G.mini = true;
+  openTricks({
+    name: sp.name,
+    emoji: PETS[sp.kind].emoji,
+    small: AV.ageHeight(S.av.age) < 0.95 || S.easy,
+    sound: () => petSound(sp.kind),
+    onDone: (stars) => {
+      G.mini = false;
+      if (!stars) return;
+      const before = sp.tricks || 0;
+      if (stars >= 2 && before < TRICKS.length) sp.tricks = before + 1;
+      sp.love = Math.min(100, sp.love + stars * 8);
+      earn(stars * 6);
+      addXP(stars * 3);
+      ev('trick');
+      if (sp.tricks > before) {
+        const t = TRICKS[sp.tricks - 1];
+        note(`🎪 ¡${sp.name} ha aprendido «${t.name}» ${t.emoji}! (${sp.tricks}/${TRICKS.length}) +${stars * 6} 🪙`);
+        goal('tricks');
+        if (sp.tricks >= TRICKS.length) goal('tricks4');
+        if (stars === 3) sticker('animales');
+      } else toast(`🎪 ${'⭐'.repeat(stars)} ¡Buen entrenamiento! +${stars * 6} 🪙`);
+      setTimeout(() => { if (G) petShow(e); }, 400);
+      save();
+    },
+    close: () => { if (G) { G.mini = false; G.last = performance.now(); } },
+  });
+}
+function petShow(e) {
+  const n = e.sp.tricks || 0;
+  if (!n) return;
+  const t = TRICKS[Math.floor(Math.random() * n)];
+  e.trick = { id: t.id, until: G.time + 1.1 };
+  e.path = [];
+  petSound(e.sp.kind);
+  tone(t.note, 0.15, 'triangle'); tone(t.note * 1.5, 0.15, 'triangle', 0.15);
+  G.ch.bubble = { text: `${t.emoji} ¡${t.name}!`, until: G.time + 1.6 };
+  setTimeout(() => { if (G) { G.cheerT = 1; emitParts('👏', 3); } }, 900);
+  e.sp.love = Math.min(100, e.sp.love + 3);
 }
 
 // ---------- la casa en 3D ----------
@@ -632,8 +830,8 @@ function render3D(dt) {
     const [hx, hy, hz] = hid.ctx.head;
     Object.assign(sp, { used: true, w: 0.62, h: 0.62, x: hid.it.x + hx, y: hy + (hid.ctx.headUp ? 0 : 0.05), z: hid.it.y + hz, flat: !hid.ctx.headUp, push: hid.ctx.headUp ? 0.05 : 0 });
   }
-  G.guests.forEach((gu, i) => paint3D(`guest:${i}`, 2.6, 3.5, gu.x + 0.5, gu.y + 0.7, () => drawGuest(gu), { x: gu.x + 0.5, z: gu.y + 0.55 }));
-  (G.pets || []).forEach((e, i) => { if (!(G.out && e === G.pet)) paint3D(`pet:${i}`, 1.8, 1.9, e.x + 0.5, e.y + 0.75, () => drawPet(e), { x: e.x + 0.5, z: e.y + 0.55 }); });
+  G.guests.forEach((gu, i) => { if (!gu.hidden) paint3D(`guest:${i}`, 2.6, 3.5, gu.x + 0.5, gu.y + 0.7, () => drawGuest(gu), { x: gu.x + 0.5, z: gu.y + 0.55 }); });
+  (G.pets || []).forEach((e, i) => { if (!(G.out && e === G.pet) && !e.hidden) paint3D(`pet:${i}`, 1.8, 1.9, e.x + 0.5, e.y + 0.75, () => drawPet(e), { x: e.x + 0.5, z: e.y + 0.55 }); });
   if (S.baby && G.babyE && !babyInCrib()) paint3D('baby', 1.8, 2.4, G.babyE.x + 0.5, G.babyE.y + 0.74, drawBabyE, { x: G.babyE.x + 0.5, z: G.babyE.y + 0.55 });
   if (S.baby && babyInCrib()) {
     const cr = babyCrib();
@@ -1699,7 +1897,7 @@ function onTap(p) {
     if (Math.abs(wx - (be.x + 0.5)) < 0.5 && wy < be.y + 0.95 && wy > be.y + 0.75 - tall) { openBabyMenu(px, py); return; }
   }
   for (const pe of G.pets || []) {
-    if (G.out && pe === G.pet) continue;
+    if ((G.out && pe === G.pet) || pe.hidden) continue;
     if (Math.abs(wx - (pe.x + 0.5)) < 0.5 && Math.abs(wy - (pe.y + 0.45)) < 0.5) { focusPet(pe); openPetMenu(px, py); return; }
   }
   const it = hitItem(p, false);
@@ -1733,6 +1931,7 @@ function menuItem(id) {
 }
 
 function openItemMenu(it, px, py) {
+  if (G.search && searchTap(it)) return;
   tone(900, 0.05, 'triangle', 0, 0.06);
   const t = TYPES[it.type];
   let title = `${t.emoji} ${t.name}`;
@@ -1993,6 +2192,8 @@ function openCharMenu(px, py) {
     ...(has('wardrobe') ? [{ emoji: '👗', label: 'Cambiarse de ropa', onClick: () => startAction('dress', true) }] : []),
     ...(S.pet && G.pet ? [{ emoji: PETS[S.pet.kind].emoji, label: `Jugar con ${S.pet.name}`, onClick: () => startAction('petplay', true) }] : []),
     ...(S.baby ? [{ emoji: '👶', label: `Cuidar a ${S.baby.name}`, onClick: () => { closeMenu(); openBabyMenu(px, py); } }] : []),
+    ...(huntLeft() ? [{ emoji: '🔎', label: `Buscar tesoros (${huntLeft()})`, onClick: () => startHunt() }] : []),
+    ...(G.pet && !G.out && !G.search ? [{ emoji: '🙈', label: `Escondite con ${G.pet.sp.name}`, onClick: () => startSeek('pet', G.pet) }] : []),
     { emoji: '🤔', label: '¿Qué necesitas?', onClick: () => { closeMenu(); sayLine(S.needs[low.id] < 60 ? low.say : m > 70 ? '¡Estoy feliz!' : '¡Estoy bien!'); } },
   ], px, py);
 }
@@ -2288,6 +2489,7 @@ function townApi() {
 }
 
 function goTown() {
+  if (G.search) endSearch(false);
   cancelAll();
   save();
   openTown(townApi());
@@ -2373,7 +2575,7 @@ function updatePet(dt, dmin) {
     const sp = e.sp;
     sp.food = Math.max(0, sp.food - ((G.sleeper ? 1 : 4) * ez / 60) * dmin);
     sp.love = Math.max(0, sp.love - ((G.sleeper ? 0.5 : 2) * ez / 60) * dmin);
-    if (e.hold || G.sleeper || (G.out && e === G.pet)) continue;
+    if (e.hold || e.hidden || G.sleeper || (G.out && e === G.pet)) continue;
     movePet(e, dt);
   }
 }
@@ -2399,11 +2601,16 @@ function openPetMenu(px, py) {
   petSound(sp.kind);
   const acts = ['petfeed', 'petpet', 'petplay'];
   if (sp.kind === 'dog') acts.push('petwalk');
-  openMenu(`${PETS[sp.kind].emoji} ${sp.name} · 🍖 ${Math.round(sp.food)}% ❤️ ${Math.round(sp.love)}%`, acts.map((id) => {
+  const n = sp.tricks || 0;
+  openMenu(`${PETS[sp.kind].emoji} ${sp.name} · 🍖 ${Math.round(sp.food)}% ❤️ ${Math.round(sp.love)}%`, [...acts.map((id) => {
     const m = menuItem(id);
     if (id === 'petfeed') m.label += ` (🦴 ${S.pantry.petfood || 0})`;
     return m;
-  }), px, py);
+  }),
+  { emoji: '🎪', label: n >= TRICKS.length ? 'Practicar trucos' : `Enseñar un truco (${n}/${TRICKS.length})`, onClick: () => { closeMenu(); teachTricks(G.pet); } },
+  ...(n ? [{ emoji: '⭐', label: 'Hacer un truco', onClick: () => { closeMenu(); petShow(G.pet); } }] : []),
+  ...(!G.search && !G.out ? [{ emoji: '🙈', label: 'Jugar al escondite', onClick: () => startSeek('pet', G.pet) }] : []),
+  ], px, py);
 }
 
 // ---------- hermanito (lo trae la cigüeña) ----------
@@ -2739,6 +2946,7 @@ function updateGuest(dt, dmin) {
 }
 
 function updateOneGuest(gu, dt, dmin) {
+  if (gu.hidden) return;
   if (!gu.leaving && (S.t > gu.until || G.sleeper)) leaveGuest(gu);
   if (!gu.leaving) {
     S.needs.social = clamp(S.needs.social + (20 / 60) * dmin);
@@ -2771,7 +2979,7 @@ function updateOneGuest(gu, dt, dmin) {
 }
 
 function guestAt(wx, wy) {
-  return G.guests.find((gu) => Math.abs(wx - (gu.x + 0.5)) < 0.55 && wy < gu.y + 0.85 && wy > gu.y - 1.2);
+  return G.guests.find((gu) => !gu.hidden && Math.abs(wx - (gu.x + 0.5)) < 0.55 && wy < gu.y + 0.85 && wy > gu.y - 1.2);
 }
 
 function openGuestMenu(gu, px, py) {
@@ -2780,6 +2988,7 @@ function openGuestMenu(gu, px, py) {
   openMenu(`${f.name} · ${hearts(S.friends[f.id] || 0)}`, [
     menuItem('chat'),
     { emoji: '💃', label: 'Bailar juntos', onClick: () => startAction('dance') },
+    ...(!G.search ? [{ emoji: '🙈', label: 'Jugar al escondite', onClick: () => startSeek('friend', gu) }] : []),
     { emoji: '👋', label: 'Despedirse', onClick: () => { closeMenu(); leaveGuest(gu); } },
   ], px, py);
 }
@@ -2925,6 +3134,7 @@ function moveHouse(h, isNew) {
 function enterDecor() {
   closeMenu();
   cancelAll();
+  if (G.search) endSearch(false);
   G.was3D = !!G.v3;
   if (G.v3) set3D(false, true);
   G.decor = { sel: null, drag: null };
@@ -3202,6 +3412,9 @@ const MISSIONS = [
   { id: 'work', emoji: '💼', text: 'Ve a trabajar', ev: 'work', n: 1 },
   { id: 'call', emoji: '📱', text: 'Llama a un amigo', ev: 'call', n: 1 },
   { id: 'park', emoji: '🌳', text: 'Ve al parque', ev: 'park', n: 1 },
+  { id: 'hideseek', emoji: '🙈', text: 'Juega al escondite en casa', ev: 'hideseek', n: 1 },
+  { id: 'treasure', emoji: '🔎', text: 'Encuentra 3 tesoros escondidos', ev: 'treasure', n: 3 },
+  { id: 'trick', emoji: '🎪', text: 'Enseña trucos a tu mascota', ev: 'trick', n: 1, pet: true },
   { id: 'read', emoji: '📖', text: 'Lee un libro', ev: 'read', n: 1, need: 'shelf' },
   { id: 'dance', emoji: '💃', text: 'Baila 2 veces', ev: 'dance', n: 2 },
   { id: 'pet', emoji: '🐾', text: 'Juega con tu mascota', ev: 'pet', n: 1, pet: true },
@@ -4093,8 +4306,8 @@ function render() {
   g.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
   const extra = [];
   if (!G.hideId && !G.out) extra.push({ s: ch.sort ?? ch.y + 0.7, d: drawChar });
-  for (const e of G.pets || []) if (!(G.out && e === G.pet)) extra.push({ s: e.y + 0.75, d: () => drawPet(e) });
-  for (const gu of G.guests) extra.push({ s: gu.y + 0.7, d: () => drawGuest(gu) });
+  for (const e of G.pets || []) if (!(G.out && e === G.pet) && !e.hidden) extra.push({ s: e.y + 0.75, d: () => drawPet(e) });
+  for (const gu of G.guests) if (!gu.hidden) extra.push({ s: gu.y + 0.7, d: () => drawGuest(gu) });
   if (S.baby && G.babyE && !babyInCrib()) extra.push({ s: G.babyE.y + 0.74, d: drawBabyE });
   if (G.critter) extra.push({ s: 99, d: drawCritter });
   if (G.pkg) extra.push({ s: exitOf(G.house)[1] + 0.9, d: drawPackage });
@@ -4402,6 +4615,13 @@ function drawPet(e) {
   }
   g.save();
   g.translate(x, y - hop);
+  if (e.trick && G.time < e.trick.until) {
+    const k = 1 - (e.trick.until - G.time) / 1.1;
+    if (e.trick.id === 'spin') { g.translate(0, -T * 0.4); g.rotate(k * Math.PI * 2); g.translate(0, T * 0.4); }
+    else if (e.trick.id === 'jump') g.translate(0, -Math.sin(k * Math.PI) * T * 0.9);
+    else if (e.trick.id === 'sit') g.scale(1.08, 1 - Math.sin(k * Math.PI) * 0.22);
+    else if (e.trick.id === 'paw') g.rotate(-Math.sin(k * Math.PI) * 0.35);
+  }
   if (!e.flip) g.scale(-1, 1);
   g.font = `${T * 1.05 * (info.size || 1)}px system-ui, "Apple Color Emoji", sans-serif`;
   g.textAlign = 'center';

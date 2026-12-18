@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // IMPORTANTE: al cambiar cualquier archivo, sube el número de VERSION.
-const VERSION = 'colorear-v37';
+const VERSION = 'colorear-v38';
 const DRAWINGS = [
   'luchador_punetazo',
   'batalla_punos',
@@ -60,6 +60,7 @@ const FILES = [
   'js/race3d.js',
   'js/race-gl.js',
   'js/life-3d.js',
+  'js/life-games.js',
   'js/racer-gl.js',
   'js/moto-gl.js',
   'js/vendor/three.module.min.js',
