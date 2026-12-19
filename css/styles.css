@@ -1174,3 +1174,64 @@ button {
   #screen-life-town .town-chips .town-emoji { font-size: 1.7rem; }
   #screen-life-town .town-chips .town-name { font-size: 0.74rem; }
 }
+
+/* ---------- Dentista y Médico ---------- */
+.play-body.cl { display: flex; flex-direction: column; background: #dff1ff; }
+.cl-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.cl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.cl-tray {
+  display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  background: linear-gradient(#ffffff, #eef4ff); border-top: 3px solid rgba(43, 35, 64, 0.08); scrollbar-width: none; flex: 0 0 auto;
+}
+.cl-tray::-webkit-scrollbar { display: none; }
+.cl-tool {
+  flex: 0 0 auto; width: 66px; height: 66px; border-radius: 20px; border: none; background: #fff; padding: 4px;
+  box-shadow: 0 3px 0 rgba(43, 35, 64, 0.14), 0 6px 14px rgba(43, 35, 64, 0.08); transition: transform 0.12s; touch-action: pan-x;
+}
+.cl-tool canvas { width: 100%; height: 100%; pointer-events: none; display: block; }
+.cl-tool.on { background: #fff3c4; transform: translateY(-5px); box-shadow: 0 0 0 3px #ffb300, 0 6px 14px rgba(43, 35, 64, 0.15); }
+.cl-tool.hint { animation: clHint 1s ease-in-out infinite; }
+@keyframes clHint { 0%, 100% { transform: translateY(0); box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.3); } 50% { transform: translateY(-7px) scale(1.06); box-shadow: 0 0 0 5px #66bb6a; } }
+.cl-opts {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 8px; padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.92); border-radius: 26px; box-shadow: 0 4px 14px rgba(43, 35, 64, 0.18); z-index: 2; max-width: 96%; overflow-x: auto;
+}
+.cl-opts[hidden] { display: none; }
+.cl-opt { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); background: #fff; padding: 2px; font-size: 26px; }
+.cl-opt canvas { width: 100%; height: 100%; pointer-events: none; }
+.cl-opt.on { border-color: #ffb300; transform: scale(1.12); }
+.cl-finish {
+  position: absolute; right: 12px; top: 12px; z-index: 3; border: none; border-radius: 22px; padding: 12px 18px; font: inherit; font-weight: 900; font-size: 1.15rem;
+  background: #43a047; color: #fff; box-shadow: 0 5px 0 #2e7d32, 0 8px 18px rgba(0, 0, 0, 0.2); animation: clPulse 1.1s ease-in-out infinite;
+}
+.cl-finish[hidden] { display: none; }
+@keyframes clPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@media (orientation: landscape) {
+  .play-body.cl { flex-direction: row; }
+  .cl-tray { flex-direction: column; overflow-y: auto; overflow-x: hidden; width: 90px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)) 10px; border-top: none; border-left: 3px solid rgba(43, 35, 64, 0.08); }
+  .cl-tool { width: 64px; height: 64px; touch-action: pan-y; }
+  .cl-tool.on { transform: translateX(-5px); }
+  .cl-opts { left: 8px; top: 50%; bottom: auto; transform: translateY(-50%); flex-direction: column; max-height: 96%; max-width: none; overflow-y: auto; overflow-x: hidden; }
+}
+/* sala de espera */
+.play-body.cl-wait { overflow-y: auto; touch-action: pan-y; padding: 8px 12px 20px; background: linear-gradient(#e3f2fd, #fff6e9); }
+.cl-wait-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 2px 10px; }
+.cl-wait-top h3 { margin: 0; font-size: 1.3rem; }
+.cl-diff { display: flex; gap: 6px; background: #fff; padding: 4px; border-radius: 18px; box-shadow: var(--shadow); }
+.cl-diff-btn { border: none; background: transparent; border-radius: 14px; padding: 8px 10px; font: inherit; font-weight: 800; color: var(--muted); }
+.cl-diff-btn.on { background: var(--accent); color: #fff; }
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.cl-card {
+  position: relative; border: none; border-radius: 22px; background: #fff; box-shadow: var(--shadow); padding: 6px 6px 10px; font: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink);
+}
+.cl-card canvas { width: 100%; aspect-ratio: 220 / 200; }
+.cl-card b { font-size: 1.1rem; }
+.cl-card:active { transform: scale(0.96); }
+.cl-badge { position: absolute; top: 6px; right: 8px; font-size: 1.6rem; background: #fff; border-radius: 50%; width: 42px; height: 42px; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
+.cl-done { position: absolute; top: 8px; left: 10px; font-size: 1.3rem; }
+.cl-back2 {
+  position: absolute; left: 10px; top: 10px; z-index: 3; border: none; border-radius: 18px; padding: 10px 14px; font: inherit; font-weight: 900;
+  background: #fff; color: var(--ink); box-shadow: var(--shadow);
+}
+.cl-back2[hidden] { display: none; }

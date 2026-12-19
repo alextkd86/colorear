@@ -16,6 +16,8 @@ import { initWordsearch } from './wordsearch.js';
 import { initRacers } from './racer.js';
 import { initMoto } from './moto.js';
 import { initLife } from './life.js';
+import { initDentist } from './dentist.js';
+import { initDoctor } from './doctor.js';
 import { lineFromSvgUrl, lineFromPhoto, loadImageFromBlob, canvasToBlob, canvasToBlobSync } from './lineart.js';
 
 const $ = (s) => document.querySelector(s);
@@ -493,7 +495,7 @@ async function start() {
   await safe('memoria', () => initMemory({ show, getProfile: () => state.profile }));
   for (const [name, fn] of [['puzzle', initPuzzle], ['burbujas', initBubbles], ['puntos', initDots], ['diferencias', initDiff],
     ['personaje', initCreator], ['sombras', initShadows], ['piano', initPiano], ['letras', initTracing], ['laberintos', initMaze],
-    ['sopa', initWordsearch], ['carreras', initRacers], ['motos', initMoto], ['mi vida', initLife]]) await safe(name, fn);
+    ['sopa', initWordsearch], ['carreras', initRacers], ['motos', initMoto], ['mi vida', initLife], ['dentista', initDentist], ['medico', initDoctor]]) await safe(name, fn);
   await safe('tiempo', initTimer);
   window.__appOk = true;
 }

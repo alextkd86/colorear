@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // IMPORTANTE: al cambiar cualquier archivo, sube el número de VERSION.
-const VERSION = 'colorear-v40';
+const VERSION = 'colorear-v41';
 const DRAWINGS = [
   'luchador_punetazo',
   'batalla_punos',
@@ -78,6 +78,9 @@ const FILES = [
   'js/vendor/pp/ShaderPass.js',
   'js/vendor/pp/SimplexNoise.js',
   'js/vendor/pp/UnrealBloomPass.js',
+  'js/clinic.js',
+  'js/dentist.js',
+  'js/doctor.js',
   'js/life.js',
   'js/life-avatar.js',
   'js/life-furniture.js',
