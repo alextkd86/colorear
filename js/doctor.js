@@ -5,14 +5,23 @@
 import { $, el, sfx, say, shuffle, setStars, setHud, showWin, openPlay, show } from './common.js';
 import {
   PATIENTS, Stage, Tray, Particles, openWaiting, drawHead, drawTool, drawSpark, drawStar, drawHeart, bubble, csfx, loopStart, loopStop,
-  ell, rrect, shade, rgba, TIP, sayOnce, noise,
+  ell, rrect, shade, rgba, TIP, sayOnce, noise, unlocked, addCured, rewardText,
+  Guide, narr, patientSay, voiceTick,
 } from './clinic.js';
+
+const SAY = {
+  thermo: 'el termómetro', syrup: 'el jarabe', cloth: 'el paño frío', cotton: 'el algodón', tweezers: 'las pinzas', disinf: 'el spray de la herida',
+  plaster: 'la tirita', cream: 'la crema', xray: 'los rayos X', cast: 'la escayola', stickers: 'las pegatinas', tissue: 'el pañuelo', stetho: 'el fonendo',
+  lamp: 'la linterna', throat: 'el spray de la garganta', otoscope: 'el aparato del oído', swab: 'el bastoncillo', drops: 'las gotas', ice: 'el hielo',
+  lolly: 'la piruleta', hammer: 'el martillo', bottle: 'la bolsa caliente',
+};
 
 const GAME = 'medico';
 const NAMES = {
   thermo: 'Termómetro', syrup: 'Jarabe', cloth: 'Paño frío', cotton: 'Algodón', tweezers: 'Pinzas', disinf: 'Desinfectante',
   plaster: 'Tirita', cream: 'Crema', xray: 'Rayos X', cast: 'Escayola', stickers: 'Pegatinas', tissue: 'Pañuelo', stetho: 'Fonendo',
   lamp: 'Linterna', throat: 'Spray de garganta', otoscope: 'Mirar el oído', swab: 'Bastoncillo', drops: 'Gotas', ice: 'Hielo', lolly: 'Piruleta',
+  hammer: 'Martillo de reflejos', bottle: 'Bolsa de agua caliente',
 };
 const AILS = {
   fever: { emoji: '🤒', say: '¡Tengo fiebre!', tools: ['thermo', 'syrup', 'cloth'] },
@@ -23,12 +32,18 @@ const AILS = {
   ear: { emoji: '👂', say: '¡Me duele el oído!', tools: ['otoscope'] },
   eye: { emoji: '👁️', say: '¡Me pica el ojo!', tools: ['lamp'] },
   bump: { emoji: '🤕', say: '¡Me he dado un golpe en la cabeza!', tools: ['ice'] },
+  tummy: { emoji: '😣', say: '¡Me duele la tripa!', tools: ['stetho', 'bottle'] },
 };
-const ORDER = ['thermo', 'syrup', 'cloth', 'cotton', 'tweezers', 'disinf', 'plaster', 'cream', 'xray', 'cast', 'stickers', 'tissue', 'stetho', 'lamp', 'otoscope', 'ice', 'lolly'];
+const ORDER = ['thermo', 'syrup', 'cloth', 'cotton', 'tweezers', 'disinf', 'plaster', 'cream', 'xray', 'cast', 'stickers', 'tissue', 'stetho', 'bottle', 'lamp', 'otoscope', 'ice', 'hammer', 'lolly'];
 const PICK = { peque: 2, mayor: 3, experto: 4 };
-const PLASTERS = [{ id: 'star', color: '#ffcc99' }, { id: 'heart', color: '#f8bbd0' }, { id: 'dino', color: '#c5e1a5' }, { id: 'plain', color: '#90caf9' }];
-const CASTS = ['#ffffff', '#f48fb1', '#81d4fa', '#a5d6a7', '#ffe082', '#ce93d8'];
-const STICK = ['star', 'heart', 'smile', 'flower'];
+const PLASTERS = [{ id: 'star', color: '#ffcc99' }, { id: 'heart', color: '#f8bbd0' }, { id: 'dino', color: '#c5e1a5' }, { id: 'plain', color: '#90caf9' },
+  { id: 'unicornio', color: '#e1bee7', lock: 'plaster:unicornio' }, { id: 'coche', color: '#ffe0b2', lock: 'plaster:coche' }];
+const CASTS = ['#ffffff', '#f48fb1', '#81d4fa', '#a5d6a7', '#ffe082', '#ce93d8', 'estrellas', 'arcoiris'];
+const CAST_LOCK = { estrellas: 'cast:estrellas', arcoiris: 'cast:arcoiris' };
+const CAST_ICON = { estrellas: '#283593', arcoiris: '#ce93d8' };
+const STICK = ['star', 'heart', 'smile', 'flower', 'dino', 'corona', 'arcoiris'];
+const STICK_LOCK = { dino: 'sticker:dino', corona: 'sticker:corona', arcoiris: 'sticker:arcoiris' };
+const BELLY = { x: 500, y: 600 };
 
 // Posiciones en el cuerpo (mundo de 1000 x 1000)
 const HEAD = { x: 500, y: 250, r: 150 };
@@ -75,17 +90,20 @@ function start(P, diff, plan = null) {
   let pool = plan ? [...plan] : shuffle(Object.keys(AILS));
   if (diff === 'peque') pool = [pool[0], ...pool.slice(1).filter((a) => a !== 'ear')];
   const ails = window.__docAils || pool.slice(0, n); // __docAils: solo para las pruebas
-  const b = openPlay({ hud: [`🩺 ${P.name}`, '✔️ 0'], onBack: () => { loopStop(); S?.stage.stop(); S = null; openRoom(); } });
+  const b = openPlay({ hud: [`🩺 ${P.name}`, '✔️ 0'], extra: { label: '❓', onClick: () => S?.guide.help() }, onBack: () => { loopStop(); S?.stage.stop(); S = null; openRoom(); } });
   b.className = 'play-body cl doc';
   const stageEl = el('div', { className: 'cl-stage' });
   const finish = el('button', { className: 'cl-finish', hidden: true, textContent: '✅ ¡Curado!' });
   const back = el('button', { className: 'cl-back2', hidden: true, textContent: '⬅️ Volver' });
   stageEl.append(finish, back);
-  b.append(stageEl);
+  const main = el('div', { className: 'cl-main' });
+  main.append(stageEl);
+  b.append(main);
   S = {
     P, diff, ails, scene: 'main', zoom: 1, fx: new Particles(), tool: null, opt: { plaster: 'star', cast: CASTS[0], stickers: 'star' },
     expr: 'worried', exprT: 0, say: null, sayT: 0, ptr: null, solved: new Set(), allDone: false, lolly: false, t: 0, lastSnd: 0, flying: [], grab: null,
     st: {}, stickers: [], reading: null, measureT: 0, stethoT: 0, beatT: 0, sneeze: 0,
+    enter: 0, leave: 0, kickT: { '-1': 9, 1: 9 }, squirm: 0, rumbleT: 0,
   };
   setup();
   S.stage = new Stage(stageEl, {
@@ -93,13 +111,14 @@ function start(P, diff, plan = null) {
     fit: (w, h) => (S.scene !== 'main' ? (h > w * 1.1 ? { x0: 110, y0: 170, x1: 890, y1: 880 } : { x0: 40, y0: 120, x1: 960, y1: 900 }) : h > w * 1.1 ? { x0: 180, y0: 40, x1: 820, y1: 930 } : { x0: 60, y0: 40, x1: 940, y1: 930 }),
   });
   S.tray = new Tray(b, S.stage, { onPick: pickTool });
+  S.guide = new Guide(main, b, S.tray);
   S.finish = finish; finish.onclick = doFinish;
   S.back = back; back.onclick = () => goScene('main');
   refreshTray();
   updateHud();
   const first = AILS[ails[0]].say;
   talk(first, 3.5);
-  say(`Hola, soy ${P.name}. ${first}`);
+  setTimeout(() => { if (S?.P === P) patientSay(P, `Hola, soy ${P.name}. ${first}`); }, 1300);
   window.__doc = {
     S, nextTool, solvedNow,
     w2c: (x, y) => { const r = S.stage.canvas.getBoundingClientRect(); return { x: r.left + S.stage.ox + x * S.stage.s, y: r.top + S.stage.oy + y * S.stage.s }; },
@@ -139,6 +158,7 @@ function setup() {
     }
     if (a === 'eye') st.eye = { specks: Array.from({ length: hard ? 5 : 3 }, () => ({ x: rnd(330, 670), y: rnd(420, 600), vx: rnd(-20, 20), vy: rnd(-12, 12), gone: false })), red: 1, done: false, drops: [] };
     if (a === 'bump') st.bump = { size: 1 };
+    if (a === 'tummy') st.tummy = { listen: 0, bottle: false, bottleT: 0 };
   }
 }
 
@@ -152,6 +172,7 @@ function refreshTray() {
     const need = new Set();
     for (const a of S.ails) for (const id of AILS[a].tools) need.add(id);
     if (S.ails.includes('eye')) need.add('lamp');
+    need.add('hammer');
     if (S.allDone) need.add('lolly');
     ids = ORDER.filter((id) => need.has(id));
   }
@@ -160,16 +181,19 @@ function refreshTray() {
 }
 function toolOpt(id) {
   if (id === 'plaster') { const o = PLASTERS.find((x) => x.id === S.opt.plaster); return { color: o.color, deco: o.id }; }
-  if (id === 'cast') return { color: S.opt.cast };
+  if (id === 'cast') return { color: CAST_ICON[S.opt.cast] || S.opt.cast };
   if (id === 'thermo') return { label: S.reading || '--,-' };
   return {};
 }
 function pickTool(id) {
   S.tool = id; S.tray.select(id);
   let opts = null; let key = null;
-  if (id === 'plaster') { key = 'plaster'; opts = PLASTERS.map((o) => ({ id: o.id, icon: iconCanvas('plaster', { color: o.color, deco: o.id }) })); }
-  if (id === 'cast') { key = 'cast'; opts = CASTS.map((c) => ({ id: c, color: c })); }
-  if (id === 'stickers') { key = 'stickers'; opts = STICK.map((k) => ({ id: k, icon: stickerCanvas(k) })); }
+  if (id === 'plaster') { key = 'plaster'; opts = PLASTERS.filter((o) => unlocked(o.lock)).map((o) => ({ id: o.id, icon: iconCanvas('plaster', { color: o.color, deco: o.id }) })); }
+  if (id === 'cast') {
+    key = 'cast';
+    opts = CASTS.filter((c) => unlocked(CAST_LOCK[c])).map((c) => ({ id: c, color: c === 'estrellas' ? '#283593' : c === 'arcoiris' ? 'linear-gradient(135deg,#ef5350,#ffca28,#66bb6a,#42a5f5,#ab47bc)' : c, emoji: c === 'estrellas' ? '⭐' : '' }));
+  }
+  if (id === 'stickers') { key = 'stickers'; opts = STICK.filter((k) => unlocked(STICK_LOCK[k])).map((k) => ({ id: k, icon: stickerCanvas(k) })); }
   S.tray.options(opts, key ? S.opt[key] : null, (v) => {
     S.opt[key] = v; S.tray.redraw(id, toolOpt(id));
     if (key === 'cast' && S.st.arm && S.st.arm.cast > 0) S.st.arm.color = v;
@@ -178,7 +202,7 @@ function pickTool(id) {
 function iconCanvas(id, opt) { const c = el('canvas', { width: 112, height: 112 }); const g = c.getContext('2d'); g.translate(6, 6); drawTool(g, id, opt); return c; }
 function stickerCanvas(k) { const c = el('canvas', { width: 80, height: 80 }); drawSticker(c.getContext('2d'), 40, 40, 26, k); return c; }
 
-function talk(text, dur = 2.2) { S.say = text; S.sayT = dur; }
+function talk(text, dur = 2.2) { S.say = text; S.sayT = dur; patientSay(S.P, text); }
 function react(expr, dur = 1.4) { S.expr = expr; S.exprT = dur; }
 
 // ---------------------------------------------------------------- estado
@@ -193,6 +217,7 @@ function solvedNow(a) {
     case 'ear': return st.ear.done;
     case 'eye': return st.eye.done;
     case 'bump': return st.bump.size <= 0.05;
+    case 'tummy': return st.tummy.listen >= 1 && st.tummy.bottleT >= 1.2;
     default: return true;
   }
 }
@@ -211,6 +236,7 @@ function nextTool() {
     if (a === 'ear') return 'otoscope';
     if (a === 'eye') return 'lamp';
     if (a === 'bump') return 'ice';
+    if (a === 'tummy') return st.tummy.listen < 1 ? 'stetho' : 'bottle';
   }
   return S.allDone && !S.lolly ? 'lolly' : null;
 }
@@ -221,7 +247,7 @@ function where(tool) {
   if (S.scene === 'eye' || S.scene === 'throat') return { x: 500, y: 500 };
   return {
     thermo: FOREHEAD, syrup: MOUTH, cloth: FOREHEAD, cotton: KNEE, tweezers: KNEE, disinf: KNEE, plaster: KNEE, cream: st.bites?.bumps.find((b) => b.a > 0.1),
-    xray: ARM.b, cast: ARM.b, tissue: NOSE, stetho: CHEST, lamp: S.ails.includes('cold') && !st.cold?.throat.done ? MOUTH : EYE, otoscope: EAR, ice: BUMP, lolly: MOUTH,
+    xray: ARM.b, cast: ARM.b, tissue: NOSE, stetho: st.cold && st.cold.stetho < 1 ? CHEST : BELLY, bottle: BELLY, hammer: { x: 440, y: 700 }, lamp: S.ails.includes('cold') && !st.cold?.throat.done ? MOUTH : EYE, otoscope: EAR, ice: BUMP, lolly: MOUTH,
   }[tool];
 }
 function check() {
@@ -229,7 +255,7 @@ function check() {
     if (!S.solved.has(a) && solvedNow(a)) {
       S.solved.add(a);
       csfx.done(); react('happy', 2);
-      const lines = { fever: '¡Ya no tengo fiebre!', scrape: '¡Qué tirita tan chula!', bites: '¡Ya no me pica!', arm: '¡Mi escayola!', cold: '¡Ya respiro bien!', ear: '¡Ya oigo genial!', eye: '¡Ya veo muy bien!', bump: '¡Ya no me duele!' };
+      const lines = { fever: '¡Ya no tengo fiebre!', scrape: '¡Qué tirita tan chula!', bites: '¡Ya no me pica!', arm: '¡Mi escayola!', cold: '¡Ya respiro bien!', ear: '¡Ya oigo genial!', eye: '¡Ya veo muy bien!', bump: '¡Ya no me duele!', tummy: '¡Ya no me duele la tripa!' };
       talk(lines[a], 2.4);
       S.fx.burst(HEAD.x, HEAD.y, 'heart', 8, { speed: 220, size: 16, life: 1 });
     }
@@ -237,17 +263,30 @@ function check() {
   updateHud();
   if (!S.allDone && S.ails.every((a) => S.solved.has(a))) {
     S.allDone = true;
-    setTimeout(() => { if (!S) return; refreshTray(); talk('¿Me das una piruleta?', 3); say('¡Muy bien, doctor! ¿Le das una piruleta?'); }, 900);
+    refreshTray();
+    setTimeout(() => { if (!S) return; talk('¿Me das una piruleta?', 3); }, 900);
   }
 }
 function updateHud() { setHud(1, `✔️ ${S.solved.size} / ${S.ails.length}`); }
 
 function doFinish() {
   loopStop();
+  if (!S.leave) {
+    // el paciente se despide y se va andando
+    S.leave = 0.0001; S.finish.hidden = true; S.tool = null; S.tray.select(null); S.tray.options(null);
+    talk('¡Adiós! ¡Gracias, doctor!', 2.4); S.guide.hide();
+    return;
+  }
+  endGame();
+}
+function endGame() {
+  if (S.ended) return;
+  S.ended = true;
   setStars(GAME, S.P.id, 3);
   const P = S.P; const diff = S.diff;
+  const rw = rewardText(addCured(GAME));
   showWin({
-    title: '¡Paciente curado!', stars: 3, text: `${P.name} se va a casa feliz 💖`,
+    title: '¡Paciente curado!', stars: 3, text: `${P.name} se va a casa feliz 💖${rw ? `\n${rw}` : ''}`,
     nextLabel: '➡️ Otro paciente', onNext: () => { const o = PATIENTS.filter((q) => q.id !== P.id); start(o[Math.floor(Math.random() * o.length)], diff); },
     againLabel: '🔁 Otra vez', onAgain: () => start(P, diff),
     menuLabel: '🪑 Sala de espera', onMenu: () => openRoom(),
@@ -273,10 +312,15 @@ function sceneDone(line) {
 // ---------------------------------------------------------------- tocar
 function down(p) {
   S.ptr = p;
+  if (S.enter < 1 || S.leave > 0) return;
   const id = S.tool; const st = S.st;
   // el mosquito se espanta tocándolo
   if (S.scene === 'main' && st.bites && !st.bites.mosq.gone && dist(p, st.bites.mosq) < 70) { st.bites.mosq.gone = true; st.bites.mosq.vy = -500; st.bites.mosq.vx = 300; csfx.zip(); talk('¡Adiós, mosquito!', 1.6); return; }
-  if (!id) { const nt = nextTool(); if (nt) { S.tray.hint(nt); sayOnce(`Elige ${NAMES[nt].toLowerCase()} abajo`); } return; }
+  if (!id) {
+    if (S.scene === 'main' && onBody(p) && dist(p, HEAD) > 120) { tickle(); return; }
+    const nt = nextTool(); if (nt) { S.tray.hint(nt); S.guide.help(); }
+    return;
+  }
   if (S.scene === 'main') downMain(p, id, st);
   else if (S.scene === 'ear') {
     const e = st.ear;
@@ -294,7 +338,29 @@ function down(p) {
   move(p, 0);
 }
 
+function tickle() {
+  S.squirm = 0.7; react('happy', 1.2);
+  const l = ['¡Je, je, je!', '¡Cosquillas no!', '¡Ji, ji, ji!', '¡Ja, ja, ja!'][Math.floor(Math.random() * 4)];
+  talk(l, 1.3);
+  for (let i = 0; i < 4; i++) setTimeout(() => csfx.pop(), i * 90);
+}
 function downMain(p, id, st) {
+  if (id === 'hammer') {
+    for (const sx of [-1, 1]) {
+      if (dist(p, { x: 500 + sx * 60, y: 700 }) < 85) {
+        S.kickT[sx] = 0; csfx.pop(); csfx.zip(); react('surprised', 0.8);
+        const l = ['¡Hala, mi pierna!', '¡Je, je!', '¡Boing!', '¡Se mueve sola!'][Math.floor(Math.random() * 4)];
+        talk(l, 1.4);
+        S.fx.burst(500 + sx * 60, 700, 'star', 5, { speed: 160, size: 12 });
+      }
+    }
+  }
+  if (id === 'bottle' && dist(p, BELLY) < 120) {
+    const tm = st.tummy;
+    if (!tm) { talk('¡Qué calentito!', 1.4); }
+    else if (tm.listen < 1) { talk('Primero escucha mi tripa', 1.8); sayOnce('Primero escucha la tripa con el fonendo'); S.tray.hint('stetho'); }
+    else if (!tm.bottle) { tm.bottle = true; csfx.squish(); talk('¡Qué calentito!', 1.8); react('happy', 1.4); }
+  }
   if (id === 'thermo' && (dist(p, FOREHEAD) < 140 || dist(p, MOUTH) < 80)) { S.measureT = 0.0001; }
   if (id === 'cloth' && dist(p, FOREHEAD) < 150) {
     if (st.fever && !st.fever.cloth) { st.fever.cloth = true; csfx.squish(); talk('¡Qué fresquito!', 1.8); react('happy', 1.2); check(); }
@@ -335,7 +401,7 @@ function downMain(p, id, st) {
     talk('¡Oigo muy bien!', 1.4);
   }
   if (id === 'lolly' && S.allDone && (dist(p, MOUTH) < 120 || dist(p, { x: 660, y: 690 }) < 100)) {
-    S.lolly = true; csfx.done(); csfx.sparkle(); react('happy', 999); talk('¡Gracias, doctor!', 3); say('¡Gracias, doctor!');
+    S.lolly = true; csfx.done(); csfx.sparkle(); react('happy', 999); talk('¡Gracias, doctor!', 3);
     S.fx.burst(HEAD.x, HEAD.y, 'heart', 14, { speed: 260, size: 18, life: 1.2 });
     S.tray.select(null); S.tool = null;
     setTimeout(() => { if (S) S.finish.hidden = false; }, 600);
@@ -411,8 +477,55 @@ function up() {
 }
 
 // ---------------------------------------------------------------- tiempo
+// lo que hay que hacer ahora: herramienta, frase y gesto en su sitio
+function step() {
+  if (S.enter < 1 || S.leave > 0) return null;
+  if (S.lolly) return { emoji: '✅', text: '¡Curado! Toca el botón verde' };
+  const nt = nextTool(); if (!nt) return null;
+  const st = S.st; let at = where(nt) || { x: 500, y: 500 }; let kind = 'tap'; let to = null; let text = '';
+  switch (nt) {
+    case 'thermo': kind = 'hold'; text = 'Mantén el termómetro en la frente'; break;
+    case 'syrup': kind = 'drag'; to = MOUTH; at = { x: 760, y: 760 }; text = 'Lleva el jarabe a la boca'; break;
+    case 'cloth': text = 'Toca la frente para ponerle el paño'; break;
+    case 'cotton': { const d = st.scrape.dirt.find((q) => q.a > 0.1); at = d || KNEE; kind = 'rub'; text = 'Frota la herida para limpiarla'; break; }
+    case 'tweezers':
+      if (S.scene === 'ear') { at = st.ear.bug; kind = 'drag'; to = { x: 840, y: 240 }; text = 'Saca la mariquita: arrastra hacia fuera'; }
+      else { const sp = st.scrape.splinters.find((q) => !q.out); at = sp; kind = 'drag'; to = { x: sp.x + 150, y: sp.y + 90 }; text = 'Saca las astillas: arrastra hacia fuera'; }
+      break;
+    case 'disinf': kind = 'hold'; text = 'Mantén el spray en la herida'; break;
+    case 'plaster': text = 'Toca la herida para ponerle la tirita'; break;
+    case 'cream': kind = 'rub'; text = 'Frota la crema en los granitos rojos'; break;
+    case 'xray': kind = 'rub'; text = 'Pasa los rayos X por el brazo'; break;
+    case 'cast': kind = 'rub'; at = { x: 345, y: 610 }; text = 'Frota el brazo para ponerle la escayola'; break;
+    case 'tissue': text = 'Toca la nariz con el pañuelo'; break;
+    case 'stetho': kind = 'hold'; text = at === CHEST ? 'Mantén el fonendo en el pecho' : 'Mantén el fonendo en la tripa'; break;
+    case 'bottle': text = 'Toca la tripa para ponerle la bolsa'; break;
+    case 'lamp': text = at === MOUTH ? 'Toca la boca para mirar la garganta' : 'Toca el ojo para mirarlo'; break;
+    case 'otoscope': text = 'Toca la oreja para mirar dentro'; break;
+    case 'ice': kind = 'rub'; text = 'Frota el hielo en el chichón'; break;
+    case 'throat': kind = 'hold'; at = { x: 500, y: 480 }; text = 'Mantén el spray dentro de la boca'; break;
+    case 'swab': kind = 'rub'; text = 'Frota la cera con el bastoncillo'; break;
+    case 'drops': at = S.scene === 'eye' ? { x: 500, y: 330 } : { x: 520, y: 520 }; text = S.scene === 'eye' ? 'Toca encima del ojo para echar gotas' : 'Toca la oreja para echar gotas'; break;
+    case 'lolly': text = 'Dale la piruleta: toca su boca'; break;
+    default: break;
+  }
+  return { tool: nt, toolSay: SAY[nt], toolOpt: toolOpt(nt), text, gesture: { kind, x: at.x, y: at.y, x2: to?.x, y2: to?.y } };
+}
+
 function update(dt, t) {
   S.t = t;
+  S.curStep = step();
+  S.guide.setChips(S.ails.map((a) => ({ emoji: AILS[a].emoji, done: S.solved.has(a) })));
+  S.guide.update(dt, S.curStep, S.tool, S.stage?.down);
+  if (S.diff === 'peque' && S.enter >= 1 && !S.leave && !S.lolly && !S.stage?.down) {
+    const nt = nextTool();
+    if (nt && nt !== S.tool && (performance.now() - (S.stage.touchT || 0)) / 1000 > 0.9) pickTool(nt);
+  }
+  if (S.enter < 1) S.enter = Math.min(1, S.enter + dt / 1.4);
+  if (S.leave > 0 && S.leave < 1) { S.leave = Math.min(1, S.leave + dt / 1.5); if (S.leave >= 1) endGame(); }
+  for (const k of ['-1', '1']) S.kickT[k] += dt;
+  if (S.squirm > 0) S.squirm -= dt;
+  if (S.st.tummy?.bottle) S.st.tummy.bottleT += dt;
   if (S.zoom < 1) S.zoom = Math.min(1, S.zoom + dt * 3);
   if (S.exprT > 0) { S.exprT -= dt; if (S.exprT <= 0) S.expr = S.allDone ? 'happy' : (S.solved.size ? 'normal' : 'worried'); }
   if (S.sayT > 0) S.sayT -= dt;
@@ -430,7 +543,7 @@ function update(dt, t) {
         S.reading = tmp; S.tray.redraw('thermo', toolOpt('thermo'));
         csfx.beep(); talk(`🌡️ ${tmp} ºC ${fev ? '🔥' : '👍'}`, 2.6);
         if (st.fever) st.fever.measured = true;
-        sayOnce(fev ? 'Tiene fiebre. Dale jarabe.' : '¡Temperatura normal!');
+        narr(fev ? `¡${tmp} grados! Tiene fiebre. Dale jarabe.` : `${tmp} grados. ¡Temperatura normal!`, { force: true });
         check();
       }
     }
@@ -445,7 +558,15 @@ function update(dt, t) {
       }
       for (let i = 0; i < 2; i++) S.fx.add({ x: p.x, y: p.y, vx: rnd(-150, 150), vy: rnd(-80, 200), kind: 'mist', size: rnd(10, 16), color: 'rgba(255,255,255,0.6)', life: 0.5 });
     }
-    if (held && id === 'stetho' && dist(p, CHEST) < 150) {
+    if (held && id === 'stetho' && dist(p, BELLY) < 95 && dist(p, BELLY) < dist(p, CHEST)) {
+      S.rumbleT -= dt;
+      if (S.rumbleT <= 0) { S.rumbleT = 1; noise({ dur: 0.6, freq: 160, q: 3, vol: 0.3, slide: 90 }); S.fx.add({ x: p.x + rnd(-30, 30), y: p.y - 40, vx: 0, vy: -90, kind: 'note', size: 14, color: '#8d6e63', life: 0.9 }); }
+      const tm = st.tummy;
+      if (tm && tm.listen < 1) {
+        tm.listen = Math.min(1, tm.listen + dt / 2.2);
+        if (tm.listen >= 1) { talk('¡Grrr! Ponle la bolsa caliente', 2.2); S.tray.hint('bottle'); }
+      } else if (Math.random() < 0.006) talk('¡Grrr! ¡Tengo hambre!', 1.6);
+    } else if (held && id === 'stetho' && dist(p, CHEST) < 110) {
       S.beatT -= dt;
       if (S.beatT <= 0) { S.beatT = 0.85; csfx.heart(); S.fx.add({ x: p.x + rnd(-30, 30), y: p.y - 40, vx: 0, vy: -120, kind: 'heart', size: 16, life: 0.9 }); }
       if (st.cold && st.cold.stetho < 1) {
@@ -525,7 +646,7 @@ function draw(g, t) {
     const y = S.scene === 'main' ? 92 : 120;
     bubble(g, S.scene === 'main' ? 640 : 500, y, S.say, 1.15, S.stage.view);
   }
-  drawHand(g, t);
+  S.guide.draw(g, t, S.curStep);
   drawCursor(g, t);
 }
 
@@ -556,13 +677,28 @@ function drawMain(g, t, v) {
   drawRoom(g, v);
   const breathe = Math.sin(t * 2) * 4;
   const shorts = shade(P.shirt, 0.72);
-  // piernas
+  // entra andando y se sube a la camilla; al final se va andando
+  const ein = 1 - (1 - S.enter) ** 2;
+  let dx = (1 - ein) * 700; let dy = 0;
+  if (S.enter < 1) dy = -Math.abs(Math.sin(t * 11)) * 18 * (1 - S.enter) - (S.enter > 0.7 ? Math.sin(((S.enter - 0.7) / 0.3) * Math.PI) * 70 : 0);
+  if (S.leave > 0) { dx = -(S.leave ** 1.6) * 900; dy = -Math.abs(Math.sin(t * 11)) * 18; }
+  if (S.squirm > 0) dx += Math.sin(t * 40) * 8 * S.squirm;
+  g.save(); g.translate(dx, dy);
+  // sombra en la camilla
+  g.fillStyle = 'rgba(0,0,0,0.08)'; ell(g, 500, 660, 190, 22); g.fill();
+  // piernas (se balancean; con el martillo dan una patadita)
   for (const sx of [-1, 1]) {
     const x = 500 + sx * 60;
     g.fillStyle = shorts; ell(g, x, 665, 62, 44); g.fill();
+    const kt = S.kickT[sx]; const kick = kt < 0.55 ? Math.sin((kt / 0.55) * Math.PI) : 0;
+    const sw = Math.sin(t * 2.4 + (sx > 0 ? 1.7 : 0));
+    g.save(); g.translate(x, 680); g.rotate(sw * 0.05); g.scale(1 + kick * 0.18, 1 - 0.05 * (1 + sw) * 0.5 - kick * 0.5); g.translate(-x, -680);
     g.fillStyle = shade(P.fur, 0.96); rrect(g, x - 34, 670, 68, 190, 30); g.fill();
-    g.fillStyle = shade(P.fur, 0.9); ell(g, x, 870, 52, 30); g.fill();
-    g.fillStyle = P.fur2; ell(g, x, 878, 28, 14); g.fill();
+    g.fillStyle = shade(P.fur, 0.9); ell(g, x, 870, 52 * (1 + kick * 0.3), 30 * (1 + kick * 0.6)); g.fill();
+    g.fillStyle = P.fur2; ell(g, x, 878, 28 * (1 + kick * 0.3), 14 * (1 + kick * 0.6)); g.fill();
+    if (sx === -1 && st.scrape) drawWound(g, st.scrape);
+    if (st.bites) for (const b of st.bites.bumps) if (b.y > 690 && (sx < 0 ? b.x < 500 : b.x >= 500)) drawBite(g, b);
+    g.restore();
   }
   // brazos
   const arm = (sx, broken) => {
@@ -580,9 +716,12 @@ function drawMain(g, t, v) {
       if (a.cast > 0) {
         const n = a.cast;
         g.save(); g.lineCap = 'round';
-        g.strokeStyle = a.color; g.lineWidth = 70;
         const y0 = 540; const y1 = y0 + (700 - y0) * n;
+        if (a.color === 'arcoiris') { const rb = g.createLinearGradient(0, y0, 0, 700); ['#ef9a9a', '#ffe082', '#a5d6a7', '#90caf9', '#ce93d8'].forEach((c, i) => rb.addColorStop(i / 4, c)); g.strokeStyle = rb; }
+        else g.strokeStyle = a.color === 'estrellas' ? '#283593' : a.color;
+        g.lineWidth = 70;
         g.beginPath(); g.moveTo(el2.x - 4, y0); g.lineTo(el2.x - 4 + (hand.x - el2.x) * ((y1 - y0) / 160), y1); g.stroke();
+        if (a.color === 'estrellas') for (let y = y0 + 14; y < y1 - 6; y += 26) drawStar(g, el2.x - 14 + ((y / 26) % 2) * 22 + (hand.x - el2.x) * ((y - y0) / 160), y, 7, '#fff59d');
         g.strokeStyle = 'rgba(0,0,0,0.08)'; g.lineWidth = 3;
         for (let y = y0 + 10; y < y1; y += 18) { g.beginPath(); g.moveTo(el2.x - 36, y); g.lineTo(el2.x + 30, y + 8); g.stroke(); }
         g.restore();
@@ -603,32 +742,21 @@ function drawMain(g, t, v) {
     g.beginPath(); g.moveTo(286, 596); g.quadraticCurveTo(290, 718, 356, 716); g.quadraticCurveTo(424, 706, 414, 600); g.quadraticCurveTo(350, 625, 286, 596); g.fill(); g.stroke();
     g.strokeStyle = 'rgba(249,168,37,0.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(300, 640); g.quadraticCurveTo(350, 660, 404, 640); g.stroke();
   }
-  // picaduras
-  if (st.bites) for (const b of st.bites.bumps) {
-    if (b.a <= 0.02) continue;
-    g.fillStyle = `rgba(239,83,80,${0.35 * b.a})`; ell(g, b.x, b.y, 22, 22); g.fill();
-    g.fillStyle = `rgba(229,57,53,${0.9 * b.a})`; ell(g, b.x, b.y, 10, 10); g.fill();
-    g.fillStyle = `rgba(255,255,255,${0.6 * b.a})`; ell(g, b.x - 3, b.y - 3, 3, 3); g.fill();
+  // picaduras de los brazos
+  if (st.bites) for (const b of st.bites.bumps) if (b.y <= 690) drawBite(g, b);
+  // dolor de tripa
+  if (st.tummy && !solvedNow('tummy')) {
+    g.strokeStyle = `rgba(255,112,67,${0.5 + 0.3 * Math.sin(t * 5)})`; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); for (let i = 0; i < 40; i++) { const a = i * 0.45 + t * 3; const r = 8 + i * 1.1; g.lineTo(BELLY.x + Math.cos(a) * r, BELLY.y + Math.sin(a) * r * 0.8); } g.stroke();
   }
-  // herida en la rodilla
-  if (st.scrape) {
-    const s = st.scrape;
-    if (!s.plaster) {
-      g.fillStyle = 'rgba(229,57,53,0.75)'; ell(g, KNEE.x, KNEE.y, 44, 30); g.fill();
-      g.strokeStyle = 'rgba(183,28,28,0.7)'; g.lineWidth = 3;
-      for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(KNEE.x - 30 + i * 4, KNEE.y - 14 + i * 3); g.lineTo(KNEE.x + 24 + i * 4, KNEE.y - 8 + i * 3); g.stroke(); }
-      if (s.disinf > 0) { g.fillStyle = `rgba(255,183,77,${0.35 * s.disinf})`; ell(g, KNEE.x, KNEE.y, 48, 34); g.fill(); }
-      for (const dd of s.dirt) if (dd.a > 0.02) { g.fillStyle = `rgba(109,76,65,${dd.a})`; ell(g, dd.x, dd.y, dd.r, dd.r * 0.8); g.fill(); }
-      for (const sp of s.splinters) if (!sp.out) drawSplinter(g, sp.x, sp.y, sp.ang);
-    } else {
-      g.save(); g.translate(KNEE.x, KNEE.y); g.rotate(s.plaster.ang);
-      g.fillStyle = s.plaster.color; rrect(g, -62, -22, 124, 44, 22); g.fill(); g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 2; g.stroke();
-      g.fillStyle = 'rgba(255,255,255,0.85)'; rrect(g, -22, -16, 44, 32, 6); g.fill();
-      if (s.plaster.id === 'star') drawStar(g, 0, 0, 12, '#ffb300');
-      if (s.plaster.id === 'heart') drawHeart(g, 0, 0, 9, '#ec407a');
-      if (s.plaster.id === 'dino') { g.fillStyle = '#43a047'; ell(g, 0, 3, 12, 7); g.fill(); ell(g, 10, -4, 6, 5); g.fill(); }
-      g.restore();
-    }
+  if (st.tummy?.bottle) {
+    g.save(); g.translate(BELLY.x, BELLY.y + 10); g.rotate(-0.15);
+    g.fillStyle = '#e53935'; rrect(g, -62, -42, 124, 84, 28); g.fill();
+    g.fillStyle = '#ef9a9a'; rrect(g, -48, -32, 96, 14, 7); g.fill();
+    g.fillStyle = '#b71c1c'; rrect(g, 56, -14, 24, 28, 6); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 4; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 20, -8); g.lineTo(i * 20, 28); g.stroke(); }
+    g.restore();
+    if (Math.random() < 0.05) S.fx.add({ x: BELLY.x + rnd(-40, 40), y: BELLY.y - 30, vx: 0, vy: -60, kind: 'mist', size: 10, color: 'rgba(255,171,145,0.5)', life: 0.8 });
   }
   // pegatinas
   for (const k of S.stickers) { g.save(); g.translate(k.x, k.y); g.rotate(k.rot); drawSticker(g, 0, 0, 22, k.k); g.restore(); }
@@ -665,6 +793,7 @@ function drawMain(g, t, v) {
     g.fillStyle = `rgba(126,87,194,${0.35 * st.bump.size})`; ell(g, BUMP.x, BUMP.y, r * 0.8, r * 0.7); g.fill();
     for (let i = 0; i < 3; i++) { const a = t * 3 + (i / 3) * Math.PI * 2; drawStar(g, BUMP.x + Math.cos(a) * 70, BUMP.y - 30 + Math.sin(a) * 22, 12 * st.bump.size + 4, '#ffd54f'); }
   }
+  g.restore();
   // mosquito
   const m = st.bites?.mosq;
   if (m && m.y > -100) {
@@ -690,6 +819,43 @@ function drawMain(g, t, v) {
   }
 }
 
+function drawBite(g, b) {
+  if (b.a <= 0.02) return;
+  g.fillStyle = `rgba(239,83,80,${0.35 * b.a})`; ell(g, b.x, b.y, 22, 22); g.fill();
+  g.fillStyle = `rgba(229,57,53,${0.9 * b.a})`; ell(g, b.x, b.y, 10, 10); g.fill();
+  g.fillStyle = `rgba(255,255,255,${0.6 * b.a})`; ell(g, b.x - 3, b.y - 3, 3, 3); g.fill();
+}
+function drawWound(g, s) {
+  if (!s.plaster) {
+    g.fillStyle = 'rgba(229,57,53,0.75)'; ell(g, KNEE.x, KNEE.y, 44, 30); g.fill();
+    g.strokeStyle = 'rgba(183,28,28,0.7)'; g.lineWidth = 3;
+    for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(KNEE.x - 30 + i * 4, KNEE.y - 14 + i * 3); g.lineTo(KNEE.x + 24 + i * 4, KNEE.y - 8 + i * 3); g.stroke(); }
+    if (s.disinf > 0) { g.fillStyle = `rgba(255,183,77,${0.35 * s.disinf})`; ell(g, KNEE.x, KNEE.y, 48, 34); g.fill(); }
+    for (const dd of s.dirt) if (dd.a > 0.02) { g.fillStyle = `rgba(109,76,65,${dd.a})`; ell(g, dd.x, dd.y, dd.r, dd.r * 0.8); g.fill(); }
+    for (const sp of s.splinters) if (!sp.out) drawSplinter(g, sp.x, sp.y, sp.ang);
+  } else {
+    g.save(); g.translate(KNEE.x, KNEE.y); g.rotate(s.plaster.ang);
+    g.fillStyle = s.plaster.color; rrect(g, -62, -22, 124, 44, 22); g.fill(); g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.85)'; rrect(g, -22, -16, 44, 32, 6); g.fill();
+    plasterDeco(g, s.plaster.id, 1);
+    g.restore();
+  }
+}
+export function plasterDeco(g, id, k) {
+  if (id === 'star') drawStar(g, 0, 0, 12 * k, '#ffb300');
+  if (id === 'heart') drawHeart(g, 0, 0, 9 * k, '#ec407a');
+  if (id === 'dino') { g.fillStyle = '#43a047'; ell(g, 0, 3 * k, 12 * k, 7 * k); g.fill(); ell(g, 10 * k, -4 * k, 6 * k, 5 * k); g.fill(); }
+  if (id === 'unicornio') {
+    g.fillStyle = '#ffffff'; ell(g, 0, 2 * k, 10 * k, 8 * k); g.fill();
+    g.fillStyle = '#ffd54f'; g.beginPath(); g.moveTo(-3 * k, -5 * k); g.lineTo(2 * k, -16 * k); g.lineTo(4 * k, -4 * k); g.closePath(); g.fill();
+    g.fillStyle = '#f48fb1'; ell(g, -8 * k, -2 * k, 4 * k, 6 * k); g.fill(); g.fillStyle = '#ce93d8'; ell(g, -10 * k, 4 * k, 3 * k, 5 * k); g.fill();
+  }
+  if (id === 'coche') {
+    g.fillStyle = '#e53935'; rrect(g, -13 * k, -4 * k, 26 * k, 9 * k, 3 * k); g.fill(); rrect(g, -7 * k, -10 * k, 13 * k, 8 * k, 3 * k); g.fill();
+    g.fillStyle = '#263238'; ell(g, -7 * k, 6 * k, 3.5 * k, 3.5 * k); g.fill(); ell(g, 7 * k, 6 * k, 3.5 * k, 3.5 * k); g.fill();
+    g.fillStyle = '#b3e5fc'; g.fillRect(-4 * k, -8 * k, 7 * k, 4 * k);
+  }
+}
 function drawSplinter(g, x, y, ang) {
   g.save(); g.translate(x, y); g.rotate(ang);
   g.fillStyle = '#8d6e63'; g.beginPath(); g.moveTo(-22, -3); g.lineTo(18, -2); g.lineTo(24, 0); g.lineTo(18, 2); g.lineTo(-22, 3); g.closePath(); g.fill();
@@ -702,6 +868,9 @@ export function drawSticker(g, x, y, s, k) {
   g.strokeStyle = 'rgba(0,0,0,0.1)'; g.lineWidth = 2; g.stroke();
   if (k === 'star') drawStar(g, 0, 0, s, '#ffca28');
   else if (k === 'heart') drawHeart(g, 0, 0, s * 0.85, '#ff4f8b');
+  else if (k === 'dino') { g.fillStyle = '#66bb6a'; ell(g, 0, s * 0.2, s * 0.7, s * 0.42); g.fill(); ell(g, s * 0.55, -s * 0.2, s * 0.32, s * 0.28); g.fill(); g.fillStyle = '#ffb74d'; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(i * s * 0.3 - s * 0.12, -s * 0.15); g.lineTo(i * s * 0.3, -s * 0.42); g.lineTo(i * s * 0.3 + s * 0.12, -s * 0.15); g.fill(); } g.fillStyle = '#212121'; ell(g, s * 0.62, -s * 0.25, s * 0.06, s * 0.06); g.fill(); }
+  else if (k === 'corona') { g.fillStyle = '#ffca28'; g.beginPath(); g.moveTo(-s * 0.8, s * 0.45); g.lineTo(-s * 0.8, -s * 0.3); g.lineTo(-s * 0.4, s * 0.05); g.lineTo(0, -s * 0.6); g.lineTo(s * 0.4, s * 0.05); g.lineTo(s * 0.8, -s * 0.3); g.lineTo(s * 0.8, s * 0.45); g.closePath(); g.fill(); g.fillStyle = '#e53935'; ell(g, 0, s * 0.2, s * 0.13, s * 0.13); g.fill(); }
+  else if (k === 'arcoiris') { ['#ef5350', '#ffca28', '#66bb6a', '#42a5f5', '#ab47bc'].forEach((c, i) => { g.strokeStyle = c; g.lineWidth = s * 0.14; g.beginPath(); g.arc(0, s * 0.35, s * (0.85 - i * 0.15), Math.PI, 0); g.stroke(); }); }
   else if (k === 'flower') { g.fillStyle = '#ba68c8'; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; ell(g, Math.cos(a) * s * 0.45, Math.sin(a) * s * 0.45, s * 0.38, s * 0.38); g.fill(); } g.fillStyle = '#ffeb3b'; ell(g, 0, 0, s * 0.3, s * 0.3); g.fill(); }
   else { g.fillStyle = '#ffd54f'; ell(g, 0, 0, s * 0.9, s * 0.9); g.fill(); g.fillStyle = '#5d4037'; ell(g, -s * 0.3, -s * 0.2, s * 0.1, s * 0.14); g.fill(); ell(g, s * 0.3, -s * 0.2, s * 0.1, s * 0.14); g.fill(); g.strokeStyle = '#5d4037'; g.lineWidth = s * 0.1; g.beginPath(); g.arc(0, s * 0.05, s * 0.45, 0.3, Math.PI - 0.3); g.stroke(); }
   g.restore();

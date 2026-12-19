@@ -4,8 +4,16 @@
 import { $, el, sfx, say, shuffle, setStars, setHud, showWin, openPlay, show } from './common.js';
 import {
   PATIENTS, Stage, Tray, Particles, openWaiting, drawEyes, drawTool, drawGem, drawSpark, bubble, csfx, loopStart, loopStop,
-  ell, rrect, shade, mix, rgba, TIP, sayOnce,
+  ell, rrect, shade, mix, rgba, TIP, sayOnce, unlocked, addCured, rewardText, drawHead, drawStar,
+  Guide, narr, patientSay, voiceTick,
 } from './clinic.js';
+
+// cómo se nombra cada herramienta al hablar
+const SAY = {
+  xray: 'los rayos X', spray: 'el spray de los bichos', tweezers: 'las pinzas', floss: 'el hilo dental', brush: 'el cepillo', water: 'el agua',
+  suction: 'el aspirador', scraper: 'el limpialenguas', scaler: 'el rascador', drill: 'el torno', fill: 'el empaste', uv: 'la luz azul', gel: 'el gel',
+  pliers: 'las tenazas', newtooth: 'el diente nuevo', whiten: 'el blanqueador', mint: 'el spray de menta', brackets: 'el aparato', gem: 'los adornos',
+};
 
 const GAME = 'dentista';
 const CX = 500; const CY = 500; const RX = 400; const RY = 265;
@@ -29,14 +37,22 @@ const TOOLS = {
   mint: { name: 'Spray de menta' },
   brackets: { name: 'Aparato' },
   gem: { name: 'Adornos' },
+  scraper: { name: 'Limpialenguas' },
 };
-const ORDER = ['xray', 'spray', 'tweezers', 'floss', 'brush', 'water', 'suction', 'scaler', 'drill', 'fill', 'uv', 'gel', 'pliers', 'newtooth', 'whiten', 'mint', 'brackets', 'gem'];
+const ORDER = ['xray', 'spray', 'tweezers', 'floss', 'brush', 'water', 'suction', 'scraper', 'scaler', 'drill', 'fill', 'uv', 'gel', 'pliers', 'newtooth', 'whiten', 'mint', 'brackets', 'gem'];
 const FILL_OPTS = [
   { id: '#fffdf4', name: 'Blanco' }, { id: '#cfd8dc', name: 'Plata' }, { id: '#ffd54f', name: 'Oro' },
   { id: '#f8bbd0', name: 'Rosa' }, { id: '#81d4fa', name: 'Azul' }, { id: 'rainbow', name: 'Arcoíris' },
 ];
-const NEW_OPTS = [{ id: 'blanco', name: 'Blanco' }, { id: 'oro', name: 'De oro' }, { id: 'diamante', name: 'De diamante' }, { id: 'arcoiris', name: 'Arcoíris' }];
-const GEM_OPTS = [{ id: 'diamante' }, { id: 'estrella' }, { id: 'corazon' }, { id: 'flor' }];
+const NEW_OPTS = [{ id: 'blanco', name: 'Blanco' }, { id: 'oro', name: 'De oro' }, { id: 'diamante', name: 'De diamante' }, { id: 'arcoiris', name: 'Arcoíris' },
+  { id: 'galaxia', name: 'Galaxia', lock: 'tooth:galaxia' }, { id: 'estrella', name: 'Estrella', lock: 'tooth:estrella' }];
+const GEM_OPTS = [{ id: 'diamante' }, { id: 'estrella' }, { id: 'corazon' }, { id: 'flor' },
+  { id: 'corona', lock: 'gem:corona' }, { id: 'luna', lock: 'gem:luna' }, { id: 'arcoiris', lock: 'gem:arcoiris' }];
+// pasta de dientes de sabores: la espuma sale de su color
+const PASTES = [{ id: 'menta', name: 'Menta', c: '#a5d6a7' }, { id: 'fresa', name: 'Fresa', c: '#f8bbd0' }, { id: 'chicle', name: 'Chicle', c: '#81d4fa' },
+  { id: 'platano', name: 'Plátano', c: '#fff59d', lock: 'paste:platano' }, { id: 'arcoiris', name: 'Arcoíris', c: 'rainbow', lock: 'paste:arcoiris' }];
+const RAINBOW = ['#ef9a9a', '#ffe082', '#a5d6a7', '#90caf9', '#ce93d8'];
+const TOOTH_C = { blanco: '#ffffff', oro: '#ffd54f', diamante: '#b2ebf2', arcoiris: '#f8bbd0', galaxia: '#7e57c2', estrella: '#ffe082' };
 const BRACE_OPTS = ['#ec407a', '#42a5f5', '#66bb6a', '#ffca28', '#ab47bc', '#ff7043'];
 const PROBLEMS = {
   food: { emoji: '🍖', tools: ['tweezers'] },
@@ -49,11 +65,12 @@ const PROBLEMS = {
   breath: { emoji: '💨', tools: ['mint'] },
   floss: { emoji: '🧵', tools: ['floss'] },
   braces: { emoji: '😬', tools: ['brackets'] },
+  tongue: { emoji: '👅', tools: ['scraper'] },
 };
 const PICK = {
-  peque: { n: 3, pool: ['food', 'germs', 'cavity', 'rotten', 'breath'] },
-  mayor: { n: 5, pool: ['food', 'germs', 'tartar', 'cavity', 'rotten', 'stain', 'breath', 'floss'] },
-  experto: { n: 7, pool: ['food', 'germs', 'tartar', 'cavity', 'rotten', 'stain', 'breath', 'floss', 'braces'] },
+  peque: { n: 3, pool: ['food', 'germs', 'cavity', 'rotten', 'breath', 'tongue'] },
+  mayor: { n: 5, pool: ['food', 'germs', 'tartar', 'cavity', 'rotten', 'stain', 'breath', 'floss', 'tongue'] },
+  experto: { n: 7, pool: ['food', 'germs', 'tartar', 'cavity', 'rotten', 'stain', 'breath', 'floss', 'braces', 'tongue'] },
 };
 
 let S = null;
@@ -143,10 +160,11 @@ function start(P, diff, main = null) {
   if (!rest.slice(0, cfg.n - probs.length).some((p) => p === 'cavity' || p === 'rotten')) rest.unshift(Math.random() < 0.5 ? 'cavity' : 'rotten');
   probs = [...probs, ...rest].slice(0, cfg.n);
   if (main && !probs.includes(main)) probs[probs.length - 1] = main;
+  if (window.__dentProbs) probs = [...window.__dentProbs]; // solo para las pruebas
   const wrapBody = openPlayBody(P);
   S = {
     P, diff, probs, teeth: buildTeeth(P), food: [], bits: [], germs: [], foam: [], water: 0, breath: 0,
-    fx: new Particles(), tool: null, opt: { fill: '#fffdf4', newtooth: 'blanco', gem: 'diamante', brackets: BRACE_OPTS[0] },
+    fx: new Particles(), tool: null, opt: { fill: '#fffdf4', newtooth: 'blanco', gem: 'diamante', brackets: BRACE_OPTS[0], paste: 'fresa' }, tongue: [], pulled: 0, wave: null, mouse: null,
     open: 0, expr: 'worried', exprT: 0, say: null, sayT: 0, ptr: null, solved: new Set(), allDone: false, flying: [], grab: null, t: 0,
     lastSnd: 0, needNumb: diff !== 'peque', idle: 0, xrayT: 0,
   };
@@ -158,6 +176,7 @@ function start(P, diff, main = null) {
   });
   S.tray = new Tray(wrapBody.wrap, S.stage, { onPick: pickTool });
   S.tray.set(trayTools());
+  S.guide = new Guide(wrapBody.main, wrapBody.wrap, S.tray);
   S.finish = wrapBody.finish;
   S.finish.onclick = finish;
   updateHud();
@@ -169,17 +188,55 @@ function start(P, diff, main = null) {
   };
   const first = probs.includes('rotten') ? '¡Me duele una muela!' : probs.includes('cavity') ? '¡Me duele un diente!' : '¡Tengo los dientes sucios!';
   talk(first, 3);
-  say(`Hola, soy ${P.name}. ${first} Toca para que abra la boca.`);
+  patientSay(P, `Hola, soy ${P.name}. ${first}`);
 }
 
 function openPlayBody(P) {
-  const b = openPlay({ hud: [`🦷 ${P.name}`, '✔️ 0'], onBack: () => { loopStop(); S?.stage.stop(); S = null; openRoom(); } });
+  const b = openPlay({ hud: [`🦷 ${P.name}`, '✔️ 0'], extra: { label: '❓', onClick: () => S?.guide.help() }, onBack: () => { loopStop(); S?.stage.stop(); S = null; openRoom(); } });
   b.className = 'play-body cl';
+  const main = el('div', { className: 'cl-main' });
   const stageEl = el('div', { className: 'cl-stage' });
   const finish = el('button', { className: 'cl-finish', hidden: true, textContent: '✅ ¡Terminado!' });
   stageEl.append(finish);
-  b.append(stageEl);
-  return { wrap: b, stageEl, finish };
+  main.append(stageEl);
+  b.append(main);
+  return { wrap: b, main, stageEl, finish };
+}
+
+// lo que hay que hacer ahora: herramienta, frase y gesto en su sitio
+function step() {
+  if (!S.open) return { emoji: '👄', text: 'Toca la boca para que la abra', gesture: { kind: 'tap', x: 500, y: 500 } };
+  if (S.mouse) return null;
+  if (S.allDone) return { emoji: '✨', text: S.finish.hidden ? '¡Muy bien!' : 'Pon adornos o toca «Terminado»' };
+  const nt = nextTool(); if (!nt) return null;
+  const T = S.teeth; let at = { x: 500, y: 480 }; let kind = 'rub'; let to = null; let text = '';
+  const tc = (f) => { const t = T.find(f); return t ? toothCenter(t) : null; };
+  switch (nt) {
+    case 'xray': { const t = T.find((q) => q.cavity?.stage === 'hidden'); at = toWorld(t, t.cavity.x, t.cavity.y); text = 'Pasa los rayos X por los dientes'; break; }
+    case 'spray': { const gm = S.germs.find((q) => q.hp > 0); at = germPos(gm); kind = 'hold'; text = 'Echa spray a los bichitos'; break; }
+    case 'tweezers': { const f = S.food.find((q) => !q.out); at = { x: f.x, y: f.y }; kind = 'drag'; to = { x: f.x, y: f.y < CY ? CY - RY - 120 : CY + RY + 120 }; text = 'Arrastra la comida fuera de la boca'; break; }
+    case 'floss': { const b = S.bits.find((q) => q.hp > 0); at = { x: b.x, y: b.y }; text = 'Frota entre los dientes'; break; }
+    case 'brush': { at = tc((q) => q.plaque.some((pp) => pp.a > 0.08)) || at; text = 'Frota los dientes sucios'; break; }
+    case 'water': { const f = S.foam[0]; at = f ? { x: f.x, y: f.y } : at; kind = 'hold'; text = 'Mantén el dedo para quitar la espuma'; break; }
+    case 'suction': { at = { x: 500, y: 700 }; kind = 'hold'; text = 'Mantén el dedo para aspirar el agua'; break; }
+    case 'scraper': { const sp = S.tongue.find((q) => q.a > 0.08); at = { x: sp.x, y: sp.y }; text = 'Frota la lengua blanca'; break; }
+    case 'scaler': { const t = T.find((q) => q.tartar.some((pp) => pp.hp > 0.08)); const sp = t.tartar.find((pp) => pp.hp > 0.08); at = toWorld(t, sp.x, sp.y); text = 'Rasca el sarro marrón'; break; }
+    case 'drill': case 'fill': case 'uv': {
+      const st = { drill: 'dirty', fill: 'clean', uv: 'filled' }[nt];
+      const t = T.find((q) => q.cavity?.stage === st); at = toWorld(t, t.cavity.x, t.cavity.y); kind = 'hold';
+      text = { drill: 'Mantén el torno en el agujero negro', fill: 'Mantén el empaste en el agujero', uv: 'Mantén la luz en el empaste' }[nt]; break;
+    }
+    case 'gel': { const t = T.find((q) => q.rotten); at = toWorld(t, 0, -4); text = 'Frota el gel en la encía de la muela'; break; }
+    case 'pliers': { const t = T.find((q) => q.rotten); at = toothCenter(t); kind = 'drag'; to = { x: at.x, y: at.y + (t.row === 'up' ? 230 : -230) }; text = 'Arrastra la muela hacia fuera'; break; }
+    case 'newtooth': { at = tc((q) => q.missing); kind = 'tap'; text = 'Toca el hueco para poner el diente'; break; }
+    case 'whiten': { at = tc((q) => q.stain > 0.06); text = 'Frota los dientes amarillos'; break; }
+    case 'mint': { kind = 'hold'; text = 'Mantén el dedo para echar menta'; break; }
+    case 'brackets': { at = tc((q) => q.needBrace && !q.bracket); kind = 'tap'; text = 'Toca los dientes torcidos'; break; }
+    default: break;
+  }
+  // que la flecha de arrastrar no se salga de la pantalla
+  if (to) { const v = S.stage.view; to.y = Math.max(v.y0 + 90, Math.min(v.y1 - 90, to.y)); if (Math.abs(to.y - at.y) < 120) to.x = at.x + (at.x < CX ? -200 : 200); }
+  return { tool: nt, toolSay: SAY[nt], toolOpt: toolOpt(nt), text, gesture: { kind, x: at.x, y: at.y, x2: to?.x, y2: to?.y } };
 }
 
 function setup() {
@@ -211,6 +268,10 @@ function setup() {
     }
   }
   if (probs.includes('stain')) for (const t of [...up.slice(1, 7), ...dn.slice(2, 6)]) if (!t.rotten) t.stain = 1;
+  if (probs.includes('tongue')) {
+    const n = S.diff === 'peque' ? 5 : 8;
+    for (let i = 0; i < n; i++) S.tongue.push({ x: CX + rnd(-110, 110), y: CY + rnd(76, 116), r: rnd(20, 32), a: 1, seed: Math.random() * 6 });
+  }
   if (probs.includes('braces')) {
     for (const t of pickN(up.slice(2, 6), 3)) { t.crook = rnd(0.12, 0.2) * (Math.random() < 0.5 ? -1 : 1); t.crookT = t.crook; t.off = { x: rnd(-8, 8), y: rnd(4, 12) }; t.needBrace = true; }
   }
@@ -250,7 +311,8 @@ function trayTools() {
 }
 function toolOpt(id) {
   if (id === 'fill') return { color: S.opt.fill === 'rainbow' ? '#ce93d8' : S.opt.fill };
-  if (id === 'newtooth') return { color: { blanco: '#ffffff', oro: '#ffd54f', diamante: '#b2ebf2', arcoiris: '#f8bbd0' }[S.opt.newtooth] };
+  if (id === 'newtooth') return { color: TOOTH_C[S.opt.newtooth] };
+  if (id === 'brush') { const pa = PASTES.find((x) => x.id === S.opt.paste); return { color: pa.c }; }
   if (id === 'gem') return { variant: S.opt.gem };
   if (id === 'brackets') return { color: S.opt.brackets };
   return {};
@@ -260,10 +322,11 @@ function pickTool(id) {
   S.tool = id;
   S.tray.select(id);
   const opts = id === 'fill' ? FILL_OPTS.map((o) => ({ id: o.id, name: o.name, color: o.id === 'rainbow' ? 'linear-gradient(135deg,#ef5350,#ffca28,#66bb6a,#42a5f5,#ab47bc)' : o.id }))
-    : id === 'newtooth' ? NEW_OPTS.map((o) => ({ id: o.id, name: o.name, icon: miniTooth(o.id) }))
-      : id === 'gem' ? GEM_OPTS.map((o) => ({ id: o.id, icon: miniGem(o.id) }))
-        : id === 'brackets' ? BRACE_OPTS.map((c) => ({ id: c, color: c })) : null;
-  const key = { fill: 'fill', newtooth: 'newtooth', gem: 'gem', brackets: 'brackets' }[id];
+    : id === 'newtooth' ? NEW_OPTS.filter((o) => unlocked(o.lock)).map((o) => ({ id: o.id, name: o.name, icon: miniTooth(o.id) }))
+      : id === 'gem' ? GEM_OPTS.filter((o) => unlocked(o.lock)).map((o) => ({ id: o.id, icon: miniGem(o.id) }))
+        : id === 'brackets' ? BRACE_OPTS.map((c) => ({ id: c, color: c }))
+          : id === 'brush' ? PASTES.filter((o) => unlocked(o.lock)).map((o) => ({ id: o.id, name: o.name, color: o.c === 'rainbow' ? 'linear-gradient(135deg,#ef5350,#ffca28,#66bb6a,#42a5f5,#ab47bc)' : o.c })) : null;
+  const key = { fill: 'fill', newtooth: 'newtooth', gem: 'gem', brackets: 'brackets', brush: 'paste' }[id];
   S.tray.options(opts, key ? S.opt[key] : null, (v) => { S.opt[key] = v; S.tray.redraw(id, toolOpt(id)); });
   if (!S.open) openMouth();
 }
@@ -283,7 +346,7 @@ function openMouth() {
 }
 function tone2() { sfx.note(2); }
 
-function talk(text, dur = 2.2) { S.say = text; S.sayT = dur; }
+function talk(text, dur = 2.2) { S.say = text; S.sayT = dur; patientSay(S.P, text); }
 function react(expr, dur = 1.4) { S.expr = expr; S.exprT = dur; }
 
 // ---------------------------------------------------------------- estado de los problemas
@@ -298,6 +361,7 @@ function remaining() {
   r.cavity = T.some((t) => t.cavity && t.cavity.stage !== 'hard');
   r.rotten = T.some((t) => t.rotten || t.missing);
   r.stain = T.some((t) => t.stain > 0.06);
+  r.tongue = S.tongue.some((x) => x.a > 0.08);
   r.breath = S.breath > 0.03;
   r.braces = T.some((t) => t.needBrace && !t.bracket);
   return r;
@@ -311,6 +375,7 @@ function nextTool() {
   if (T.some((t) => t.plaque.some((p) => p.a > 0.08))) return 'brush';
   if (S.foam.length) return 'water';
   if (S.water > 0.06) return 'suction';
+  if (r.tongue) return 'scraper';
   if (r.tartar) return 'scaler';
   const cav = T.find((t) => t.cavity && t.cavity.stage !== 'hard' && t.cavity.stage !== 'hidden');
   if (cav) return { dirty: 'drill', clean: 'fill', filled: 'uv' }[cav.cavity.stage];
@@ -332,7 +397,7 @@ function checkProgress() {
       react('happy', 1.8);
       const lines = {
         food: '¡Ya no tengo comida!', germs: '¡Adiós bichitos!', plaque: '¡Qué limpios!', tartar: '¡Fuera sarro!', cavity: '¡Ya no me duele!',
-        rotten: '¡Diente nuevo!', stain: '¡Qué blancos!', breath: '¡Huele a menta!', floss: '¡Qué bien!', braces: '¡Dientes rectos!',
+        rotten: '¡Diente nuevo!', stain: '¡Qué blancos!', breath: '¡Huele a menta!', floss: '¡Qué bien!', braces: '¡Dientes rectos!', tongue: '¡Lengua limpita!',
       };
       talk(lines[p] || '¡Bien!', 2);
       for (const t of S.teeth) if (Math.random() < 0.4) S.fx.burst(toothCenter(t).x, toothCenter(t).y, 'spark', 2, { speed: 80, size: 16, life: 0.8 });
@@ -346,8 +411,9 @@ function checkProgress() {
       csfx.sparkle(); sfx.win();
       react('happy', 999);
       talk('¡Qué sonrisa tan bonita!', 3);
-      say(`¡Qué sonrisa tan bonita! Puedes ponerle adornos o terminar.`);
+      narr('¡Qué sonrisa tan bonita! Puedes ponerle adornos, o tocar Terminado.', { force: true });
       for (const t of S.teeth) S.fx.burst(toothCenter(t).x, toothCenter(t).y, 'spark', 3, { speed: 120, size: 18, life: 1.1, colors: ['#fff59d', '#ffffff', '#b2ebf2'] });
+      S.wave = CX - RX - 60; // brillo que recorre los dientes
       S.finish.hidden = false;
     }, 700);
   }
@@ -359,12 +425,23 @@ function updateHud() {
 
 function finish() {
   loopStop();
+  if (S.pulled && !S.mouse) {
+    // de noche viene el Ratoncito Pérez a por el diente
+    S.mouse = { t: 0 }; S.finish.hidden = true; S.tray.options(null); S.tool = null; S.tray.select(null);
+    S.guide.hide();
+    narr(`Esta noche, mientras ${S.P.name} duerme, viene el Ratoncito Pérez a por el diente.`, { force: true });
+    return;
+  }
+  endGame();
+}
+function endGame() {
   setStars(GAME, S.P.id, 3);
   const P = S.P; const diff = S.diff;
+  const rw = rewardText(addCured(GAME));
   showWin({
     title: '¡Dientes perfectos!',
     stars: 3,
-    text: `${P.name} se va con una sonrisa preciosa 😁`,
+    text: `${P.name} se va con una sonrisa preciosa 😁${S.pulled ? ' El Ratoncito Pérez le ha dejado una moneda 🪙.' : ''}${rw ? `\n${rw}` : ''}`,
     nextLabel: '➡️ Otro paciente',
     onNext: () => { const others = PATIENTS.filter((q) => q.id !== P.id); start(others[Math.floor(Math.random() * others.length)], diff); },
     againLabel: '🔁 Otra vez',
@@ -379,13 +456,14 @@ function inMouth(p, pad = 0) { return ((p.x - CX) / (RX + pad)) ** 2 + ((p.y - C
 
 function down(p) {
   S.ptr = p; S.idle = 0;
+  if (S.mouse) { if (S.mouse.t > 1.5 && !S.mouse.end) { S.mouse.end = true; endGame(); } return; }
   if (!S.open) { openMouth(); return; }
   if (S.open < 1) return;
   const id = S.tool;
   if (!id) {
     // sin herramienta: tocar un bichito también lo aplasta; si no, se sugiere la herramienta
     const nt = nextTool();
-    if (nt) { S.tray.hint(nt); sayOnce(`Elige ${TOOLS[nt].name.toLowerCase()} abajo`); }
+    if (nt) { S.tray.hint(nt); S.guide.help(); }
     return;
   }
   if (id === 'pliers') {
@@ -454,7 +532,8 @@ function move(p, d) {
     S.brushAcc = (S.brushAcc || 0) + d;
     if (S.brushAcc > 30 && inMouth(p) && (any || S.foam.length < 25)) {
       S.brushAcc = 0;
-      if (S.foam.length < 70) S.foam.push({ x: p.x + rnd(-30, 30), y: p.y + rnd(-30, 30), r: rnd(18, 30), a: 1, seed: Math.random() * 6 });
+      const pc = PASTES.find((x) => x.id === S.opt.paste).c;
+      if (S.foam.length < 70) S.foam.push({ x: p.x + rnd(-30, 30), y: p.y + rnd(-30, 30), r: rnd(18, 30), a: 1, seed: Math.random() * 6, c: pc === 'rainbow' ? RAINBOW[Math.floor(Math.random() * 5)] : pc });
       S.fx.add({ x: p.x, y: p.y, vx: rnd(-60, 60), vy: rnd(-90, -30), kind: 'bubble', size: rnd(6, 12), life: 0.9 });
     }
     if (d > 2) snd(csfx.brush, 110);
@@ -493,6 +572,17 @@ function move(p, d) {
       }
     }
   }
+  if (id === 'scraper') {
+    for (const sp of S.tongue) {
+      if (sp.a <= 0) continue;
+      if (Math.hypot(sp.x - p.x, sp.y - p.y) < 55 + sp.r) {
+        sp.a = Math.max(0, sp.a - d * 0.009 - 0.004);
+        if (Math.random() < 0.25) S.fx.add({ x: sp.x, y: sp.y, vx: rnd(-60, 60), vy: rnd(-120, -40), g: 600, kind: 'chip', size: rnd(5, 9), color: '#fff8e1', life: 0.6, vr: 8 });
+        if (d > 2) snd(csfx.brush, 120);
+        if (sp.a === 0 && Math.random() < 0.3) talk('¡Je, je, cosquillas!', 1.2);
+      }
+    }
+  }
   if (id === 'floss') {
     for (const b of S.bits) {
       if (b.hp <= 0) continue;
@@ -517,6 +607,7 @@ function move(p, d) {
       if (L > 170) {
         t.out = true; csfx.pull(); react('surprised', 1.4);
         S.flying.push({ kind: 'tooth', t: { ...t, off: { x: 0, y: 0 }, crook: 0 }, x: p.x, y: p.y, vx: 0, vy: 0, rot: 0, held: true });
+        S.pulled += 1;
         t.missing = true; t.rotten = null; t.off = { x: 0, y: 0 }; t.out = false; t.plaque = []; t.tartar = []; t.gem = null; t.bracket = null; t.stain = 0;
         S.grab = { kind: 'fly', f: S.flying[S.flying.length - 1] };
         talk('¡Fuera muela!', 1.6);
@@ -543,6 +634,23 @@ function up() {
 function germPos(gm) { return toWorld(gm.t, gm.lx, gm.ly); }
 function update(dt, t) {
   S.t = t;
+  S.curStep = step();
+  S.guide.setChips(S.probs.filter((p) => p !== 'xray').map((p) => ({ emoji: PROBLEMS[p].emoji, done: S.solved.has(p) })));
+  S.guide.update(dt, S.curStep, S.tool, S.stage?.down);
+  if (S.diff === 'peque' && S.open >= 1 && !S.allDone && !S.mouse && !S.stage?.down) {
+    const nt = nextTool();
+    if (nt && nt !== S.tool && (performance.now() - (S.stage.touchT || 0)) / 1000 > 0.9) pickTool(nt);
+  }
+  if (S.wave != null) {
+    const w0 = S.wave; S.wave += dt * 1100;
+    for (const tt of S.teeth) { const c = toothCenter(tt); if (c.x >= w0 && c.x < S.wave && !tt.missing) { S.fx.add({ x: c.x, y: c.y, kind: 'spark', size: 34, life: 0.45, color: '#ffffff' }); if (tt.row === 'up') sfx.pop(Math.floor((c.x - 100) / 100)); } }
+    if (S.wave > CX + RX + 80) S.wave = null;
+  }
+  if (S.mouse) {
+    const m = S.mouse; m.t += dt;
+    if (m.t > 2.6 && !m.coin) { m.coin = true; csfx.sparkle(); sfx.good(); }
+    if (m.t > 6.2 && !m.end) { m.end = true; endGame(); }
+  }
   if (S.open > 0 && S.open < 1) S.open = Math.min(1, S.open + dt * 1.8);
   if (S.exprT > 0) { S.exprT -= dt; if (S.exprT <= 0) S.expr = S.allDone ? 'happy' : (S.solved.size ? 'normal' : 'worried'); }
   if (S.sayT > 0) S.sayT -= dt;
@@ -698,7 +806,6 @@ function draw(g, t) {
   drawMouth(g, t);
   // bocadillo
   if (S.sayT > 0 && S.say) bubble(g, 790, 238, S.say, 1.1, S.stage.view);
-  if (!S.open) { g.save(); g.globalAlpha = 0.6 + 0.4 * Math.sin(t * 5); bubble(g, 500, 470, '👆 Toca aquí para que abra la boca', 1, S.stage.view); g.restore(); }
   S.fx.draw(g);
   // cosas que vuelan
   for (const f of S.flying) {
@@ -707,7 +814,81 @@ function draw(g, t) {
     else drawFood(g, { ...f.f, x: 0, y: 0, rot: 0 });
     g.restore();
   }
+  S.guide.draw(g, t, S.curStep);
   drawCursor(g, t);
+  if (S.mouse) { drawMouseScene(g, t); voiceTick(); }
+}
+
+// ---------------------------------------------------------------- Ratoncito Pérez
+function drawMouseScene(g, t) {
+  const v = S.stage.view; const m = S.mouse; const P = S.P;
+  const fade = Math.min(1, m.t / 0.6) * (m.t > 5.6 ? Math.max(0, 1 - (m.t - 5.6) / 0.6) : 1);
+  g.save();
+  g.globalAlpha = fade;
+  const sky = g.createLinearGradient(0, v.y0, 0, v.y1);
+  sky.addColorStop(0, '#0d1b4c'); sky.addColorStop(1, '#2a3f8f');
+  g.fillStyle = sky; g.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0);
+  // la escena se ajusta a la pantalla
+  const cx = (v.x0 + v.x1) / 2; const cy = (v.y0 + v.y1) / 2;
+  const k = Math.min((v.x1 - v.x0) / 760, (v.y1 - v.y0) / 700);
+  g.translate(cx, cy); g.scale(k, k); g.translate(-500, -460);
+  const edge = 500 + (v.x1 - cx) / k;
+  // ventana con luna y estrellas
+  g.fillStyle = '#16245e'; rrect(g, 150, 60, 230, 200, 20); g.fill(); g.strokeStyle = '#8d6e63'; g.lineWidth = 14; g.stroke();
+  g.fillStyle = '#fff59d'; ell(g, 300, 130, 40, 40); g.fill(); g.fillStyle = '#16245e'; ell(g, 318, 118, 36, 36); g.fill();
+  for (let i = 0; i < 18; i++) { const x = 120 + ((i * 137) % 760); const y = 40 + ((i * 89) % 260); drawStar(g, x, y, 4 + (i % 3) * 2 + Math.sin(t * 3 + i) * 1.5, '#fff9c4'); }
+  // cama
+  g.fillStyle = '#8d6e63'; rrect(g, 210, 330, 580, 220, 40); g.fill();
+  g.fillStyle = '#a1887f'; rrect(g, 240, 360, 520, 160, 30); g.fill();
+  g.fillStyle = '#ffffff'; ell(g, 500, 500, 230, 70); g.fill();
+  drawHead(g, P, 500, 440, 105, { expr: 'sleepy', mouth: 'sleepy', t });
+  g.fillStyle = P.shirt; rrect(g, 170, 520, 660, 330, 50); g.fill();
+  g.fillStyle = shade(P.shirt, 1.15); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { drawStar(g, 240 + i * 130, 600 + j * 90, 14, shade(P.shirt, 1.25)); }
+  g.fillStyle = 'rgba(255,255,255,0.8)'; g.font = '900 54px ui-rounded, system-ui, sans-serif';
+  for (let i = 0; i < 3; i++) { const k = (t * 0.5 + i / 3) % 1; g.globalAlpha = fade * (1 - k); g.fillText('z', 600 + k * 120 + i * 10, 360 - k * 160); }
+  g.globalAlpha = fade;
+  // diente bajo la almohada / moneda
+  const TX = 660; const TY = 520;
+  if (!m.coin) { g.save(); g.translate(TX, TY); g.scale(0.5, 0.5); drawToothShape(g, { w: 60, h: 70, pointy: false, canine: false, newType: null, plaque: [], tartar: [], stain: 0 }, 0); g.restore(); }
+  else {
+    const gl = g.createRadialGradient(TX - 6, TY + 14, 2, TX, TY + 20, 26); gl.addColorStop(0, '#fff8e1'); gl.addColorStop(1, '#ffb300');
+    g.fillStyle = gl; ell(g, TX, TY + 20, 26, 26); g.fill(); g.strokeStyle = '#ff8f00'; g.lineWidth = 4; g.stroke();
+    g.fillStyle = '#ff8f00'; g.font = '900 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('€', TX, TY + 21);
+    if (Math.sin(t * 6) > 0.3) drawSpark(g, TX + 18, TY + 4, 12, '#ffffff');
+  }
+  // el ratón: entra, coge el diente, deja la moneda y se va
+  let x; const walkIn = Math.min(1, Math.max(0, (m.t - 0.8) / 1.6)); const walkOut = Math.max(0, (m.t - 3.4) / 1.8);
+  x = edge + 160 - (edge + 160 - (TX + 90)) * (1 - (1 - walkIn) ** 2) + walkOut * walkOut * (edge + 260 - TX);
+  const moving = (walkIn > 0 && walkIn < 1) || walkOut > 0;
+  g.save(); g.translate(x, TY - 10 - (moving ? Math.abs(Math.sin(t * 12)) * 14 : 0)); g.scale(1.7, 1.7);
+  drawRatoncito(g, 0, 0, t, m.coin, walkOut > 0);
+  g.restore();
+  if (m.t > 2.4 && m.t < 5.4) bubble(g, Math.min(x, 700), TY - 140, '¡Gracias por el diente!', 1.1, { x0: 120, x1: 880 });
+  g.restore();
+}
+function drawRatoncito(g, x, y, t, hasTooth, back) {
+  g.save(); g.translate(x, y); if (back) g.scale(-1, 1);
+  // cola
+  g.strokeStyle = '#f8bbd0'; g.lineWidth = 6; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(40, 10); g.quadraticCurveTo(90, 20 + Math.sin(t * 6) * 10, 100, -30); g.stroke();
+  // cuerpo
+  g.fillStyle = '#9e9e9e'; ell(g, 10, 6, 48, 36); g.fill();
+  g.fillStyle = '#bdbdbd'; ell(g, 0, 14, 28, 22); g.fill();
+  // patitas
+  g.fillStyle = '#f8bbd0'; ell(g, -14, 40, 10, 6); g.fill(); ell(g, 26, 40, 10, 6); g.fill();
+  // cabeza
+  g.fillStyle = '#9e9e9e'; ell(g, -40, -24, 32, 28); g.fill();
+  for (const [ex, ey] of [[-30, -56], [-62, -50]]) { g.fillStyle = '#9e9e9e'; ell(g, ex, ey, 20, 20); g.fill(); g.fillStyle = '#f8bbd0'; ell(g, ex, ey, 12, 12); g.fill(); }
+  g.fillStyle = '#ec407a'; ell(g, -72, -18, 7, 6); g.fill();
+  g.fillStyle = '#212121'; ell(g, -50, -30, 5, 6); g.fill(); g.fillStyle = '#fff'; ell(g, -51, -32, 2, 2); g.fill();
+  // gafitas doradas
+  g.strokeStyle = '#ffb300'; g.lineWidth = 3; ell(g, -50, -29, 11, 11); g.stroke();
+  g.strokeStyle = 'rgba(80,60,60,0.5)'; g.lineWidth = 2; for (const d of [-4, 4]) { g.beginPath(); g.moveTo(-70, -16 + d); g.lineTo(-96, -20 + d * 2); g.stroke(); }
+  // lazo rojo
+  g.fillStyle = '#e53935'; g.beginPath(); g.moveTo(-22, -2); g.lineTo(-36, -12); g.lineTo(-36, 8); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-22, -2); g.lineTo(-8, -12); g.lineTo(-8, 8); g.closePath(); g.fill();
+  // diente en la mano
+  if (hasTooth) { g.save(); g.translate(-34, 22); g.scale(0.35, 0.35); drawToothShape(g, { w: 60, h: 70, pointy: false, canine: false, newType: null, plaque: [], tartar: [], stain: 0 }, 0); g.restore(); }
+  g.restore();
 }
 
 function drawTop(g, P, t) {
@@ -763,6 +944,13 @@ function drawMouth(g, t) {
   tg.addColorStop(0, '#ff8fa3'); tg.addColorStop(1, '#e05a78');
   g.fillStyle = tg; ell(g, CX, CY + 205, 270, 145); g.fill();
   g.strokeStyle = 'rgba(160,40,70,0.35)'; g.lineWidth = 8; g.beginPath(); g.moveTo(CX, CY + 95); g.quadraticCurveTo(CX + 6, CY + 160, CX, CY + 230); g.stroke();
+  // lengua sucia (capa blanca)
+  for (const sp of S.tongue) {
+    if (sp.a <= 0.02) continue;
+    g.fillStyle = `rgba(250,246,230,${0.9 * sp.a})`;
+    g.beginPath(); for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; const r = sp.r * (0.75 + 0.25 * Math.sin(sp.seed + i * 2.1)) * (0.5 + 0.5 * sp.a); g.lineTo(sp.x + Math.cos(a) * r, sp.y + Math.sin(a) * r * 0.7); } g.fill();
+    g.fillStyle = `rgba(205,220,57,${0.25 * sp.a})`; ell(g, sp.x + sp.r * 0.2, sp.y, sp.r * 0.4, sp.r * 0.25); g.fill();
+  }
   g.fillStyle = 'rgba(255,255,255,0.25)'; ell(g, CX - 90, CY + 120, 70, 22, -0.2); g.fill();
   // mal aliento (sale de la garganta)
   if (S.breath > 0) {
@@ -829,8 +1017,9 @@ function drawMouth(g, t) {
     g.globalAlpha = Math.min(1, f.a);
     for (let i = 0; i < 4; i++) {
       const a = f.seed + i * 1.7; const x = f.x + Math.cos(a) * f.r * 0.6; const y = f.y + Math.sin(a) * f.r * 0.5; const r = f.r * (0.5 + 0.2 * Math.sin(a * 3));
-      g.fillStyle = 'rgba(255,255,255,0.92)'; ell(g, x, y, r, r); g.fill();
-      g.strokeStyle = 'rgba(144,202,249,0.8)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = f.c ? mix(f.c, '#ffffff', 0.4) : 'rgba(255,255,255,0.92)'; ell(g, x, y, r, r); g.fill();
+      g.strokeStyle = f.c ? shade(f.c, 0.85) : 'rgba(144,202,249,0.8)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.8)'; ell(g, x - r * 0.35, y - r * 0.35, r * 0.22, r * 0.18); g.fill();
     }
     g.globalAlpha = 1;
   }
@@ -892,11 +1081,18 @@ function drawToothShape(g, tt, t) {
   if (tt.rotten) base = ['#6d5a4a', '#9c8a76'];
   if (tt.newType === 'oro') base = ['#e0a800', '#fff3b0'];
   if (tt.newType === 'diamante') base = ['#80deea', '#ffffff'];
+  if (tt.newType === 'galaxia') base = ['#1a1150', '#5e35b1'];
+  if (tt.newType === 'estrella') base = ['#ffb300', '#fff59d'];
   const gr = g.createLinearGradient(-w / 2, 0, w / 2, 0);
   gr.addColorStop(0, base[0]); gr.addColorStop(0.35, base[1]); gr.addColorStop(0.7, base[1]); gr.addColorStop(1, base[0]);
   g.fillStyle = gr; g.fill();
   g.save();
   g.clip();
+  if (tt.newType === 'galaxia') {
+    for (let i = 0; i < 9; i++) { const x = Math.sin(i * 7.3 + tt.i) * w * 0.4; const y = (((i * 0.37 + tt.i * 0.13) % 1)) * h; g.fillStyle = i % 3 ? '#ffffff' : '#f48fb1'; ell(g, x, y, 2 + (i % 2) * 2, 2 + (i % 2) * 2); g.fill(); }
+    g.fillStyle = 'rgba(206,147,216,0.35)'; ell(g, w * 0.1, h * 0.5, w * 0.35, h * 0.15, 0.5); g.fill();
+  }
+  if (tt.newType === 'estrella') drawStar(g, 0, h * 0.5, Math.min(w, h) * 0.32, '#ffffff');
   if (tt.newType === 'arcoiris') {
     const rb = g.createLinearGradient(0, 0, 0, h);
     ['#ef9a9a', '#ffe082', '#a5d6a7', '#90caf9', '#ce93d8'].forEach((c, i) => rb.addColorStop(i / 4, c));

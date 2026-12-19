@@ -101,16 +101,47 @@ export const sfx = {
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.25, 'sine', i * 0.12)),
 };
 // Decir una palabra en voz alta (números, colores...).
-export function say(text) {
+// Se elige la voz en español más natural que tenga el aparato (las «mejoradas» o «premium» de iPhone, las de Google...)
+let bestVoice = null;
+function voiceScore(v) {
+  const n = (v.name || '').toLowerCase(); const l = (v.lang || '').toLowerCase().replace('_', '-');
+  if (!l.startsWith('es')) return -1;
+  let sc = l === 'es-es' ? 50 : (l.startsWith('es-mx') || l.startsWith('es-us')) ? 32 : 25;
+  if (/premium|mejorad|enhanced|neural|natural|siri/.test(n)) sc += 40;
+  if (/m[oó]nica|marisol|paulina|elvira|helena|luc[ií]a|google|microsoft/.test(n)) sc += 15;
+  if (/eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|abuel|bells|bubbles|jester|organ|whisper|zarvox|trinoids|cellos|bahh|boing|wobble/.test(n)) sc -= 40;
+  if (v.localService) sc += 4;
+  return sc;
+}
+function pickVoice() {
+  try {
+    const vs = speechSynthesis.getVoices();
+    let best = null; let bs = -1;
+    for (const v of vs) { const sc = voiceScore(v); if (sc > bs) { bs = sc; best = v; } }
+    bestVoice = best;
+  } catch (_) { bestVoice = null; }
+  return bestVoice;
+}
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  pickVoice();
+  try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (_) { /* nada */ }
+}
+export function speaking() { try { return 'speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending); } catch (_) { return false; } }
+// Hablar: pitch y rate cambian la voz (más aguda para animalitos); queue = no cortar lo que se esté diciendo
+export function speak(text, { pitch = 1.1, rate = 0.95, queue = false } = {}) {
   if (!sound || !('speechSynthesis' in window)) return;
   try {
-    speechSynthesis.cancel();
+    if (!queue) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'es-ES';
-    u.rate = 0.9;
-    u.pitch = 1.2;
+    const v = bestVoice || pickVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'es-ES';
+    u.rate = rate;
+    u.pitch = pitch;
     speechSynthesis.speak(u);
   } catch (_) { /* sin voz */ }
+}
+export function say(text) {
+  speak(text, { pitch: 1.15, rate: 0.92 });
 }
 
 // ---------- estrellas por perfil, juego y nivel ----------

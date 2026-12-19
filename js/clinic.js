@@ -1,21 +1,21 @@
 // Partes comunes del Dentista y del Médico: pacientes (animalitos dibujados), sala de espera,
 // bandeja de herramientas, escenario con dedo/herramienta, partículas y sonidos.
-import { $, el, audioCtx, tone, say, getStars, openPlay, profile } from './common.js';
+import { $, el, audioCtx, tone, say, speak, speaking, getStars, openPlay, profile } from './common.js';
 import { db } from './db.js';
 
 // ---------------------------------------------------------------- pacientes
 export const PATIENTS = [
-  { id: 'oso', name: 'Bruno', kind: 'bear', fur: '#a9744f', fur2: '#e2bf97', inner: '#e9a98f', nose: '#4e342e', lip: '#7b4a33', shirt: '#42a5f5' },
-  { id: 'gata', name: 'Mimí', kind: 'cat', fur: '#ffa94d', fur2: '#fff1dc', inner: '#f8a5c2', nose: '#f06292', lip: '#c9604f', shirt: '#ec407a', stripes: '#e07a22' },
-  { id: 'coneja', name: 'Lula', kind: 'bunny', fur: '#f4f1f8', fur2: '#ffffff', inner: '#f8bbd0', nose: '#f06292', lip: '#d36d8c', shirt: '#ab47bc', bow: '#ec407a' },
-  { id: 'perro', name: 'Toby', kind: 'dog', fur: '#dcae74', fur2: '#f6e3c6', ear: '#8d5a35', nose: '#3e2723', lip: '#9a6440', shirt: '#66bb6a' },
-  { id: 'dino', name: 'Rex', kind: 'dino', fur: '#43b59a', fur2: '#b5e8d8', spikes: '#ffb74d', nose: '#1d6b58', lip: '#2d8a73', shirt: '#ff7043', pointy: true },
-  { id: 'unicornio', name: 'Luna', kind: 'unicorn', fur: '#fbf7ff', fur2: '#ffffff', inner: '#f8bbd0', nose: '#f48fb1', lip: '#d983a8', shirt: '#f06292', mane: ['#f48fb1', '#ce93d8', '#90caf9', '#80deea', '#fff59d'] },
-  { id: 'coco', name: 'Croqui', kind: 'croc', fur: '#7cc05a', fur2: '#c8e6a8', nose: '#3f7a2a', lip: '#4e8f37', shirt: '#29b6f6', pointy: true },
-  { id: 'panda', name: 'Nube', kind: 'panda', fur: '#fbfbfb', fur2: '#ffffff', ear: '#2f3437', nose: '#2f3437', lip: '#6b6f72', shirt: '#26a69a' },
-  { id: 'leon', name: 'Leo', kind: 'lion', fur: '#ffcf4d', fur2: '#fff4d6', mane: '#e8771c', inner: '#f2a66a', nose: '#6d3a1f', lip: '#b8732f', shirt: '#7e57c2' },
-  { id: 'hipo', name: 'Pepa', kind: 'hippo', fur: '#a7a6e0', fur2: '#cbcaf2', inner: '#f3a9c4', nose: '#5b5aa8', lip: '#7d7cc4', shirt: '#ffca28' },
-  { id: 'monstruo', name: 'Blu', kind: 'monster', fur: '#8c6ff0', fur2: '#c6b6ff', horn: '#fff3c4', nose: '#5b3fc0', lip: '#6a4fd6', shirt: '#ff7a59', spots: '#a993ff' },
+  { id: 'oso', pitch: 1.0, name: 'Bruno', kind: 'bear', fur: '#a9744f', fur2: '#e2bf97', inner: '#e9a98f', nose: '#4e342e', lip: '#7b4a33', shirt: '#42a5f5' },
+  { id: 'gata', pitch: 1.5, name: 'Mimí', kind: 'cat', fur: '#ffa94d', fur2: '#fff1dc', inner: '#f8a5c2', nose: '#f06292', lip: '#c9604f', shirt: '#ec407a', stripes: '#e07a22' },
+  { id: 'coneja', pitch: 1.6, name: 'Lula', kind: 'bunny', fur: '#f4f1f8', fur2: '#ffffff', inner: '#f8bbd0', nose: '#f06292', lip: '#d36d8c', shirt: '#ab47bc', bow: '#ec407a' },
+  { id: 'perro', pitch: 1.25, name: 'Toby', kind: 'dog', fur: '#dcae74', fur2: '#f6e3c6', ear: '#8d5a35', nose: '#3e2723', lip: '#9a6440', shirt: '#66bb6a' },
+  { id: 'dino', pitch: 0.85, name: 'Rex', kind: 'dino', fur: '#43b59a', fur2: '#b5e8d8', spikes: '#ffb74d', nose: '#1d6b58', lip: '#2d8a73', shirt: '#ff7043', pointy: true },
+  { id: 'unicornio', pitch: 1.55, name: 'Luna', kind: 'unicorn', fur: '#fbf7ff', fur2: '#ffffff', inner: '#f8bbd0', nose: '#f48fb1', lip: '#d983a8', shirt: '#f06292', mane: ['#f48fb1', '#ce93d8', '#90caf9', '#80deea', '#fff59d'] },
+  { id: 'coco', pitch: 0.8, name: 'Croqui', kind: 'croc', fur: '#7cc05a', fur2: '#c8e6a8', nose: '#3f7a2a', lip: '#4e8f37', shirt: '#29b6f6', pointy: true },
+  { id: 'panda', pitch: 1.3, name: 'Nube', kind: 'panda', fur: '#fbfbfb', fur2: '#ffffff', ear: '#2f3437', nose: '#2f3437', lip: '#6b6f72', shirt: '#26a69a' },
+  { id: 'leon', pitch: 0.95, name: 'Leo', kind: 'lion', fur: '#ffcf4d', fur2: '#fff4d6', mane: '#e8771c', inner: '#f2a66a', nose: '#6d3a1f', lip: '#b8732f', shirt: '#7e57c2' },
+  { id: 'hipo', pitch: 1.2, name: 'Pepa', kind: 'hippo', fur: '#a7a6e0', fur2: '#cbcaf2', inner: '#f3a9c4', nose: '#5b5aa8', lip: '#7d7cc4', shirt: '#ffca28' },
+  { id: 'monstruo', pitch: 1.4, name: 'Blu', kind: 'monster', fur: '#8c6ff0', fur2: '#c6b6ff', horn: '#fff3c4', nose: '#5b3fc0', lip: '#6a4fd6', shirt: '#ff7a59', spots: '#a993ff' },
 ];
 
 // ---------------------------------------------------------------- colores
@@ -413,8 +413,8 @@ export function drawTool(g, id, opt = {}) {
       stick(g, 12, 12, 36, 36, 12, '#e3f2fd');
       g.save(); g.translate(22, 22); g.rotate(-Math.PI / 4);
       for (let i = -2; i <= 2; i++) { g.fillStyle = i % 2 ? '#90caf9' : '#ffffff'; rrect(g, i * 3.4 - 1.6, -17, 3.2, 11, 1.5); g.fill(); }
-      g.fillStyle = '#ffffff'; ell(g, 0, -19, 10, 5); g.fill();
-      g.fillStyle = '#4fc3f7'; ell(g, -3, -20, 4, 2.5); g.fill(); g.fillStyle = '#ef5350'; ell(g, 4, -20, 3, 2); g.fill();
+      if (c === 'rainbow') { ['#ef5350', '#ffca28', '#66bb6a', '#42a5f5'].forEach((cc, i) => { g.fillStyle = cc; ell(g, -6 + i * 4, -19, 4, 4.5); g.fill(); }); }
+      else { g.fillStyle = c || '#ffffff'; ell(g, 0, -19, 10, 5); g.fill(); g.fillStyle = 'rgba(255,255,255,0.8)'; ell(g, -3, -20, 4, 2); g.fill(); }
       g.restore();
       break;
     }
@@ -600,6 +600,8 @@ export function drawTool(g, id, opt = {}) {
       if (opt.deco === 'star') drawStar(g, 0, 0, 8, '#ffb300');
       if (opt.deco === 'heart') drawHeart(g, 0, 0, 6, '#ec407a');
       if (opt.deco === 'dino') { g.fillStyle = '#43a047'; ell(g, 0, 2, 8, 5); g.fill(); ell(g, 7, -3, 4, 3); g.fill(); }
+      if (opt.deco === 'unicornio') { g.fillStyle = '#ffffff'; ell(g, 0, 2, 7, 6); g.fill(); g.fillStyle = '#ffd54f'; g.beginPath(); g.moveTo(-2, -3); g.lineTo(2, -11); g.lineTo(3, -2); g.closePath(); g.fill(); g.fillStyle = '#f48fb1'; ell(g, -6, -1, 3, 5); g.fill(); }
+      if (opt.deco === 'coche') { g.fillStyle = '#e53935'; rrect(g, -9, -3, 18, 6, 2); g.fill(); rrect(g, -5, -7, 9, 5, 2); g.fill(); g.fillStyle = '#263238'; ell(g, -5, 4, 2.5, 2.5); g.fill(); ell(g, 5, 4, 2.5, 2.5); g.fill(); }
       g.restore();
       break;
     }
@@ -700,6 +702,35 @@ export function drawTool(g, id, opt = {}) {
       g.restore();
       break;
     }
+    case 'scraper': {
+      g.strokeStyle = '#26a69a'; g.lineWidth = 9;
+      g.beginPath(); g.moveTo(94, 94); g.lineTo(46, 46); g.stroke();
+      g.strokeStyle = '#80cbc4'; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(46, 46); g.quadraticCurveTo(4, 40, 10, 14); g.quadraticCurveTo(34, 0, 46, 46); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, 22); g.quadraticCurveTo(18, 8, 30, 10); g.stroke();
+      break;
+    }
+    case 'hammer': {
+      stick(g, 36, 36, 94, 94, 8, metal(g, 30, 30, 90, 90));
+      g.save(); g.translate(28, 28); g.rotate(Math.PI / 4);
+      g.fillStyle = '#ef5350'; g.beginPath(); g.moveTo(-30, -6); g.lineTo(26, -14); g.quadraticCurveTo(34, 0, 26, 14); g.lineTo(-30, 6); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.2)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(-22, -6, 40, 3);
+      g.restore();
+      break;
+    }
+    case 'bottle': {
+      g.save(); g.translate(52, 56); g.rotate(-0.5);
+      g.fillStyle = '#e53935'; rrect(g, -32, -26, 64, 56, 18); g.fill();
+      g.fillStyle = '#ef9a9a'; rrect(g, -24, -18, 48, 10, 5); g.fill();
+      g.fillStyle = '#b71c1c'; rrect(g, -10, -38, 20, 14, 4); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 3;
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-14 + i * 14, 4); g.lineTo(-14 + i * 14, 22); g.stroke(); }
+      g.restore();
+      g.strokeStyle = 'rgba(255,138,101,0.7)'; g.lineWidth = 3;
+      for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(14 + i * 12, 22); g.quadraticCurveTo(8 + i * 12, 14, 14 + i * 12, 6); g.stroke(); }
+      break;
+    }
     default: {
       g.fillStyle = '#bdbdbd'; ell(g, 50, 50, 30, 30); g.fill();
     }
@@ -718,6 +749,18 @@ function toothIcon(g, c) {
 export function drawGem(g, x, y, s, variant = 'diamante') {
   g.save(); g.translate(x, y);
   if (variant === 'estrella') drawStar(g, 0, 0, s, '#ffd54f');
+  else if (variant === 'corona') {
+    g.fillStyle = '#ffca28';
+    g.beginPath(); g.moveTo(-s, s * 0.6); g.lineTo(-s, -s * 0.3); g.lineTo(-s * 0.5, s * 0.1); g.lineTo(0, -s * 0.7); g.lineTo(s * 0.5, s * 0.1); g.lineTo(s, -s * 0.3); g.lineTo(s, s * 0.6); g.closePath(); g.fill();
+    g.fillStyle = '#e53935'; ell(g, 0, s * 0.25, s * 0.16, s * 0.16); g.fill(); g.fillStyle = '#42a5f5'; ell(g, -s * 0.55, s * 0.3, s * 0.12, s * 0.12); g.fill(); ell(g, s * 0.55, s * 0.3, s * 0.12, s * 0.12); g.fill();
+  } else if (variant === 'luna') {
+    const r = s * 0.85;
+    g.fillStyle = '#ffee58';
+    g.beginPath(); g.moveTo(r * 0.2, -r); g.bezierCurveTo(-r * 1.25, -r * 0.95, -r * 1.25, r * 0.95, r * 0.2, r);
+    g.bezierCurveTo(-r * 0.5, r * 0.55, -r * 0.5, -r * 0.55, r * 0.2, -r); g.fill();
+  } else if (variant === 'arcoiris') {
+    ['#ef5350', '#ffca28', '#66bb6a', '#42a5f5', '#ab47bc'].forEach((cc, i) => { g.strokeStyle = cc; g.lineWidth = s * 0.16; g.beginPath(); g.arc(0, s * 0.4, s * (0.95 - i * 0.17), Math.PI, 0); g.stroke(); });
+  }
   else if (variant === 'corazon') drawHeart(g, 0, 0, s * 0.8, '#ff4f8b');
   else if (variant === 'flor') {
     g.fillStyle = '#f48fb1';
@@ -884,6 +927,48 @@ export class Tray {
   }
 }
 
+// ---------------------------------------------------------------- progreso y premios (por perfil, los dos juegos juntos)
+export const UNLOCKS = [
+  { at: 1, key: 'paste:platano', label: '🍌 Pasta de plátano' },
+  { at: 2, key: 'plaster:unicornio', label: '🦄 Tirita de unicornio' },
+  { at: 3, key: 'gem:corona', label: '👑 Corona para los dientes' },
+  { at: 4, key: 'sticker:dino', label: '🦖 Pegatina de dinosaurio' },
+  { at: 5, key: 'tooth:galaxia', label: '🌌 Diente galaxia' },
+  { at: 6, key: 'cast:estrellas', label: '✨ Escayola de estrellas' },
+  { at: 7, key: 'paste:arcoiris', label: '🌈 Pasta arcoíris' },
+  { at: 8, key: 'plaster:coche', label: '🚗 Tirita de coche' },
+  { at: 10, key: 'gem:luna', label: '🌙 Luna para los dientes' },
+  { at: 12, key: 'sticker:corona', label: '👑 Pegatina de corona' },
+  { at: 14, key: 'gem:arcoiris', label: '🌈 Arcoíris para los dientes' },
+  { at: 16, key: 'cast:arcoiris', label: '🌈 Escayola arcoíris' },
+  { at: 18, key: 'tooth:estrella', label: '⭐ Diente estrella' },
+  { at: 20, key: 'sticker:arcoiris', label: '🌈 Pegatina arcoíris' },
+];
+let prog = null;
+export async function loadProg() { prog = prog || (await db.get('kv', 'clinicProg')) || {}; return myProg(); }
+export function myProg() {
+  prog = prog || {};
+  const id = profile()?.id || 'x';
+  prog[id] = prog[id] || { n: 0, dentista: 0, medico: 0 };
+  return prog[id];
+}
+export const unlocked = (key) => { const u = UNLOCKS.find((x) => x.key === key); return !u || myProg().n >= u.at; };
+export const docLevel = () => 1 + Math.floor(myProg().n / 2);
+export const nextUnlock = () => UNLOCKS.find((u) => u.at > myProg().n);
+// Suma un paciente curado; devuelve los premios nuevos y si se sube de nivel
+export function addCured(game) {
+  const m = myProg(); const before = m.n; const lv0 = docLevel();
+  m.n += 1; m[game] = (m[game] || 0) + 1;
+  db.put('kv', prog, 'clinicProg');
+  return { news: UNLOCKS.filter((u) => u.at > before && u.at <= m.n), level: docLevel() > lv0 ? docLevel() : 0 };
+}
+export function rewardText(r) {
+  const parts = [];
+  if (r.level) parts.push(`🏅 ¡Nivel ${r.level} de doctor!`);
+  for (const u of r.news) parts.push(`🎁 ¡Premio nuevo! ${u.label}`);
+  return parts.join('  ');
+}
+
 // ---------------------------------------------------------------- sala de espera
 export const DIFFS = [
   { id: 'peque', label: '👶 Peque', n: 3 },
@@ -904,6 +989,7 @@ function setDiff(game, d) {
 // Abre la sala de espera: tarjetas con los pacientes y su problema
 export async function openWaiting({ game, title, emoji, badges, onPick, onBack }) {
   const diff = await getDiff(game);
+  const pr = await loadProg();
   const body = openPlay({ hud: [title], onBack });
   body.className = 'play-body cl-wait';
   const seg = el('div', { className: 'cl-diff' });
@@ -926,7 +1012,21 @@ export async function openWaiting({ game, title, emoji, badges, onPick, onBack }
     grid.append(card);
     cards.push({ cv, P, ph: Math.random() * 6 });
   }
-  body.append(el('div', { className: 'cl-wait-top' }, el('h3', { textContent: `${emoji} ¿A quién curamos?` }), seg), grid);
+  // nivel de doctor y próximo premio
+  const nx = nextUnlock();
+  const prev = [...UNLOCKS].reverse().find((u) => u.at <= pr.n)?.at || 0;
+  const pct = nx ? Math.round(((pr.n - prev) / (nx.at - prev)) * 100) : 100;
+  const lvl = el('div', { className: 'cl-level' },
+    el('b', { textContent: `🏅 Nivel ${docLevel()}` }),
+    el('span', { textContent: `${pr.n} ${pr.n === 1 ? 'paciente curado' : 'pacientes curados'}` }),
+    el('div', { className: 'cl-bar' }, el('i', { style: `width:${pct}%` })),
+    el('small', { textContent: nx ? `Próximo premio: ${nx.label} (${nx.at - pr.n === 1 ? 'falta 1 paciente' : `faltan ${nx.at - pr.n} pacientes`})` : '¡Tienes todos los premios! 🏆' }));
+  const intro = game === 'dentista'
+    ? 'Eres el dentista. Toca un paciente. Luego toca la herramienta que brilla y úsala donde te enseña la mano.'
+    : 'Eres el médico. Toca un paciente. Luego toca la herramienta que brilla y úsala donde te enseña la mano.';
+  const helpBtn = el('button', { className: 'cl-help', textContent: '❓ Cómo se juega' });
+  helpBtn.onclick = () => { csfx.click(); narr(intro, { force: true }); };
+  body.append(el('div', { className: 'cl-wait-top' }, el('h3', { textContent: `${emoji} ¿A quién curamos?` }), seg), lvl, helpBtn, grid);
   // los pacientes se mueven un poco mientras esperan
   const anim = (t) => {
     if (!grid.isConnected) return;
@@ -939,14 +1039,124 @@ export async function openWaiting({ game, title, emoji, badges, onPick, onBack }
     requestAnimationFrame(anim);
   };
   requestAnimationFrame(anim);
-  say(`${title}. ¿A quién curamos?`);
+  // la primera vez se explica entero; luego, corto
+  const seen = (await db.get('kv', 'clinicIntro')) || {};
+  const k = `${profile()?.id}|${game}`;
+  if (!seen[k]) { seen[k] = 1; db.put('kv', seen, 'clinicIntro'); narr(intro, { force: true }); }
+  else narr('¿A quién curamos?', { force: true });
+  const tick = () => { if (!grid.isConnected) return; voiceTick(); setTimeout(tick, 200); };
+  tick();
 }
 
-// Pistas de voz cortas sin repetir demasiado
-let lastSay = 0;
-export function sayOnce(text, gap = 2.5) {
+// ---------------------------------------------------------------- voces
+// El narrador explica qué hacer; cada paciente habla con su propia voz (más aguda o más grave).
+let narrPending = null; let narrAt = 0; let lastNarr = ''; let lastNarrT = 0;
+export function narr(text, { force = false } = {}) {
   const now = performance.now() / 1000;
-  if (now - lastSay < gap) return;
-  lastSay = now;
-  say(text);
+  if (!force && text === lastNarr && now - lastNarrT < 6) return;
+  narrPending = text; narrAt = now;
+}
+export function patientSay(P, text) {
+  if (speaking()) return; // si ya se está hablando, basta con el bocadillo
+  speak(text.replace(/[^\p{L}\p{N}\s¡!¿?,.]/gu, ''), { pitch: P.pitch || 1.3, rate: 1.02 });
+}
+// se llama en cada fotograma: dice lo pendiente cuando nadie habla (o corta si lleva mucho esperando)
+export function voiceTick() {
+  if (!narrPending) return;
+  const now = performance.now() / 1000;
+  if (!speaking() || now - narrAt > 2.2) {
+    speak(narrPending, { pitch: 1.05, rate: 0.93, queue: false });
+    lastNarr = narrPending; lastNarrT = now; narrPending = null;
+  }
+}
+export function sayOnce(text) { narr(text); }
+
+// ---------------------------------------------------------------- ayuda en pantalla
+// Barra con lo que hay que hacer, la lista de problemas, una mano que señala la herramienta
+// y otra mano que enseña el gesto (tocar, frotar, mantener o arrastrar) en su sitio.
+export class Guide {
+  constructor(mainEl, playBody, tray) {
+    this.strip = el('div', { className: 'cl-guide' });
+    this.icon = el('canvas', { width: 96, height: 96, className: 'cl-gicon' });
+    this.text = el('div', { className: 'cl-gtext' });
+    this.chips = el('div', { className: 'cl-chips' });
+    this.strip.append(this.icon, this.text, this.chips);
+    mainEl.prepend(this.strip);
+    this.hand = el('div', { className: 'cl-hand', hidden: true, textContent: '👆' });
+    playBody.append(this.hand);
+    this.body = playBody; this.tray = tray;
+    this.idle = 0; this.key = ''; this.chipKey = ''; this.repeated = false; this.cur = null; this.showHand = false;
+  }
+  setChips(list) {
+    const k = list.map((c) => c.emoji + (c.done ? 1 : 0)).join('');
+    if (k === this.chipKey) return;
+    this.chipKey = k;
+    this.chips.replaceChildren(...list.map((c) => el('span', { className: `cl-chip ${c.done ? 'done' : ''}`, textContent: c.emoji })));
+  }
+  // step = { tool, toolSay ('el cepillo'), text, gesture: { kind: tap|rub|hold|drag, x, y, x2, y2 } } o null
+  update(dt, step, sel, down) {
+    if (down) { this.idle = 0; this.repeated = false; } else this.idle += dt;
+    const pick = step && step.tool && sel !== step.tool;
+    const txt = !step ? '' : pick ? `Toca ${step.toolSay} que brilla` : step.text;
+    const key = `${step?.tool}|${txt}`;
+    if (key !== this.key) {
+      this.key = key; this.cur = txt; this.repeated = false;
+      this.text.textContent = txt;
+      const g = this.icon.getContext('2d'); g.clearRect(0, 0, 96, 96);
+      if (step?.tool) { g.save(); g.translate(4, 4); g.scale(0.88, 0.88); drawTool(g, step.tool, step.toolOpt || {}); g.restore(); this.icon.hidden = false; }
+      else this.icon.hidden = !step?.emoji;
+      if (!step?.tool && step?.emoji) { g.font = '64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(step.emoji, 48, 52); }
+      this.strip.classList.toggle('pick', !!pick);
+      this.strip.classList.remove('pop'); void this.strip.offsetWidth; this.strip.classList.add('pop');
+      if (txt) narr(txt);
+    }
+    // si no se hace nada en un rato, se repite y salen las manos
+    if (this.idle > 9 && !this.repeated && this.cur) { this.repeated = true; narr(this.cur, { force: true }); }
+    const trayHand = pick && this.idle > 2.2;
+    this.showHand = !!(step && step.gesture && !pick && this.idle > 2.2);
+    this.placeTrayHand(trayHand ? step.tool : null);
+    voiceTick();
+  }
+  placeTrayHand(id) {
+    const b = id && this.tray.btns.get(id);
+    if (!b) { this.hand.hidden = true; return; }
+    const B = this.body.getBoundingClientRect(); const r = b.getBoundingClientRect(); const T = this.tray.el.getBoundingClientRect();
+    if (r.width === 0 || r.left < T.left - 2 || r.right > T.right + 2 || r.top < T.top - 2 || r.bottom > T.bottom + 2) { this.hand.hidden = true; return; }
+    const side = T.height > T.width * 1.3; // bandeja a la derecha (horizontal)
+    this.hand.hidden = false;
+    this.hand.textContent = side ? '👉' : '👇';
+    this.hand.classList.toggle('side', side);
+    this.hand.style.left = `${side ? r.left - B.left - 50 : r.left - B.left + r.width / 2 - 22}px`;
+    this.hand.style.top = `${side ? r.top - B.top + r.height / 2 - 24 : r.top - B.top - 54}px`;
+  }
+  help() { this.idle = 99; this.repeated = true; if (this.cur) narr(this.cur, { force: true }); }
+  hide() { this.strip.hidden = true; this.hand.hidden = true; this.showHand = false; }
+  draw(g, t, step) {
+    if (!this.showHand || !step?.gesture) return;
+    drawGesture(g, step.gesture, t);
+  }
+}
+export function drawGesture(g, ge, t) {
+  let x = ge.x; let y = ge.y; let press = false;
+  if (ge.kind === 'rub') { x += Math.sin(t * 7) * 55; y += Math.cos(t * 3.5) * 10; press = true; }
+  if (ge.kind === 'tap') { const k = (t * 1.4) % 1; y += k < 0.5 ? (1 - k * 2) * 40 : 0; press = k >= 0.5 && k < 0.7; }
+  if (ge.kind === 'hold') press = true;
+  if (ge.kind === 'drag') {
+    const k = (t * 0.7) % 1; const e = Math.min(1, k / 0.75);
+    x = ge.x + (ge.x2 - ge.x) * e; y = ge.y + (ge.y2 - ge.y) * e; press = k < 0.8;
+    g.save(); g.setLineDash([16, 14]); g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 8; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(ge.x, ge.y); g.lineTo(ge.x2, ge.y2); g.stroke(); g.setLineDash([]);
+    const a = Math.atan2(ge.y2 - ge.y, ge.x2 - ge.x);
+    g.fillStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.moveTo(ge.x2 + Math.cos(a) * 26, ge.y2 + Math.sin(a) * 26); g.lineTo(ge.x2 + Math.cos(a + 2.4) * 26, ge.y2 + Math.sin(a + 2.4) * 26); g.lineTo(ge.x2 + Math.cos(a - 2.4) * 26, ge.y2 + Math.sin(a - 2.4) * 26); g.closePath(); g.fill();
+    g.restore();
+  }
+  if (press) {
+    const k = (t * 1.5) % 1;
+    g.strokeStyle = `rgba(255,255,255,${0.9 * (1 - k)})`; g.lineWidth = 8; ell(g, x, y, 24 + k * 60, 24 + k * 60); g.stroke();
+    g.fillStyle = 'rgba(255,235,59,0.45)'; ell(g, x, y, 22, 22); g.fill();
+  }
+  g.save(); g.font = '120px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+  g.shadowColor = 'rgba(0,0,0,0.3)'; g.shadowBlur = 12; g.shadowOffsetY = 6;
+  g.fillText('👆', x + 14, y - 8);
+  g.restore();
 }
